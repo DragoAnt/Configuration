@@ -131,7 +131,7 @@ public sealed class TemplateParserTests
     [InlineData("~{prefix(a)}secret", 9)]
     [InlineData("~{prefix}secret", 8)]
     [InlineData("~{prefix($)secret", 11)]
-    [InlineData("~{prefix($", 0)]
+    [InlineData("~{prefix(secret", 9)]
     [InlineData("~{prefix($)}${secret", 12)]
     [InlineData("~{prefix($)}${prefix(#)}secret", 14)]
     public void A_wrong_expression_gives_an_error_at_its_position(string text, int position)
@@ -141,6 +141,19 @@ public sealed class TemplateParserTests
         result.Template.Should().BeNull();
         result.Error!.Position.Should().Be(position);
         result.Error.Reason.Should().NotBeEmpty().And.NotContain("secret");
+    }
+
+    [Fact]
+    public void An_unclosed_directive_is_reported_at_its_start() =>
+        TemplateParser.Parse("~{prefix($").Error!.Position.Should().Be(0);
+
+    [Fact]
+    public void Seventeen_expressions_side_by_side_are_read()
+    {
+        var result = TemplateParser.Parse(string.Concat(Enumerable.Repeat("~{a}", 17)));
+
+        result.Error.Should().BeNull();
+        result.Template!.Parts.Should().HaveCount(17);
     }
 
     [Fact]
@@ -156,24 +169,32 @@ public sealed class TemplateParserTests
         result.Error.Reason.Should().NotContain("secret");
     }
 
-    [Fact]
-    public void Random_text_never_throws_or_hangs()
+    [Theory]
+    [InlineData("")]
+    [InlineData("~{prefix(")]
+    [InlineData("~{prefix($)}")]
+    public async Task Random_text_never_throws_or_hangs(string start)
     {
         const string alphabet = "~{}()',?|: $ab";
-        var random = new Random(12345);
-        var watch = Stopwatch.StartNew();
+        var cancellation = TestContext.Current.CancellationToken;
 
-        for (var i = 0; i < 100_000; i++)
-        {
-            var text = new string(random.GetItems<char>(alphabet, random.Next(40)));
+        var run = Task.Run(
+            () =>
+            {
+                var random = new Random(12345);
+                for (var i = 0; i < 100_000; i++)
+                {
+                    var text = start + new string(random.GetItems<char>(alphabet, random.Next(40)));
 
-            var result = TemplateParser.Parse(text);
+                    var result = TemplateParser.Parse(text);
 
-            if ((result.Template is null) == (result.Error is null) || result.Error?.Position > text.Length)
-                Assert.Fail($"Wrong result for: {text}");
-        }
+                    if ((result.Template is null) == (result.Error is null) || result.Error?.Position > text.Length)
+                        Assert.Fail($"Wrong result for: {text}");
+                }
+            },
+            cancellation);
 
-        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
+        await run.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
     }
 
     private static string Nested(int depth) =>
