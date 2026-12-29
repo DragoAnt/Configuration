@@ -6,7 +6,6 @@ internal static class TemplateParser
 {
     private const char DefaultPrefix = '~';
     private const string DirectivePrefixes = "!#$%&*+-./;<=>@^_~";
-    private const string DirectiveName = "prefix";
     private const int MaxDepth = 16;
 
     public static bool NeedsParsing(string text) => text.Contains("~{", StringComparison.Ordinal);
@@ -51,7 +50,7 @@ internal static class TemplateParser
 
             _index += 2;
             SkipSpaces();
-            if (ReadWord() != DirectiveName || Current == ':')
+            if (ReadWord() != Names.Directive || Current == ':')
             {
                 _index = 0;
                 return;
@@ -118,7 +117,7 @@ internal static class TemplateParser
             var nameStart = _index;
             if (ReadName(start) is not { } name)
                 return null;
-            if (name == DirectiveName)
+            if (name == Names.Directive)
                 return Fail<ExpressionPart>(nameStart, "The prefix directive is allowed only at the first character.");
 
             SkipSpaces();
@@ -256,7 +255,7 @@ internal static class TemplateParser
         private string ReadWord()
         {
             var from = _index;
-            while (char.IsAsciiLetterOrDigit(Current) || Current is '-' or '_')
+            while (Names.IsWordCharacter(Current))
                 _index++;
             return text[from.._index];
         }

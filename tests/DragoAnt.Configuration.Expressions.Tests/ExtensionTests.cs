@@ -1,0 +1,198 @@
+namespace DragoAnt.Configuration.Expressions.Tests;
+
+public sealed class ExtensionTests
+{
+    [Fact]
+    public void A_second_add_of_an_extension_adds_functions_to_the_same_instance()
+    {
+        List<ContosoExtension> seen = [];
+
+        var options = new ExpressionOptions()
+            .AddExtension<ContosoExtension>(seen.Add)
+            .AddExtension<ContosoExtension>(x =>
+            {
+                seen.Add(x);
+                x.AddFunc("d", _ => "D");
+            });
+
+        seen[1].Should().BeSameAs(seen[0]);
+        seen[0].BuiltInRuns.Should().Be(1);
+        Call(options, "d").Should().Be("D");
+    }
+
+    [Fact]
+    public void The_same_function_in_two_adds_of_an_extension_is_a_conflict()
+    {
+        var options = new ExpressionOptions().AddExtension<ContosoExtension>(x => x.AddFunc("d", _ => "1"));
+
+        var add = () => options.AddExtension<ContosoExtension>(x => x.AddFunc("d", _ => "2"));
+
+        add.Should().Throw<ExpressionException>()
+            .Which.Message.Should().Contain("'d' is used by Contoso and Contoso");
+        Call(options, "d").Should().Be("1");
+    }
+
+    [Fact]
+    public void Each_schema_has_its_own_instance()
+    {
+        List<ContosoExtension> seen = [];
+
+        new ExpressionOptions()
+            .AddExtension<ContosoExtension>(seen.Add)
+            .WithSchema("x", x => x.AddExtension<ContosoExtension>(seen.Add))
+            .WithSchema("x", x => x.AddExtension<ContosoExtension>(seen.Add));
+
+        seen[1].Should().NotBeSameAs(seen[0]);
+        seen[2].Should().BeSameAs(seen[1]);
+        seen[1].BuiltInRuns.Should().Be(1);
+    }
+
+    [Fact]
+    public void A_failed_add_keeps_no_instance()
+    {
+        var options = new ExpressionOptions();
+        ContosoExtension? failed = null;
+        var add = () => options.AddExtension<ContosoExtension>(x =>
+        {
+            failed = x;
+            throw new TimeoutException();
+        });
+        add.Should().Throw<TimeoutException>();
+        options.Registry.TryGet("a", out _).Should().BeFalse();
+
+        ContosoExtension? next = null;
+        options.AddExtension<ContosoExtension>(x => next = x);
+
+        next.Should().NotBeSameAs(failed);
+        Call(options, "a").Should().Be("A");
+    }
+
+    [Fact]
+    public void A_conflict_keeps_no_instance()
+    {
+        var options = new ExpressionOptions().AddFunc("a", _ => "1");
+        var add = () => options.AddExtension<ContosoExtension>();
+        add.Should().Throw<ExpressionException>();
+
+        var again = () => options.AddExtension<ContosoExtension>();
+
+        again.Should().Throw<ExpressionException>().Which.Message.Should().Contain("'a'");
+    }
+
+    [Fact]
+    public void Extension_functions_get_their_context_and_arguments()
+    {
+        var options = new ExpressionOptions().AddExtension<ContosoExtension>(x => x
+            .AddFunc("zero", ctx => ctx.Team)
+            .AddFunc("one", (ctx, first) => $"{ctx.Team}: {first}")
+            .AddFunc("two", (ctx, first, second) => $"{first}{second}")
+            .AddFunc("three", (ctx, first, second, third) => $"{first}{second}{third}")
+            .AddFuncAny("any", (ctx, all) => $"{ctx.Team}: {string.Join('+', all)}"));
+
+        Call(options, "zero").Should().Be("team of A:B");
+        Call(options, "one", "1").Should().Be("team of A:B: 1");
+        Call(options, "two", "1", "2").Should().Be("12");
+        Call(options, "three", "1", "2", "3").Should().Be("123");
+        Call(options, "any", "1", "2", "3", "4").Should().Be("team of A:B: 1+2+3+4");
+        ArgumentCounts(options).Should().Equal(0, 1, 2, 3, null);
+    }
+
+    [Fact]
+    public void Functions_of_the_options_get_the_context_and_arguments()
+    {
+        var options = new ExpressionOptions()
+            .AddFunc("zero", ctx => ctx.Key)
+            .AddFunc("one", (ctx, first) => $"{ctx.Key} {first}")
+            .AddFunc("two", (ctx, first, second) => $"{first}{second}")
+            .AddFunc("three", (ctx, first, second, third) => $"{first}{second}{third}")
+            .AddFuncAny("any", (ctx, all) => string.Join('+', all));
+
+        Call(options, "zero").Should().Be("A:B");
+        Call(options, "one", "1").Should().Be("A:B 1");
+        Call(options, "two", "1", "2").Should().Be("12");
+        Call(options, "three", "1", "2", "3").Should().Be("123");
+        Call(options, "any").Should().Be("");
+        ArgumentCounts(options).Should().Equal(0, 1, 2, 3, null);
+    }
+
+    [Fact]
+    public void Functions_of_one_extension_share_a_key()
+    {
+        var options = new ExpressionOptions()
+            .AddExtension<ContosoExtension>()
+            .AddFunc("d", _ => "D")
+            .AddFunc("e", _ => "E");
+
+        Key(options, "a").Should().BeSameAs(Key(options, "c"));
+        Key(options, "d").Should().NotBeSameAs(Key(options, "a"));
+        Key(options, "d").Should().NotBeSameAs(Key(options, "e"));
+    }
+
+    [Fact]
+    public void An_extension_that_was_not_added_cannot_register()
+    {
+        var add = () => new ContosoExtension().AddFunc("a", _ => "1");
+
+        add.Should().Throw<ExpressionException>().Which.Message.Should()
+            .Contain("AddExtension").And.Contain("Fix: ");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void A_missing_content_root_is_an_error_with_the_key_and_the_fix(string? root)
+    {
+        var require = () => new ExpressionContext("A:B", root, TestContext.Current.CancellationToken).RequireContentRoot();
+
+        var error = require.Should().Throw<ExpressionException>().Which;
+        error.Keys.Should().Equal("A:B");
+        error.Message.Should().StartWith("A:B: ").And.Contain("Fix: ").And
+            .EndWith("Docs: https://dragoant.github.io/Configuration/errors/#content-root");
+    }
+
+    [Fact]
+    public void The_context_has_the_content_root()
+    {
+        var context = new ExpressionContext("A:B", "root", TestContext.Current.CancellationToken);
+
+        context.RequireContentRoot().Should().Be("root");
+    }
+
+    [Fact]
+    public void No_value_is_an_exception_of_its_own_type() =>
+        Context().NoValue().Should().BeOfType<NoValueException>();
+
+    [Fact]
+    public void The_defaults_are_development_and_thirty_seconds()
+    {
+        var options = new ExpressionOptions();
+
+        options.LocalEnvironments.Should().Equal("Development");
+        options.LocalEnvironments.Contains("development").Should().BeTrue();
+        options.CommandTimeout.Should().Be(TimeSpan.FromSeconds(30));
+        options.ContentRoot.Should().BeNull();
+        options.ExpandsEverywhere.Should().BeFalse();
+        options.ExpandEverywhere().ExpandsEverywhere.Should().BeTrue();
+    }
+
+    private static ExpressionContext Context() => new("A:B", null, TestContext.Current.CancellationToken);
+
+    private static string? Call(ExpressionOptions options, string name, params string[] arguments)
+    {
+        options.Registry.TryGet(name, out var entry).Should().BeTrue(name);
+        return entry!.Invoke(Context(), arguments);
+    }
+
+    private static object Key(ExpressionOptions options, string name)
+    {
+        options.Registry.TryGet(name, out var entry).Should().BeTrue(name);
+        return entry!.ExtensionKey;
+    }
+
+    private static IEnumerable<int?> ArgumentCounts(ExpressionOptions options) =>
+        new[] { "zero", "one", "two", "three", "any" }.Select(name =>
+        {
+            options.Registry.TryGet(name, out var entry);
+            return entry!.ArgumentCount;
+        });
+}
