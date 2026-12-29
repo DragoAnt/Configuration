@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="$(ExtensionsHostingVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/DragoAnt.Configuration.Expressions/DragoAnt.Configuration.Expressions.csproj" />
+  </ItemGroup>
+
+</Project>

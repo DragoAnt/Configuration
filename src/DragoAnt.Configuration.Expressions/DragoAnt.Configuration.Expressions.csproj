@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>Expressions in .NET configuration values: write ~{branch} or your own function in appsettings.json or launchSettings.json, and it is replaced when the value is read. One name, one function, and every mistake is an error at startup.</Description>
+    <PackageTags>$(PackageTags);configuration;appsettings;launchsettings;placeholder;interpolation;expressions;secrets;user-secrets</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="$(ExtensionsConfigurationVersion)" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="$(ExtensionsHostingVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DragoAnt.Configuration.Expressions.Tests" />
+  </ItemGroup>
+
+</Project>
