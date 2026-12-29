@@ -1,0 +1,12 @@
+# Local AI agent context (never committed)
+/.claude/
+/.superpowers/
+
+bin/
+obj/
+artifacts/
+TestResults/
+site/
+.vs/
+.idea/
+*.user
