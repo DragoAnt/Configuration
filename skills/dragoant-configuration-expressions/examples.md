@@ -82,7 +82,7 @@ Console.WriteLine(configuration["Json"]);
 // {"pwd":"a;b@c\"d"}
 ```
 
-Your own format: `o.AddFormat("trim", value => value.Trim())`, then `~{password | trim}`. It runs last, also on the fallback.
+Your own format: `o.AddFormat("xml", value => SecurityElement.Escape(value)!)`, then `~{password | trim | xml}`. Formats run from left to right, also on the fallback. A built-in name such as `trim` cannot be used again.
 
 ## Environment variables and files
 

@@ -216,6 +216,7 @@ A text starts with `~{` but is not a correct expression.
 | the `~{` | the closing `}`, or a closing quote, is missing |
 | a character inside | a comma, a bracket, a quote or a single vertical bar in text without quotes |
 | an inner `~{` | an expression inside quotes, or more than 16 levels |
+| the name of a format | more than 8 formats |
 
 **Fix:** correct the expression. Put an argument with special characters in single quotes. See [Syntax](syntax.md).
 
@@ -231,9 +232,9 @@ No function has the name at this position. The name is not shown.
 
 ## Unknown format
 
-The name after the vertical bar is not a format.
+The name at this position, after a vertical bar, is not a format. The name is not shown.
 
-**Fix:** use `conn`, `json`, `url`, `lower` or `upper`.
+**Fix:** use `conn`, `json`, `url`, `lower`, `upper`, `slug`, `base64`, `unbase64` or `trim`.
 
 **Or:** add your own with [`o.AddFormat`](formats.md#your-own-format).
 
@@ -307,11 +308,18 @@ The function threw an exception. Only its type is shown, because its message can
 
 ## Format failed
 
-Your own format threw an exception. Only its type is shown.
+`Host: ~{branch | slug} failed in its format 'slug': the value has no ASCII letter or digit.`
 
-**Fix:** debug the format.
+A format cannot use the value. The error names the format, not the value:
 
-**Or:** use a built-in [format](formats.md).
+- `slug`: the value has no ASCII letter or digit. `??` does not help, because formats run after it.
+- `unbase64`: the value is not correct base64, or its bytes are not a UTF-8 text.
+- `base64`: the value has half of a character, which UTF-8 cannot write.
+- Your own format threw an exception. Only its type is shown.
+
+**Fix:** correct the value where the function reads it, or debug your own format.
+
+**Or:** use another [format](formats.md).
 
 ## Timeout
 

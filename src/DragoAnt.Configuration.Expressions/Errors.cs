@@ -1,5 +1,6 @@
 using System.Globalization;
 using DragoAnt.Configuration.Expressions.Parsing;
+using DragoAnt.Configuration.Expressions.Registration;
 
 namespace DragoAnt.Configuration.Expressions;
 
@@ -12,6 +13,8 @@ internal readonly record struct ErrorPlace(string Key, string Source, string Exp
 
 internal static class Errors
 {
+    public const string FormatAnchor = "format-failed";
+
     private const string Page = "https://dragoant.github.io/Configuration/errors/#";
 
     private const string LiteralFix = "or double the '{' when the text is not an expression.";
@@ -167,8 +170,8 @@ internal static class Errors
     public static ExpressionException UnknownFormat(string key, string source, int position) => InValue(
         key,
         source,
-        $"the expression at position {position} has an unknown format.",
-        "use conn, json, url, lower or upper, or add the format with o.AddFormat.",
+        $"the format at position {position} is unknown.",
+        $"use {string.Join(", ", BuiltInFormats.All.Keys)}, or add the format with o.AddFormat.",
         "unknown-format");
 
     public static ExpressionException Cycle(string key, string source, IEnumerable<string> path) => InValue(
@@ -239,11 +242,23 @@ internal static class Errors
         "debug the function; the message of the exception is not shown, because it can contain a secret.",
         "function-failed");
 
-    public static ExpressionException FormatFailed(ErrorPlace place, string exceptionType) => InExpression(
+    public static ExpressionException FormatFailed(ErrorPlace place, string format, string exceptionType) => InExpression(
         place,
-        $"failed in its format with {exceptionType}.",
+        $"failed in its format '{format}' with {exceptionType}.",
         "debug the format; the message of the exception is not shown, because it can contain a secret.",
-        "format-failed");
+        FormatAnchor);
+
+    public static ExpressionException EmptySlug() => InFormat(
+        "the value has no ASCII letter or digit.",
+        "use a value with a letter from a to z or a digit, or remove the format.");
+
+    public static ExpressionException NotUnicode() => InFormat(
+        "the value has half of a character, which UTF-8 cannot write.",
+        "correct the value where the function reads it.");
+
+    public static ExpressionException NotBase64() => InFormat(
+        "the value is not the base64 of a UTF-8 text.",
+        "correct the value where the function reads it, or remove the format when the value is plain text.");
 
     public static ExpressionException FailedInContext(ErrorPlace place, string part, ErrorDetail detail) =>
         InExpression(place, $"failed{part}: {detail.Problem}", detail.Fix, detail.Anchor);
@@ -273,6 +288,9 @@ internal static class Errors
 
     private static ExpressionException InContext(ErrorDetail detail) =>
         new(Text($"The function failed: {detail.Problem}", detail.Fix, detail.Anchor)) { Detail = detail };
+
+    private static ExpressionException InFormat(string problem, string fix) =>
+        new(Text($"The format failed: {problem}", fix, FormatAnchor)) { Detail = new(problem, fix, FormatAnchor) };
 
     private static ExpressionException InExpression(
         ErrorPlace place,

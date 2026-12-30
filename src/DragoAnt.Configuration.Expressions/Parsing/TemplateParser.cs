@@ -7,6 +7,7 @@ internal static class TemplateParser
     private const char DefaultPrefix = '~';
     private const string DirectivePrefixes = "!#$%&*+-./;<=>@^_~";
     private const int MaxDepth = 16;
+    private const int MaxFormats = 8;
 
     public static bool NeedsParsing(string text) => text.Contains("~{", StringComparison.Ordinal);
 
@@ -139,21 +140,33 @@ internal static class TemplateParser
                     return null;
             }
 
-            string? format = null;
-            if (Skip('|'))
-            {
-                SkipSpaces();
-                format = ReadWord();
-                if (format.Length == 0)
-                    return Unexpected<ExpressionPart>(start, "A format name is expected.");
-                SkipSpaces();
-            }
+            if (ReadFormats(start) is not { } formats)
+                return null;
 
             if (!Skip('}'))
                 return Unexpected<ExpressionPart>(start, "'}' is expected.");
 
             _depth--;
-            return new(name, arguments, fallback, format, start, _index - start);
+            return new(name, arguments, fallback, formats, start, _index - start);
+        }
+
+        private List<FormatName>? ReadFormats(int start)
+        {
+            List<FormatName> formats = [];
+            while (Skip('|'))
+            {
+                SkipSpaces();
+                var position = _index;
+                var name = ReadWord();
+                if (name.Length == 0)
+                    return Unexpected<List<FormatName>>(start, "A format name is expected.");
+                if (formats.Count == MaxFormats)
+                    return Fail<List<FormatName>>(position, $"An expression can have at most {MaxFormats} formats.");
+                formats.Add(new(name, position));
+                SkipSpaces();
+            }
+
+            return formats;
         }
 
         private string? ReadName(int start)

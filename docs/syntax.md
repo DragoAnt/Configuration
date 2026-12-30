@@ -18,7 +18,7 @@ An expression starts with `~{` and ends with `}`. A value can have several, with
 
 ```text
 expression = "~{" [schema ":"] name [ "(" [argument *("," argument)] ")" ]
-             [ "??" argument ] [ "|" format ] "}"
+             [ "??" argument ] *( "|" format ) "}"
 name, schema, format = ASCII letters, digits, "-", "_"
 argument = bare text, which can contain expressions
          | 'quoted text', with '' for a quote
@@ -28,6 +28,7 @@ bare text = not empty, without , ( ) { } ' | and ??
 - Expressions work in values, not in keys.
 - Spaces between the parts are ignored: `~{ branch }` is `~{branch}`. Spaces inside bare text stay: `~{keyring(contoso, Robin Poe)}`.
 - `~{f}` and `~{f()}` are the same: no arguments. An empty text is `''`.
+- Up to 8 [formats](formats.md) run from left to right: `~{ticket | lower | conn}`.
 - Every text that starts with `~{` must be a correct expression, or it is an [error](errors.md#syntax). You never get the raw text instead, with one exception: [a source that is added later](builder.md#sources-that-come-later).
 
 The part before `:` in `~{co:stand}` is a [schema](functions.md#schemas). The code gives it to the functions of a package:

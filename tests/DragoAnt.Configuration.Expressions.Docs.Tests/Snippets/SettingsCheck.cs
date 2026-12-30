@@ -78,8 +78,11 @@ internal static class SettingsCheck
                 yield return $"no package has the function '{part.Name}', and no csharp block of the page names it.";
             }
 
-            if (part.Format is { } format && !Options.Registry.TryGetFormat(format, out _) && !added.Contains(format))
-                yield return $"the package has no format '{format}', and no csharp block of the page names it.";
+            foreach (var (format, _) in part.Formats)
+            {
+                if (!Options.Registry.TryGetFormat(format, out _) && !added.Contains(format))
+                    yield return $"the package has no format '{format}', and no csharp block of the page names it.";
+            }
 
             var inside = part.Arguments.Append(part.Fallback).OfType<Argument>();
             foreach (var problem in inside.SelectMany(argument => FindProblems(argument.Value, added)))
