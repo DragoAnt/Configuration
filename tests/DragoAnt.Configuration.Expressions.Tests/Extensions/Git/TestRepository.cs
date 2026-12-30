@@ -14,6 +14,7 @@ internal sealed class TestRepository(bool hasShortPath = false) : IDisposable
         "-c", "commit.gpgsign=false",
         "-c", "core.hooksPath=contoso-no-hooks",
         "-c", "protocol.file.allow=always",
+        "-c", "maintenance.auto=false",
     ];
 
     private readonly TempFolder _temp = new(hasShortPath);

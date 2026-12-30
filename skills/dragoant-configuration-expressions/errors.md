@@ -76,7 +76,7 @@ On Linux or macOS with a runtime older than .NET 7 nobody can tell who may execu
 
 ### content-root
 
-A relative path or the git repository needs the folder of the project. **Fix:** set `o.ContentRoot` to an absolute path, or add the expressions on the host builder, which knows it.
+A relative path, the git repository or a started command needs the folder of the project, and it is not set or does not exist. **Fix:** set `o.ContentRoot` to an absolute path, or add the expressions on the host builder, which knows it.
 
 ## In the order of the sources
 

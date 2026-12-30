@@ -122,7 +122,7 @@ Console.WriteLine(configuration["Database"]);
 
 | You see | Do |
 | --- | --- |
-| the content root is not set | set `o.ContentRoot`, or add the expressions on the host builder |
+| the content root is not set, or is not an existing folder | set `o.ContentRoot`, or add the expressions on the host builder |
 | the .git file points to a folder that is not a repository | run `git worktree repair` in the main checkout, or `git submodule update --init` for a submodule |
 | the HEAD file has a wrong format, the .git file has a wrong format | run `git status` in the folder of the project and repair the repository |
 | a file of the repository cannot be read | give this user the right to read the `.git` folder |

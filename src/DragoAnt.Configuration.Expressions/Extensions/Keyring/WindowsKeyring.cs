@@ -51,9 +51,15 @@ internal static class WindowsKeyring
         if ((DecodeUtf8(blob) ?? (blob.Length % 2 == 1 && blob[^1] == 0 ? DecodeUtf8([.. blob.Take(blob.Length - 1)]) : null)) is { } text)
             return text;
 
-        return blob.Length % 2 == 0 ? Encoding.Unicode.GetString(blob) : throw context.Fail(
-            "the entry has no text that can be read.",
-            "store the password again as text, for example in the Windows Credential Manager.");
+        if (blob.Length % 2 != 0)
+        {
+            throw context.Fail(
+                "the entry has no text that can be read.",
+                "store the password again as text, for example in the Windows Credential Manager.");
+        }
+
+        var utf16 = Encoding.Unicode.GetString(blob);
+        return utf16.EndsWith('\0') ? utf16[..^1] : utf16;
     }
 
     // The zero bytes of UTF-16 are control characters in UTF-8.

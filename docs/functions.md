@@ -233,6 +233,7 @@ Console.WriteLine(configuration["Author"]);
 | exit code 0 | the output without its last line break |
 | another exit code | `null`, so the function has no value |
 | the command is not found | an [error](errors.md#command-not-found) |
+| the content root does not exist | an [error](errors.md#content-root) |
 
 - There is no shell. Each argument reaches the program as it is, and `|` or `%PATH%` has no special meaning.
 - The program cannot ask in the terminal: its input is closed.

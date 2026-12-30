@@ -54,6 +54,7 @@ Other programs of the same user can often read the variables of a process. A pas
 | Case | Result |
 | --- | --- |
 | the file or its folder does not exist | no value, so `??` works |
+| the path is relative, and the [content root](environments.md#content-root) does not exist | an error |
 | the path is a folder | an error |
 | the file is locked, or this user may not read it | an error |
 | the file is not text, or is too large | an error |

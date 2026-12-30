@@ -113,6 +113,15 @@ public sealed class WindowsKeyringTests : IDisposable
         _reader.Read(Text).Should().Be(password);
     }
 
+    [Fact]
+    public void Utf16_text_with_its_final_zero_is_read_without_it()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), OnlyWindows);
+        using var entry = new WindowsCredential(_service, User, Encoding.Unicode.GetBytes("ab\0"));
+
+        _reader.Read(Text).Should().Be("ab");
+    }
+
     [Theory]
     [InlineData("你好1")]
     [InlineData("1你好")]

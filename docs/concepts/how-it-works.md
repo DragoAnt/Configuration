@@ -52,7 +52,7 @@ All values are read once, before the hosted services are created. All mistakes c
 | Part | Tested with |
 | --- | --- |
 | the engine | .NET 10 and .NET 11, with `ConfigurationBuilder`, `ConfigurationManager`, three host builders and `WebApplicationFactory` |
-| the build for .NET Standard 2.0 | .NET 9, and .NET Framework 4.8 on Windows; a web host only by hand, on .NET 8; not with `WebApplicationFactory` |
+| the build for .NET Standard 2.0 | .NET 9, also with `WebApplicationFactory`, and .NET Framework 4.8 on Windows; a web host on .NET 8 only by hand |
 | Git | real repositories: a normal checkout, worktrees, a submodule, a detached `HEAD`, a bare repository, the reftable format |
 | 1Password | a program that answers like `op` |
 | Keyring | Windows Credential Manager on Windows, Keychain on macOS, and GNOME Keyring in a container |

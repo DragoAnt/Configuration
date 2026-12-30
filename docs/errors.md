@@ -173,7 +173,9 @@ The error is kept for the [timeout](functions.md#timeout), 30 seconds by default
 
 ## Content root
 
-A function needs the folder of the application, and it is not known. Git and a relative path in `file` need it.
+A function needs the folder of the application, and it is not known or does not exist. Git and a relative path in `file` need it, and a started command runs in it.
+
+`??` replaces this error only with `FallbackOnFailure`.
 
 **Fix:** set `o.ContentRoot` to the folder of the project, as an absolute path.
 

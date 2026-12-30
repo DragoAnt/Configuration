@@ -17,7 +17,7 @@ public sealed class AwsExtension : ExpressionExtension<ExpressionContext>
 
     /// <summary>The address of a local test container that is called instead of AWS.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/aws/#test-container"/></remarks>
-    /// <example><code>o.AddExtension&lt;AwsExtension&gt;(aws => aws.ServiceUrl = "http://localhost:5000");</code></example>
+    /// <example><code>o.AddExtension&lt;AwsExtension&gt;(aws => aws.ServiceUrl = "http://localhost:5001");</code></example>
     public string? ServiceUrl { get; set; }
 
     /// <inheritdoc/>

@@ -139,8 +139,7 @@ internal static class CommandRunner
 
                 var length = (int)_collected.Length;
                 var characters = new char[encoding.GetMaxCharCount(length)];
-                // A child that still writes can be in the middle of a character, so only a closed pipe is read to its last byte.
-                var count = encoding.GetDecoder().GetChars(_collected.GetBuffer(), 0, length, characters, 0, flush: End.IsCompleted);
+                var count = encoding.GetDecoder().GetChars(_collected.GetBuffer(), 0, length, characters, 0, flush: true);
                 var start = count > 0 && characters[0] == ByteOrderMark ? 1 : 0;
                 return new(characters, start, count - start);
             }
