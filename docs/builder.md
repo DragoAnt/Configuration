@@ -94,6 +94,38 @@ Console.WriteLine(configuration["Raw"]);
 
 With `ConfigurationBuilder`, a source that is inserted **before** the expressions after the call is an [error](errors.md#source-added-later) in `Build`. Call `AddExpressions` again after you insert it.
 
+## Code that looks for a source
+
+With `ConfigurationBuilder` and `Host.CreateDefaultBuilder`, the call puts each source before it into a wrapper. Code that looks for a source after the call finds nothing, and there is no error:
+
+- `builder.Sources.OfType<JsonConfigurationSource>()` is empty.
+- `builder.Sources.Remove(source)` removes nothing.
+
+Run such code before the call. `ConfigurationManager`, and the builders that use it, keep the sources as they are.
+
+## Chained configurations
+
+`AddConfiguration(inner)` puts one configuration into another. **Only one of the two may have expressions.** Add them to the outer one, it also replaces the values of the inner one:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var inner = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Database", "retail-~{stand}")])
+    .Build();
+
+var configuration = new ConfigurationBuilder()
+    .AddConfiguration(inner)
+    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => "abc-50"))
+    .Build();
+
+Console.WriteLine(configuration["Database"]);
+// retail-abc-50
+```
+
+When both have expressions, the outer one reads the results of the inner one again. The text `~{{stand}` becomes `~{stand}` in the inner one, and the outer one runs it. A password that contains `~{` is read as an expression too.
+
 ## Stream sources
 
 A stream, for example from `AddJsonStream`, can be read only once. A second call works with it, because no source is loaded again.

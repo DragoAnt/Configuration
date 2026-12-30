@@ -31,16 +31,16 @@ The same for people: [the documentation](https://dragoant.github.io/Configuratio
 
 1. Search the projects for `DragoAnt.Configuration.Expressions` and the code for `AddConfigurationExpressions` or `AddExpressions`. When both are there, add to the existing call. Do not write a second one.
 2. Read which functions exist: the `AddExtension<...>`, `AddFunc` and `Add<Company>()` calls inside of it. A function that is not added is an error, not a text.
-3. Look at the target framework. The package has `netstandard2.0`, `net10.0` and `net11.0`. So .NET Framework 4.8 and .NET 9 work too.
+3. Look at the target framework. The package has `netstandard2.0`, `net10.0` and `net11.0`. So .NET Framework 4.8, .NET 8 and .NET 9 work too.
 4. Look at the environment of the launch profile, `ASPNETCORE_ENVIRONMENT` or `DOTNET_ENVIRONMENT`. Expressions are replaced only in `Development`. An application without this variable runs as `Production`.
 
 ## Add the package
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions
+dotnet add package DragoAnt.Configuration.Expressions --prerelease
 ```
 
-While there is only a beta, add `--prerelease`. AWS and Azure have their own packages: `DragoAnt.Configuration.Expressions.Aws` and `DragoAnt.Configuration.Expressions.Azure`.
+`--prerelease` is needed while there is only a beta. AWS and Azure have their own packages, with the same option: `DragoAnt.Configuration.Expressions.Aws` and `DragoAnt.Configuration.Expressions.Azure`.
 
 <!-- no-run: starts a host that waits -->
 ```csharp
@@ -83,11 +83,9 @@ For a secret, take the store that the team already uses. Ask when you do not kno
 
 A value goes into the text as it is. A special character in it can break the text around it.
 
-| The value is inside | Write | Without it, the password `ab;cd` or `p@ss/w#1` |
-| --- | --- | --- |
-| a connection string | `Password=~{... \| conn}` | is cut at `;` |
-| a string in JSON text | `"~{... \| json}"` | a `"` in it ends the string |
-| an address | `amqp://app:~{... \| url}@mq` | moves the host |
+- **In a connection string:** `Password=~{env(DB_PWD) | conn}`. Without the format, the password `ab;cd` is cut at `;`.
+- **In a string in JSON text:** `"~{env(DB_PWD) | json}"`. Without the format, a `"` in the password ends the string.
+- **In an address:** `amqp://app:~{env(DB_PWD) | url}@mq`. Without the format, the password `p@ss/w#1` moves the host.
 
 `conn` is right only when the expression is the whole value of a pair: `Password=~{... | conn}`. It is wrong in `Database=retail-~{branch | conn}`, because it can put quotes in the middle of the value.
 
@@ -119,7 +117,7 @@ When it fails, read the text after `Fix:`. The last part of the `Docs:` link is 
 ## Do not do this without being asked
 
 - **Do not print a secret.** Do not write a resolved value to the console, a log, a test output or your answer. `GetDebugView()`, `AsEnumerable()` and a dump of the options show resolved values too. To prove a value, print only that it is not empty.
-- **Do not call `op read`**, `vault kv get`, `secret-tool lookup`, `security find-generic-password -w`, `aws secretsmanager get-secret-value` or `az keyvault secret show`. They print the secret. When the fix of an error tells you to run one, ask the user to do it.
+- **Do not call `op read`**, `vault kv get`, `bao kv get`, `secret-tool lookup`, `security find-generic-password -w`, `aws secretsmanager get-secret-value`, `aws ssm get-parameter --with-decryption` or `az keyvault secret show`. They print the secret. When the fix of an error tells you to run one, ask the user to do it.
 - **Do not change a shared store.** Do not create, edit or delete an entry in 1Password, Vault, AWS or Azure. Tell the user which entry is missing.
 - **Do not turn on `ExpandEverywhere()`**, and do not add `Production` to `LocalEnvironments`. Then everybody who can write to a configuration source can run the functions there.
 - **Do not hide a failure.** Do not set `FallbackOnFailure = true` and do not add a fallback only to make an error go away: the application then uses another value, for example another database.

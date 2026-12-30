@@ -6,7 +6,7 @@ Write `~{...}` in a value of `appsettings.json`, `secrets.json` or `launchSettin
 [![NuGet](https://img.shields.io/nuget/v/DragoAnt.Configuration.Expressions.svg)](https://www.nuget.org/packages/DragoAnt.Configuration.Expressions)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-The first version is not on nuget.org yet.
+There is only a beta now, so the install command needs `--prerelease`.
 
 ## Give it to your AI agent
 
@@ -22,7 +22,7 @@ The settings file holds only the reference to the password, so an agent that rea
 ## Use it
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions
+dotnet add package DragoAnt.Configuration.Expressions --prerelease
 ```
 
 `appsettings.Development.json`:

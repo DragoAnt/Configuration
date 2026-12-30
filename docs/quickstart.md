@@ -1,6 +1,8 @@
 # Quickstart
 
-In five steps you make a web application with a value that follows the git branch. After that you read a password from 1Password. You need the .NET SDK (8 or later) and git.
+In five steps you make a web application with a value that follows the git branch. After that you read a password from 1Password. You need the .NET SDK 10 or newer and git.
+
+The package also works in applications on .NET 8 and 9 and on .NET Framework 4.8. [Supported targets](README.md#supported-targets) says more.
 
 ## 1. Make a project on a branch
 
@@ -13,8 +15,10 @@ git init -b feature/abc-50
 ## 2. Add the package
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions
+dotnet add package DragoAnt.Configuration.Expressions --prerelease
 ```
+
+`--prerelease` is needed while there is only a beta.
 
 ## 3. Write an expression
 
@@ -76,12 +80,20 @@ You need the 1Password app and its command-line tool `op`. [1Password](1password
     }
     ```
 
-3. Add the extension in `Program.cs`:
+3. Add the extension. `Program.cs` is now:
 
-    ```text
+    <!-- no-run: needs a web host, a git repository and a 1Password account -->
+    ```csharp
+    using DragoAnt.Configuration.Expressions;
+
+    var builder = WebApplication.CreateBuilder(args);
     builder.AddConfigurationExpressions(o => o
         .AddExtension<GitExtension>()
         .AddExtension<OnePasswordExtension>());
+
+    var app = builder.Build();
+    app.MapGet("/", (IConfiguration configuration) => configuration["Database"]);
+    app.Run();
     ```
 
 4. Run the application and approve the request of 1Password.

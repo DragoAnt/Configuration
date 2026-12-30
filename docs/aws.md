@@ -17,7 +17,7 @@ The settings file has the name of a secret, and AWS has the password:
 - An AWS account, and a login that may read the value.
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions.Aws
+dotnet add package DragoAnt.Configuration.Expressions.Aws --prerelease
 ```
 
 ## Install
@@ -81,7 +81,7 @@ app.Run();
 
 - AWS also takes the ARN of a secret as its name. This was not tested here.
 - A field that is not a text comes as JSON: `5432`, `true`.
-- A secret or a field that does not exist has no value, so `??` works.
+- A secret or a field that does not exist has no value, so `??` works. A field that is `null` has no value too.
 - A binary secret is an error.
 
 ## aws-param
@@ -93,8 +93,10 @@ app.Run();
 Set `ServiceUrl` to use a container that answers like AWS. The tests of this library use [moto](https://github.com/getmoto/moto):
 
 ```sh
-docker run -d -p 5000:5000 motoserver/moto:5.2.6
+docker run -d -p 5001:5000 motoserver/moto:5.2.6
 ```
+
+The port on your machine is 5001, because macOS often uses 5000 itself.
 
 <!-- no-run: needs a container -->
 ```csharp
@@ -110,7 +112,7 @@ var configuration = new ConfigurationBuilder()
     .AddExpressions(ExpressionMode.Expand, o => o
         .AddExtension<AwsExtension>(aws =>
         {
-            aws.ServiceUrl = "http://localhost:5000";
+            aws.ServiceUrl = "http://localhost:5001";
             aws.Region = "eu-west-1";
         }))
     .Build();

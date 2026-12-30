@@ -4,12 +4,21 @@ In a container the environment is usually `Production`, there is no `.git` folde
 
 ## Run a container on your machine
 
+In bash or zsh:
+
 ```sh
 docker run --rm \
   -e DOTNET_ENVIRONMENT=Development \
   -e DA_EXPRESSIONS_GIT_BRANCH="$(git branch --show-current)" \
   -e 'ConnectionStrings__Main=Server=db;Database=~{branch | conn}' \
   contoso-orders
+```
+
+In PowerShell, where `\` does not continue a line:
+
+```powershell
+$branch = git branch --show-current
+docker run --rm -e DOTNET_ENVIRONMENT=Development -e "DA_EXPRESSIONS_GIT_BRANCH=$branch" -e 'ConnectionStrings__Main=Server=db;Database=~{branch | conn}' contoso-orders
 ```
 
 **Put an expression in single quotes.** Without them the shell reads the brackets, the spaces and the `|`. [Shells](syntax.md#shells) says more.

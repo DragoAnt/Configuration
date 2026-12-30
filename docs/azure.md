@@ -16,7 +16,7 @@ The settings file has the name of a secret, and Key Vault has the password:
 - A key vault, and an account that may read its secrets.
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions.Azure
+dotnet add package DragoAnt.Configuration.Expressions.Azure --prerelease
 ```
 
 ## Install

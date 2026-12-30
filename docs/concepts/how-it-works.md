@@ -52,7 +52,7 @@ All values are read once, before the hosted services are created. All mistakes c
 | Part | Tested with |
 | --- | --- |
 | the engine | .NET 10 and .NET 11, with `ConfigurationBuilder`, `ConfigurationManager`, three host builders and `WebApplicationFactory` |
-| the build for .NET Standard 2.0 | .NET 9, and .NET Framework 4.8 on Windows; not with `WebApplication` and `WebApplicationFactory` |
+| the build for .NET Standard 2.0 | .NET 9, and .NET Framework 4.8 on Windows; a web host only by hand, on .NET 8; not with `WebApplicationFactory` |
 | Git | real repositories: a normal checkout, worktrees, a submodule, a detached `HEAD`, a bare repository, the reftable format |
 | 1Password | a program that answers like `op` |
 | Keyring | Windows Credential Manager on Windows, Keychain on macOS, and GNOME Keyring in a container |
@@ -77,7 +77,7 @@ The commands of other tools in these pages, for example to install them, were no
 | Limit | Page |
 | --- | --- |
 | The format `conn` is right only when the expression is the whole value of a pair. | [Special characters](../formats.md#limit-of-the-format-conn) |
-| On Windows, a keyring entry with only Chinese characters may be read wrongly. | [Keyring](../keyring.md#limits) |
+| On Windows, a keyring entry may be read wrongly when it is a text without ASCII characters, for example Chinese, Japanese or Hindi. | [Keyring](../keyring.md#limits) |
 | A locked KeePassXC may look like a missing entry. | [Keyring](../keyring.md#limits) |
 | `1pass` loses a line break at the end. | [1Password](../1password.md#limits) |
 | A mount of version 1 in Vault looks like a missing secret. | [Vault](../vault.md#limits) |
