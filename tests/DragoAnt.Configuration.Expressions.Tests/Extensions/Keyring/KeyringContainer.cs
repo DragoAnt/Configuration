@@ -56,6 +56,13 @@ internal sealed class KeyringContainer : IAsyncDisposable
             """
             dbus-send --session --print-reply --dest=org.freedesktop.secrets /org/freedesktop/secrets \
                 org.freedesktop.Secret.Service.Lock array:objpath:/org/freedesktop/secrets/collection/login
+            for wait in 1 2 3 4 5 6 7 8 9 10; do
+                dbus-send --session --print-reply --dest=org.freedesktop.secrets \
+                    /org/freedesktop/secrets/collection/login org.freedesktop.DBus.Properties.Get \
+                    string:org.freedesktop.Secret.Collection string:Locked | grep -q "boolean true" && exit 0
+                sleep 1
+            done
+            exit 1
             """,
             [],
             cancellation)).ExitCode.Should().Be(0);
