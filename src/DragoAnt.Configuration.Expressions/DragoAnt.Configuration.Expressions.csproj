@@ -18,10 +18,13 @@
   </ItemGroup>
 
   <!-- All other files of Compatibility have what .NET has and .NET Standard does not. -->
+  <PropertyGroup>
+    <CompatibilityOfAllTargets>Compatibility/CommandIsolation.cs;Compatibility/IsClosedTypeAttribute.cs;Compatibility/StartupCheckServices.cs</CompatibilityOfAllTargets>
+  </PropertyGroup>
   <ItemGroup Condition="'$(TargetFramework)' != 'netstandard2.0'">
     <Compile Remove="Compatibility/**" />
-    <Compile Include="Compatibility/StartupCheckServices.cs" />
-    <None Include="Compatibility/**" Exclude="Compatibility/StartupCheckServices.cs" />
+    <Compile Include="$(CompatibilityOfAllTargets)" />
+    <None Include="Compatibility/**" Exclude="$(CompatibilityOfAllTargets)" />
   </ItemGroup>
 
   <ItemGroup>

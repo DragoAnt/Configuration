@@ -43,6 +43,7 @@ internal static class CommandRunner
         };
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
+        start.Isolate();
 
         using var process = Process.Start(start)!;
         process.StandardInput.Close();

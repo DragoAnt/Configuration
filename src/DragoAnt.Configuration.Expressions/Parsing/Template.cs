@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 
 namespace DragoAnt.Configuration.Expressions.Parsing;
@@ -8,7 +7,7 @@ internal sealed record Template(IReadOnlyList<TemplatePart> Parts)
     public bool HasExpressions => Parts.Any(part => part is ExpressionPart);
 }
 
-internal abstract record TemplatePart;
+internal closed record TemplatePart;
 
 internal sealed record LiteralPart(string Text) : TemplatePart;
 
@@ -38,7 +37,6 @@ internal sealed record ExpressionPart(
             // Bare text can only hold "~{" when it was written as an escape.
             LiteralPart literal => literal.Text.Replace($"{prefix}{{", $"{prefix}{{{{"),
             ExpressionPart expression => expression.ToMaskedText(prefix),
-            _ => throw new UnreachableException(),
         }));
 }
 

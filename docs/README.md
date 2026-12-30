@@ -58,3 +58,8 @@ An extension does nothing until you add it with `AddExtension`.
 ## Supported targets
 
 All three packages have a build for .NET Standard 2.0, .NET 10 and .NET 11. The build for .NET Standard is tested on .NET Framework 4.8 and .NET 9. The functions, the settings and the errors are the same everywhere, but .NET Framework has two differences. `file` cannot read a named pipe there, and a path such as `ab:c` is an error and not a missing file. In a console with UTF-8, a command that reads its input gets a byte order mark and not an empty input. A secure connection uses the TLS versions that your system and your application allow. The library does not change them.
+
+The build for .NET 11 adds two things for the commands that the library starts, such as `op` or `kubectl`:
+
+- On Windows, a running command ends when your application is killed.
+- A running command does not hold files or pipes of your application open.

@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using DragoAnt.Configuration.Expressions.Parsing;
 using DragoAnt.Configuration.Expressions.Registration;
 
@@ -87,7 +86,6 @@ internal sealed class TemplateEvaluator(
     {
         LiteralPart literal => literal.Text,
         ExpressionPart expression => Replace(expression, origin),
-        _ => throw new UnreachableException(),
     }));
 
     private void Check(Template template, Origin origin)

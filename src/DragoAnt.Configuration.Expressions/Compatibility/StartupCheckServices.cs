@@ -1,42 +1,34 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-#if NET11_0_OR_GREATER
-using Microsoft.Extensions.Options;
-#endif
 
 namespace DragoAnt.Configuration.Expressions.Hosting;
 
 /// <summary>The services with which the host runs the check before everything else.</summary>
 internal static class StartupCheckServices
 {
-#if NET11_0_OR_GREATER
-    // .NET 11 validates the options before it creates the hosted services, older versions do it after that.
-    private static readonly ServiceDescriptor[] All =
-    [
-        ServiceDescriptor.Singleton<ExpressionStartupCheck, ExpressionStartupCheck>(),
-        ServiceDescriptor.Singleton<IAsyncStartupValidator, CheckBeforeValidation>(),
-        ServiceDescriptor.Singleton<IHostedService>(services => services.GetRequiredService<ExpressionStartupCheck>()),
-    ];
+    private static readonly ServiceDescriptor Check = ServiceDescriptor.Singleton<ExpressionStartupCheck, ExpressionStartupCheck>();
 
-    private sealed class CheckBeforeValidation(IServiceProvider services) : IAsyncStartupValidator
-    {
-        public Task ValidateAsync(CancellationToken cancellationToken)
-        {
-            services.GetRequiredService<ExpressionStartupCheck>();
-            return Task.CompletedTask;
-        }
-    }
-#else
-    private static readonly ServiceDescriptor[] All = [ServiceDescriptor.Singleton<IHostedService, ExpressionStartupCheck>()];
-#endif
+    private static readonly ServiceDescriptor HostedCheck =
+        ServiceDescriptor.Singleton<IHostedService>(services => services.GetRequiredService<ExpressionStartupCheck>());
 
-    // Hosted services are created and started in the order of their registration.
     public static void PutFirst(IServiceCollection services)
     {
-        foreach (var service in All)
+        if (!services.Contains(Check))
         {
-            services.Remove(service);
-            services.Insert(0, service);
+            services.Add(Check);
+            AddToValidation(services);
         }
+
+        // Hosted services are created and started in the order of their registration.
+        services.Remove(HostedCheck);
+        services.Insert(0, HostedCheck);
     }
+
+    // Version 11 of the host validates options before it creates the hosted services; its validator now needs the check.
+    private static void AddToValidation(IServiceCollection services) => services
+        .AddOptions<CheckedOptions>()
+        .Configure<ExpressionStartupCheck>((_, _) => { })
+        .ValidateOnStart();
+
+    private sealed class CheckedOptions;
 }

@@ -198,6 +198,22 @@ public abstract class HostTests : IAsyncDisposable
         (await FailStart()).Keys.Should().Equal("Contoso:Db", "Other");
     }
 
+#if !NET11_0_OR_GREATER
+    // Version 11 of the host validates first, also in an application for an older .NET.
+    [Fact]
+    public void Options_that_are_validated_before_the_hosted_services_do_not_hide_other_wrong_keys()
+    {
+        Create("Production", """{"Contoso":{"Db":"~{stand}"},"Other":"~{stand}"}""");
+        AddServices(services => services.AddValidatedSettings());
+        AddStand();
+        _host = Build();
+
+        var validate = () => _host.Services.GetRequiredService<IStartupValidator>().Validate();
+
+        validate.Should().Throw<ExpressionException>().Which.Keys.Should().Equal("Contoso:Db", "Other");
+    }
+#endif
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

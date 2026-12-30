@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using DragoAnt.Configuration.Expressions.Parsing;
 
 namespace DragoAnt.Configuration.Expressions.Tests;
@@ -217,7 +216,6 @@ public sealed class TemplateParserTests
         LiteralPart literal => $"[{literal.Text}]",
         ExpressionPart e =>
             $"<{e.Name}|{string.Join(",", e.Arguments.Select(Render))}|{(e.Fallback is null ? "" : Render(e.Fallback))}|{e.Format}>",
-        _ => throw new UnreachableException(),
     }));
 
     private static string Render(Argument argument) => (argument.IsQuoted ? "'" : "") + Render(argument.Value);
