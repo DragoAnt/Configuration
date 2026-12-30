@@ -13,14 +13,14 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
         FunctionEntry function,
         string[] arguments,
         bool hasText,
-        Func<string, string?> readSetting,
+        Func<string, SettingValue> readSetting,
         out TimeSpan? time)
     {
         time = null;
         if (hasText && replaced.Find(function, arguments) is { } earlier)
             return earlier;
 
-        var limit = function.Extension?.CommandTimeout ?? options.CommandTimeout;
+        var limit = function.Extension?.FunctionTimeout ?? options.FunctionTimeout;
         var result = cache.Get(function, arguments, limit, skipped => Run(function, arguments, limit, skipped, readSetting), out time);
         if (hasText && result.IsReplacedByText)
             replaced.Add(function, arguments, result);
@@ -32,14 +32,19 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
         string[] arguments,
         TimeSpan limit,
         Failure? skipped,
-        Func<string, string?> readSetting)
+        Func<string, SettingValue> readSetting)
     {
         var settings = new ConcurrentQueue<string>();
-        return RunWithFallback(function, arguments, limit, skipped, token => new(options.ContentRoot, token, name =>
+        var hasExpression = false;
+        var result = RunWithFallback(function, arguments, limit, skipped, token => new(options.ContentRoot, token, name =>
         {
             settings.Enqueue(name);
-            return readSetting(name);
-        })) with { Settings = settings };
+            var setting = readSetting(name);
+            if (setting.HasExpression)
+                Volatile.Write(ref hasExpression, true);
+            return setting.Value;
+        }));
+        return result with { Settings = settings, HasComputedSetting = Volatile.Read(ref hasExpression) };
     }
 
     private static Result RunWithFallback(
@@ -49,29 +54,31 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
         Failure? skipped,
         Func<CancellationToken, ExpressionContext> createContext)
     {
-        var (value, failure) = skipped is null
+        var called = skipped is null
             ? Invoke(function.Invoke, arguments, limit, InFunction, createContext)
-            : (null, skipped);
-        if (value is not null || failure is { IsMistake: true })
-            return new(value, failure);
+            : new(null, skipped);
+        var failure = called.Failure;
+        if (called.Value is not null || failure is { IsMistake: true })
+            return called;
 
         var blocksExtension = failure is { IsTimeout: true };
         if (function.Fallback is { } fallback)
         {
-            var (replacement, fallbackFailure) = Invoke(fallback.Invoke, arguments, limit, InFallback, createContext);
-            if (replacement is not null)
-                return new(replacement, failure) { IsFallback = true, BlocksExtension = blocksExtension };
-            failure = fallbackFailure ?? failure;
+            var replaced = Invoke(fallback.Invoke, arguments, limit, InFallback, createContext);
+            if (replaced.Value is not null)
+                return new(replaced.Value, failure) { IsFallback = true, BlocksExtension = blocksExtension };
+            failure = replaced.Failure ?? failure;
         }
 
         return new(null, failure)
         {
             AllowsTextAfterFailure = failure is not { IsMistake: true } && function.Extension is { FallbackOnFailure: true },
             BlocksExtension = blocksExtension,
+            NoValueError = called.NoValueError,
         };
     }
 
-    private static (string? Value, Failure? Failure) Invoke(
+    private static Result Invoke(
         Func<ExpressionContext, IReadOnlyList<string>, string?> invoke,
         string[] arguments,
         TimeSpan limit,
@@ -83,23 +90,23 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
         {
             using var deadline = new Deadline(limit);
             token = deadline.Token;
-            return (invoke(createContext(token), arguments), null);
+            return new(invoke(createContext(token), arguments));
         }
-        catch (Exception error) when (Unwrap(error) is NoValueException)
+        catch (Exception error) when (Unwrap(error) is NoValueException noValue)
         {
-            return (null, null);
+            return new(null) { NoValueError = noValue.Error };
         }
         catch (Exception error) when (FindMistake(error) is { } mistake)
         {
-            return (null, Rethrow(mistake));
+            return new(null, Rethrow(mistake));
         }
         catch (Exception error) when (Unwrap(error) is ExpressionException described)
         {
-            return (null, Describe(described, part));
+            return new(null, Describe(described, part));
         }
         catch (Exception) when (token.IsCancellationRequested)
         {
-            return (null, new($"took longer than {Errors.Seconds(limit)} s{part}", place => Errors.TookTooLong(place, part, limit))
+            return new(null, new($"took longer than {Errors.Seconds(limit)} s{part}", place => Errors.TookTooLong(place, part, limit))
             {
                 IsTimeout = true,
             });
@@ -107,7 +114,7 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
         catch (Exception error)
         {
             var type = error.GetType().Name;
-            return (null, new($"failed{part} with {type}", place => Errors.FunctionFailed(place, part, type)));
+            return new(null, new($"failed{part} with {type}", place => Errors.FunctionFailed(place, part, type)));
         }
     }
 

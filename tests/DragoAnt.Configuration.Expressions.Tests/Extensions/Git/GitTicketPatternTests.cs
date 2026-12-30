@@ -16,7 +16,7 @@ public sealed class GitTicketPatternTests : IDisposable
     [InlineData("main", "none")]
     public void An_own_pattern_replaces_the_styles_and_the_projects(string branch, string ticket) => Open(branch, git =>
     {
-        git.TicketStyle = TicketStyle.Key;
+        git.TicketStyles = TicketStyle.Key;
         git.TicketProjects = ["ABC"];
         git.TicketPattern = "task_(?<ticket>[0-9]*)";
     }).Read("~{ticket ?? none}").Should().Be(ticket);

@@ -326,11 +326,11 @@ public sealed class TemplateEvaluatorTests
     {
         var runs = 0;
         _host.Options.AddFunc("count", _ => $"{++runs}");
-        _host.Settings = new(ExpressionMode.Verify, "Production");
+        _host.Settings = new(ExpressionMode.Reject, "Staging");
 
         var message = _host.Fail("a~{count ?? hunter2}~{f(x)}").Message;
 
-        message.Should().StartWith("Main: ~{count ?? ***} ").And.Contain("'Production'").And.Contain("Development").And
+        message.Should().StartWith("Main: ~{count ?? ***} ").And.Contain("'Staging'").And.Contain("Development").And
             .Contain("LocalEnvironments").And.Contain("ExpandEverywhere").And.Contain("test.json").And
             .Contain("Fix: ").And.Contain("Docs: ").And.NotContain("hunter2");
         runs.Should().Be(0);
@@ -342,7 +342,7 @@ public sealed class TemplateEvaluatorTests
     [InlineData("ab~{f(a) | x9}")]
     public void Verify_shows_only_the_position_of_unknown_text(string text)
     {
-        _host.Settings = new(ExpressionMode.Verify, "Production");
+        _host.Settings = new(ExpressionMode.Reject, "Production");
 
         _host.Fail(text).Message.Should().Contain("position 2").And.Contain("'Production'").And.NotContain("x9");
     }
@@ -350,7 +350,7 @@ public sealed class TemplateEvaluatorTests
     [Fact]
     public void Verify_without_an_environment_names_the_mode()
     {
-        _host.Settings = new(ExpressionMode.Verify, null);
+        _host.Settings = new(ExpressionMode.Reject, null);
 
         _host.Fail("~{f(x)}").Message.Should().Contain("ExpressionMode.Expand").And.NotContain("''");
     }
@@ -360,7 +360,7 @@ public sealed class TemplateEvaluatorTests
     [InlineData("~{prefix($)}a${{b~{c}", "a${b~{c}")]
     public void Verify_removes_escapes_and_directives(string text, string expected)
     {
-        _host.Settings = new(ExpressionMode.Verify, "Production");
+        _host.Settings = new(ExpressionMode.Reject, "Production");
 
         _host.Evaluate(text).Should().Be(expected);
     }

@@ -63,13 +63,13 @@ When the host starts, all values are read once, before any hosted service starts
 - The check runs before the validation of options and before the constructors of your hosted services, so they do not hide other mistakes.
 - A variable that nobody uses and an unknown key in the section `ConfigurationExpressions` stop the start, because they are often a typo. See [Check of the names](syntax.md#check-of-the-names).
 - Of the [presets](presets.md), only the values of the chosen one are checked. The names of the variables are checked in all of them.
-- An environment variable that nothing in the application names, such as a commit message in CI, is not checked. See [Environment variables that are not yours](containers.md#environment-variables-that-are-not-yours).
+- An environment variable that nothing in the application names, such as a commit message in CI, is plain text and is not checked. See [Environment variables that are not yours](containers.md#environment-variables-that-are-not-yours).
 
 A host that is built but never started has no check.
 
 ## Call it a second time
 
-A second call adds functions and formats, and the expressions then also work for the sources that were added in between. The environment and the mode are decided again. A setting keeps its value until a call changes it, and then it counts for all values: `o.TextFormats = false` in the second call also removes these [formats](formats.md#switch-the-standard-formats-off) from the values of the first.
+A second call adds functions and formats, and the expressions then also work for the sources that were added in between. The environment and the mode are decided again. A setting keeps its value until a call changes it, and then it counts for all values: `o.UseTextFormats = false` in the second call also removes these [formats](formats.md#switch-the-standard-formats-off) from the values of the first.
 
 No source is loaded again. Values that you set in code, for example with `builder.Configuration["key"]` or `UseUrls`, stay.
 

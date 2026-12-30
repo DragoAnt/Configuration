@@ -225,7 +225,7 @@ public sealed class ExtensionTests
 
         options.LocalEnvironments.Should().Equal("Development");
         options.LocalEnvironments.Contains("development").Should().BeTrue();
-        options.CommandTimeout.Should().Be(TimeSpan.FromSeconds(30));
+        options.FunctionTimeout.Should().Be(TimeSpan.FromSeconds(30));
         options.ContentRoot.Should().BeNull();
         options.ExpandsEverywhere.Should().BeFalse();
         options.ExpandEverywhere().ExpandsEverywhere.Should().BeTrue();

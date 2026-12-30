@@ -52,7 +52,7 @@ public sealed class LinuxKeyringTests : IDisposable
         _answer = _ => new(2);
 
         _reader.Fail("~{keyring(contoso)}", UseFake).Should()
-            .Contain("run secret-tool lookup service <name> in a terminal").And.NotContain("username");
+            .Contain("run secret-tool lookup service NAME in a terminal").And.NotContain("username");
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public sealed class LinuxKeyringTests : IDisposable
 
         _reader.Fail(TextWithFallback, UseFake).Should()
             .Contain($"the keyring did not give the entry (exit code {exitCode}).")
-            .And.Contain("secret-tool lookup service <service> username <user>");
+            .And.Contain("secret-tool lookup service NAME username LOGIN");
     }
 
     [Fact]

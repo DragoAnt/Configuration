@@ -113,7 +113,7 @@ For exit code 1:
 | a variable or a file | `~{env(NAME)}`, `~{file(path)}` | `EnvironmentExtension` |
 | the user or the machine | `~{user}`, `~{machine}` | `EnvironmentExtension` |
 | the branch or the worktree | `~{branch}`, `~{worktree}` | `GitExtension` |
-| the id of the task in the branch, `ABC-50` or `123` | `~{ticket}` | `GitExtension`, with `TicketProjects` or `TicketStyle` |
+| the id of the task in the branch, `ABC-50` or `123` | `~{ticket}` | `GitExtension`, with `TicketProjects` or `TicketStyles` |
 | a port for each worktree | `~{port(5000)}` | `GitExtension` |
 | the host port of a container | `~{docker(container, port)}` | `DockerExtension` |
 | the namespace or context of kubectl | `~{kube(namespace)}`, `~{kube(context)}` | `KubernetesExtension` |
@@ -136,7 +136,7 @@ A value goes into the text as it is. A special character in it can break the tex
 - **For the value of a Kubernetes secret:** `~{... | base64}` writes it, `~{... | unbase64}` reads it.
 - **For white space at the ends:** `~{file(db.txt) | trim}`.
 
-Up to 8 formats run from left to right, after `??`: `~{ticket | lower | conn}`. Put `conn`, `json` or `url` last. There is no format to replace text: add your own with `o.AddFormat("name", value => ...)`, or in an extension with its `AddFormat`. When the code has `o.TextFormats = false` or `o.EscapeFormats = false`, the standard formats of this group are missing: do not switch `EscapeFormats` off yourself.
+Up to 8 formats run from left to right, after `??`: `~{ticket | lower | conn}`. Put `conn`, `json` or `url` last. There is no format to replace text: add your own with `o.AddFormat("name", value => ...)`, or in an extension with its `AddFormat`. When the code has `o.UseTextFormats = false` or `o.UseEscapeFormats = false`, the standard formats of this group are missing: do not switch `UseEscapeFormats` off yourself.
 
 `conn` is right only when the expression is the whole value of a pair: `Password=~{... | conn}`. It is wrong in `Database=retail-~{branch | conn}`, because it can put quotes in the middle of the value.
 
@@ -168,7 +168,7 @@ Everything that the package reads for itself is in the section `ConfigurationExp
 
 The start of the host checks the names in this section:
 
-- **A variable in `Vars` needs an expression that uses it.** Without one it is the error `unknown-variable`, also inside of a preset. So write the value and `~{var(Name)}` in the same change, and remove the variable with its last use.
+- **A variable in `Vars` needs an expression that uses it.** Without one it is the error `unused-variable`, also inside of a preset. So write the value and `~{var(Name)}` in the same change, and remove the variable with its last use.
 - **A variable that only code reads** needs `o.AddVar("Db:Host", "the server of the database", "localhost")`. The default is optional, and a value in a settings file wins over it. An extension has `AddVar` too.
 - **No other key directly in the section.** Put settings of the application into their own section.
 - `o.AllowUnusedVars = true` is for applications that share one `secrets.json`. Do not set it only to make an error go away: it also hides a typo.
@@ -194,7 +194,7 @@ Expressions were replaced in 3 values. Functions ran 4 times and took 120 ms.
 
 The category is `DragoAnt.Configuration.Expressions`, the level is `Information`. With `Debug` each replaced expression has a line, without the result of a secret store.
 
-An environment variable without `__` in its name, such as `MY_DB`, is not checked at the start when no other source has the key and no expression reads it. Use a key with a section, `Db__Main`, or put the key into `appsettings.json` too.
+An environment variable without `__` in its name, such as `MY_DB`, is never replaced when no other source has the key and no expression reads it: every read gives its text. Use a key with a section, `Db__Main`, or put the key into `appsettings.json` too.
 
 A configuration without a host has no check at the start. Call `configuration.VerifyExpressions()`.
 

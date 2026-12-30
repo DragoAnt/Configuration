@@ -24,6 +24,12 @@ internal sealed class PackageSection(string name)
 
     public string KeyOf(string setting) => $"{name}:{setting}";
 
+    /// <summary>The setting that has the value of a variable.</summary>
+    public static string SettingOfVariable(string variable) => $"{VarsName}:{variable}";
+
+    /// <summary>Says if a key after the section is the one that chooses the preset.</summary>
+    public static bool IsPreset(string innerKey) => string.Equals(innerKey, PresetName, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The part of a key after this section, also when the section is in a preset; null for a key outside of it.</summary>
     public string? FindInnerKey(string key) =>
         (Presets.Contains(key) ? Presets.FindKeyInPreset(key) : key) is { } own ? After(name, own) : null;

@@ -24,9 +24,8 @@ internal static class WindowsKeyring
     {
         var entry = Find(context, service);
         return entry?.User is { Length: > 0 } user ? user : throw Errors.NoLogin(
-            service,
             exists: entry is not null,
-            $"run cmdkey /generic:\"{service}\" /user:<login> /pass in a terminal; it asks for the password.");
+            $"run cmdkey /generic:NAME /user:LOGIN /pass in a terminal; {KeyringExtension.StoreHint}");
     }
 
     private static Entry? Find(ExpressionContext context, string target)

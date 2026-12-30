@@ -41,7 +41,7 @@ internal sealed class SettingReader<T>(Action<T>? configure = null)
             .AddExpressions(ExpressionMode.Expand, o =>
             {
                 o.LoggerFactory = factory;
-                o.CommandTimeout = RealCommand.Timeout;
+                o.FunctionTimeout = RealCommand.Timeout;
                 o.AddExtension(configure);
             })
             .Build();

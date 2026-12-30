@@ -209,15 +209,15 @@ try
 catch (ExpressionException error)
 {
     Console.WriteLine(error.Message);
-    // ConfigurationExpressions:Vars:Domian: no expression uses this variable. Did you mean Domain? Known: Domain. Source: MemoryConfigurationProvider. Fix: correct the name or remove the line. Docs: https://dragoant.github.io/Configuration/errors/#unknown-variable
+    // ConfigurationExpressions:Vars:Domian: no expression uses this variable. Did you mean Domain? Known: Domain. Source: MemoryConfigurationProvider. Fix: correct the name or remove the line. When code or the settings of another environment use it, declare it with o.AddVar or set o.AllowUnusedVars = true. Docs: https://dragoant.github.io/Configuration/errors/#unused-variable
 }
 ```
 
 | Name | Error |
 | --- | --- |
 | a variable that an expression uses, but nobody sets | [No value](errors.md#no-value) |
-| a variable that is set, but no expression uses it and nobody declared it | [Unknown variable](errors.md#unknown-variable) |
-| a key directly in the section that the package does not know, such as `Var` | [Unknown variable](errors.md#unknown-variable) |
+| a variable that is set, but no expression uses it and nobody declared it | [Unused variable](errors.md#unused-variable) |
+| a key directly in the section that the package does not know, such as `Var` | [Unknown setting](errors.md#unknown-setting) |
 
 - **What counts as used:** every expression in every source, on both sides of `??`, and in all presets, also in those that are not chosen.
 - **A computed name,** such as `~{var(~{branch})}`, can be any variable. Then unused variables are not looked for, and the [log](logging.md#entries) says so once. The keys directly in the section are still checked.

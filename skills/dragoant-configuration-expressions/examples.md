@@ -17,7 +17,7 @@ Console.WriteLine(configuration["Database"]);
 // retail-abc-50
 ```
 
-`ExpressionMode.Expand` replaces expressions. `ExpressionMode.Verify` runs nothing, and an expression is an error. On a host builder, `AddConfigurationExpressions` chooses the mode from the environment.
+`ExpressionMode.Expand` replaces expressions. `ExpressionMode.Reject` runs nothing, and an expression is an error. On a host builder, `AddConfigurationExpressions` chooses the mode from the environment.
 
 ## A database for each branch
 
@@ -34,14 +34,14 @@ var configuration = new ConfigurationBuilder()
     ])
     .AddExpressions(ExpressionMode.Expand, o => o
         .AddExtension<GitExtension>(git => git
-            .AddFunc("stand", ctx => ctx.Branch.Split('/')[^1])))
+            .AddFunc("stand", ctx => ctx.Branch?.Split('/')[^1])))
     .Build();
 
 Console.WriteLine(configuration["Main"]);
 // Server=db;Database=retail-abc-50
 ```
 
-- `ctx.Branch` ends the function without a value when there is no branch, for example on a detached `HEAD`. Then `??` counts: `~{stand ?? dev}`.
+- `ctx.Branch` is `null` when there is no branch, for example on a detached `HEAD`. The function here then returns `null`, which is no value, so `??` counts: `~{stand ?? dev}`.
 - Without a host, set `o.ContentRoot` to the folder of the project. On a host builder it is already set.
 
 In `launchSettings.json` one profile is enough for all branches. The variables of a profile are a configuration source:
@@ -86,7 +86,7 @@ Console.WriteLine(configuration["Json"]);
 
 Your own format: `o.AddFormat("xml", value => SecurityElement.Escape(value)!)`, then `~{password | trim | xml}`. Formats run from left to right, also on the fallback. In an extension, call `AddFormat` next to `AddFunc`: the format then works for all values.
 
-A standard name such as `trim` can be used again only when its group is off: `o.TextFormats = false` removes `lower`, `upper`, `slug`, `trim`, `base64` and `unbase64`, and `o.EscapeFormats = false` removes `conn`, `json` and `url`. Without the second group nothing protects the text around a password.
+A standard name such as `trim` can be used again only when its group is off: `o.UseTextFormats = false` removes `lower`, `upper`, `slug`, `trim`, `base64` and `unbase64`, and `o.UseEscapeFormats = false` removes `conn`, `json` and `url`. Without the second group nothing protects the text around a password.
 
 ## Environment variables and files
 
@@ -272,11 +272,11 @@ public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
 
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
-    protected override void AddBuiltInFunctions() => AddFunc("contoso-host", (ctx, name) => $"{name}.{Domain}");
+    protected override void AddBuiltIns() => AddFunc("contoso-host", (ctx, name) => $"{name}.{Domain}");
 }
 ```
 
-Read a setting inside the function, as here: `AddBuiltInFunctions` runs before the callback of `AddExtension`.
+Read a setting inside the function, as here: `AddBuiltIns` runs before the callback of `AddExtension`.
 
 ## Two functions with one name
 

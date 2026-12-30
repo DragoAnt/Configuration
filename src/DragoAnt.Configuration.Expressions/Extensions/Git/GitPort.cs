@@ -14,12 +14,12 @@ internal static class GitPort
     public static string Find(GitContext context, string basePort)
     {
         if (!int.TryParse(basePort, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
-            throw context.Expression.Fail("the base is not a port number.", "write a whole number, like port(5000).");
+            throw context.Fail("the base is not a port number.", "write a whole number, like port(5000).");
 
         var port = (long)number + (context.Worktree is { } worktree ? Step * NumberOf(worktree) : 0);
         if (port > LargestPort)
         {
-            throw context.Expression.Fail(
+            throw context.Fail(
                 "the port is above 65535.",
                 $"use a smaller base; up to {LargestPort - (Step * WorktreeNumbers)} works in every worktree.");
         }

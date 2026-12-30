@@ -21,19 +21,34 @@ internal static partial class Errors
 
     private const string LiteralFix = "or double the '{' when the text is not an expression.";
 
-    public static ExpressionException UnknownVariable(string key, string source, string? near, IReadOnlyList<string> known) => InValue(
+    public static ExpressionException UnusedVariable(string key, string source, string? near, IReadOnlyList<string> known) => InValue(
         key,
         source,
         $"no expression uses this variable.{DidYouMean(near)} Known: {ListOf(known)}.",
-        "correct the name or remove the line.",
-        "unknown-variable");
+        "correct the name or remove the line. When code or the settings of another environment use it, "
+        + "declare it with o.AddVar or set o.AllowUnusedVars = true.",
+        "unused-variable");
 
     public static ExpressionException UnknownSetting(string key, string source, string? near, IReadOnlyList<string> known) => InValue(
         key,
         source,
         $"the package has no setting with this name.{DidYouMean(near)} Known: {ListOf(known)}.",
         "correct the name or remove the line.",
-        "unknown-variable");
+        "unknown-setting");
+
+    public static ExpressionException PresetsOff(string key, string source) => InValue(
+        key,
+        source,
+        "the presets are off, so this key has no effect.",
+        "call o.UsePresets() where the application adds the expressions, or remove the key.",
+        "presets-off");
+
+    public static ExpressionException OtherPresetKey(string key, string source, string presetKey) => InValue(
+        key,
+        source,
+        $"the key {presetKey} chooses the preset, so this key has no effect.",
+        $"write the name of the preset into {presetKey} and remove this key, or call o.UsePresets() without a key.",
+        "presets-off");
 
     public static ExpressionException PresetReadsItself(string key, string source) => InValue(
         key,
@@ -79,16 +94,17 @@ internal static partial class Errors
         "computed-key",
         isMistake);
 
-    public static ExpressionException FailedByAuthor(string problem, string fix) =>
-        InContext(new(problem, fix, "failed-by-author") { IsByAuthor = true });
+    public static ExpressionException FunctionStopped(string problem, string fix) =>
+        InContext(new(problem, fix, "function-stopped") { IsByAuthor = true });
 
-    public static ExpressionException NoLogin(string entry, bool exists, string fix) => InContext(new(
-        $"the entry '{entry}' of the keyring {(exists ? "has no login" : "does not exist")}.",
+    // The name of the entry can be a secret: it is an argument that is quoted or that another function gave.
+    public static ExpressionException NoLogin(bool exists, string fix) => InContext(new(
+        $"the entry of the keyring {(exists ? "has no login" : "does not exist")}.",
         fix,
         "no-login"));
 
-    public static ExpressionException SeveralLogins(string service) => InContext(new(
-        $"the keyring has entries with different logins for the service '{service}'.",
+    public static ExpressionException SeveralLogins() => InContext(new(
+        "the keyring has entries with different logins for this service.",
         "remove the entries that you do not use, or write the user in the value and read its password with ~{keyring(service, user)}.",
         "several-logins"));
 
@@ -131,6 +147,13 @@ internal static partial class Errors
         source,
         $"the expression at position {position} calls an unknown function.",
         $"add the function with o.AddFunc or its extension, correct the name, {LiteralFix}",
+        "unknown-function");
+
+    public static ExpressionException PresetFunctionOff(string key, string source, int position) => InValue(
+        key,
+        source,
+        $"the expression at position {position} reads the name of the preset, but the presets are off.",
+        "call o.UsePresets() where the application adds the expressions, or remove the expression.",
         "unknown-function");
 
     public static ExpressionException UnknownFormat(
@@ -176,14 +199,16 @@ internal static partial class Errors
         environment is null
             ? InExpression(
                 place,
-                "is not allowed: the mode is Verify, which replaces nothing.",
+                "is not allowed: the mode is Reject, which replaces nothing.",
                 "use a plain value here, or pass ExpressionMode.Expand.",
                 "not-local")
             : InExpression(
                 place,
                 $"is not allowed in the environment '{environment}'. Local environments: {string.Join(", ", local)}.",
-                "use a plain value here, set DOTNET_ENVIRONMENT to a local environment, "
-                + $"""call o.LocalEnvironments.Add("{environment}"), or call o.ExpandEverywhere().""",
+                IsProduction(environment)
+                    ? "use a plain value here, or set DOTNET_ENVIRONMENT to a local environment on a computer of a developer."
+                    : "use a plain value here, set DOTNET_ENVIRONMENT to a local environment, "
+                    + $"""call o.LocalEnvironments.Add("{environment}"), or call o.ExpandEverywhere().""",
                 "not-local");
 
     public static ExpressionException ArgumentCount(ErrorPlace place, int expected, int actual) => InExpression(
@@ -196,6 +221,19 @@ internal static partial class Errors
         place,
         "has no value.",
         "set the value where the function reads it, or add a fallback with ??.",
+        "no-value");
+
+    public static ExpressionException NoBranch(ErrorPlace place, string branchKey) => InExpression(
+        place,
+        "has no value: the project is not in a git repository, or HEAD is detached, as in many builds.",
+        $"set {branchKey} (as an environment variable: {branchKey.Replace(":", "__")}), or add a fallback with ??.",
+        "no-value");
+
+    // The branch can come from an expression with a secret, so it is not shown.
+    public static ExpressionException NoTicket(ErrorPlace place, string branchKey) => InExpression(
+        place,
+        "has no value: the branch has no ticket.",
+        $"set TicketStyles or TicketProjects of the git extension to the names of your branches, set {branchKey}, or add a fallback with ??.",
         "no-value");
 
     public static ExpressionException KeyNotSet(ErrorPlace place, string key, string? description) => InExpression(
@@ -240,13 +278,13 @@ internal static partial class Errors
     public static ExpressionException TookTooLong(ErrorPlace place, string part, TimeSpan limit) => InExpression(
         place,
         $"took longer than {Seconds(limit)} s{part}.",
-        "check what the function waits for, or set a longer CommandTimeout on its extension or on the options.",
+        "check what the function waits for, or set a longer FunctionTimeout on its extension or on the options.",
         "timeout");
 
     public static ExpressionException SkippedAfterTimeout(ErrorPlace place, TimeSpan limit) => InExpression(
         place,
         $"was not called: a function of the same extension took longer than {Seconds(limit)} s.",
-        "check what that function waits for, or set a longer CommandTimeout on the extension or on the options.",
+        "check what that function waits for, or set a longer FunctionTimeout on the extension or on the options.",
         "timeout");
 
     public static ExpressionException ReadsItself(ErrorPlace place, TimeSpan limit) => InExpression(
@@ -254,7 +292,7 @@ internal static partial class Errors
         "reads itself, because its function reads a key that needs the same call, "
         + $"or a parallel call of the same function takes longer than {Seconds(limit)} s.",
         "do not read this key inside the function; if the function does not read it, check what it waits for, "
-        + "or set a longer CommandTimeout on its extension or on the options.",
+        + "or set a longer FunctionTimeout on its extension or on the options.",
         "reads-itself",
         isMistake: true);
 
@@ -287,6 +325,9 @@ internal static partial class Errors
         string code,
         bool isMistake = false) =>
         new(new Mistake(code, key, source, Text($"{key}: {problem} Source: {source}.", fix, code))) { IsMistake = isMistake };
+
+    // Functions in production need a decision and not the next line of an error.
+    private static bool IsProduction(string environment) => string.Equals(environment, "Production", StringComparison.OrdinalIgnoreCase);
 
     private static string DidYouMean(string? near) => near is null ? "" : $" Did you mean {near}?";
 

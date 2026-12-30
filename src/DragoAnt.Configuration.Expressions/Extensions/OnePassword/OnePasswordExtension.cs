@@ -21,7 +21,7 @@ public sealed class OnePasswordExtension : ExpressionExtension<ExpressionContext
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
     /// <inheritdoc/>
-    protected internal override void AddBuiltInFunctions() => AddFunc(Names.OnePass, Read);
+    protected internal override void AddBuiltIns() => AddFunc(Names.OnePass, Read);
 
     private string Read(ExpressionContext context, string reference)
     {

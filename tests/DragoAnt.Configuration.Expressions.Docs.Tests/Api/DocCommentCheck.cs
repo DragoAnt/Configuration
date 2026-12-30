@@ -21,8 +21,11 @@ internal static class DocCommentCheck
         miscellaneousOptions: SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
 
     /// <summary>Everything that a user of the assembly can see, one line for each type and member.</summary>
-    public static IEnumerable<string> DescribeApi(IAssemblySymbol assembly) => TypesIn(assembly.GlobalNamespace)
-        .SelectMany(type => type.GetMembers().Where(IsVisible).Where(member => member is not INamedTypeSymbol).Prepend(type))
+    public static IEnumerable<ISymbol> VisibleSymbols(IAssemblySymbol assembly) => TypesIn(assembly.GlobalNamespace)
+        .SelectMany(type => type.GetMembers().Where(IsVisible).Where(member => member is not INamedTypeSymbol).Prepend(type));
+
+    /// <summary>The same as text with the id of the doc comment.</summary>
+    public static IEnumerable<string> DescribeApi(IAssemblySymbol assembly) => VisibleSymbols(assembly)
         .Select(symbol => $"{symbol.GetDocumentationCommentId()} = {symbol.ToDisplayString(FullFormat)}")
         .Order(StringComparer.Ordinal);
 

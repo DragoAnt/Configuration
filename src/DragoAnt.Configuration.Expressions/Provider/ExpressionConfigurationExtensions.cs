@@ -27,6 +27,24 @@ public static class ExpressionConfigurationExtensions
         return AddExpressions(builder, configure, _ => new(mode, null));
     }
 
+    /// <summary>Adds to an earlier call and keeps its mode, its environment and its settings; the sources in between are replaced too.</summary>
+    /// <remarks>
+    /// Call it after a source that comes later, such as a source of a test. Without an earlier call it is an error. When the call throws,
+    /// nothing of it is added: <see href="https://dragoant.github.io/Configuration/builder/#call-it-once-and-last"/>
+    /// </remarks>
+    /// <example><code>builder.Configuration.AddExpressions(_ => { });</code></example>
+    public static IConfigurationBuilder AddExpressions(this IConfigurationBuilder builder, Action<ExpressionOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var first = builder.Sources.OfType<ExpressionConfigurationSource>().FirstOrDefault() ?? throw Errors.FirstCallMissing();
+        return AddExpressions(
+            builder,
+            configure,
+            options => first.Settings.EnvironmentName is { } environment ? options.SettingsOf(environment) : first.Settings);
+    }
+
     /// <summary>Reads all values once and throws one <see cref="ExpressionException"/> that has every wrong key.</summary>
     /// <remarks>
     /// It runs the functions of all values. A host does the same at its start. A section, or a configuration without expressions, is an error:

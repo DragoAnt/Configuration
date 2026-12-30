@@ -24,7 +24,7 @@ What a host does for you, you do here:
 
 | With a host | Without a host |
 | --- | --- |
-| the environment chooses the mode | you pass [`ExpressionMode.Expand` or `ExpressionMode.Verify`](environments.md#modes) |
+| the environment chooses the mode | you pass [`ExpressionMode.Expand` or `ExpressionMode.Reject`](environments.md#modes) |
 | the content root is known | set `o.ContentRoot` when you use Git or a relative path |
 | all values are checked at the start | call `VerifyExpressions()` |
 | the log is the log of the host | set [`o.LoggerFactory`](logging.md#without-a-host) |
@@ -65,7 +65,7 @@ catch (ExpressionException error)
 
 The expressions work for the sources that are added before them. So call `AddExpressions` once, after the last source.
 
-A second call is allowed. It adds functions and formats, and the expressions then also work for the sources that were added in between. A setting such as `o.CommandTimeout` or `o.TextFormats` keeps its value until a call changes it, and then it counts for all values. When a call throws, nothing of it is added.
+A second call is allowed. It adds functions and formats, and the expressions then also work for the sources that were added in between. `AddExpressions(_ => { })`, without a mode, keeps the mode of the first call. A setting such as `o.FunctionTimeout` or `o.UseTextFormats` keeps its value until a call changes it, and then it counts for all values. When a call throws, nothing of it is added.
 
 **Register before other threads read.** Finish all calls before the configuration is used on more than one thread. The list of functions has no lock, so a call at the same time as a read is not safe. Reads on many threads are fine: a function still runs once.
 
@@ -93,7 +93,7 @@ Console.WriteLine(configuration["Raw"]);
 - A later **expression** comes back as raw text. The start of a host and `VerifyExpressions()` report it as an [error](errors.md#later-source). Without one of them nobody does.
 - `config(...)` and a later value for its key: `ConfigurationManager` and the builders that use it (`WebApplication.CreateBuilder`, `Host.CreateApplicationBuilder`) read the later value. `ConfigurationBuilder` and `Host.CreateDefaultBuilder` read the earlier one, and the check reports an [error](errors.md#later-override).
 
-With `ConfigurationBuilder`, a source that is inserted **before** the expressions after the call is an [error](errors.md#source-added-later) in `Build`. Call `AddExpressions` again after you insert it.
+With `ConfigurationBuilder`, a source that is inserted **before** the expressions after the call is an [error](errors.md#source-inserted) in `Build`. Call `AddExpressions(_ => { })` after you insert it.
 
 ## Must be last
 
@@ -122,7 +122,7 @@ catch (ExpressionException error)
     // These sources were added after the expressions: MemoryConfigurationProvider.
 }
 
-Console.WriteLine(builder.AddExpressions(ExpressionMode.Expand, _ => { }).Build()["Database"]);
+Console.WriteLine(builder.AddExpressions(_ => { }).Build()["Database"]);
 // retail
 ```
 

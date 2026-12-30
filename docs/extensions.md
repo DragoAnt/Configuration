@@ -30,7 +30,7 @@ public sealed class ContosoExtension : ExpressionExtension<ContosoContext>
 
     protected override ContosoContext CreateContext(ExpressionContext context) => new(context, Team);
 
-    protected override void AddBuiltInFunctions() =>
+    protected override void AddBuiltIns() =>
         AddFunc("stand", ctx => $"{ctx.Team}-50")
             .AddFunc("topic", (ctx, name) => $"{ctx.Team}/{name}");
 }
@@ -49,12 +49,12 @@ You do not need an extension for one function: [`o.AddFunc`](functions.md) is en
 
 | Member | What it does |
 | --- | --- |
-| `AddBuiltInFunctions` | adds the functions and formats that the extension always has; it runs once |
+| `AddBuiltIns` | adds the functions and formats that the extension always has; it runs once |
 | `AddFunc`, `AddFuncAny` | adds a function, inside the extension or in the callback of `AddExtension` |
 | `AddFallback`, `AddFallbackAny` | adds a [fallback in code](functions.md#fallbacks) |
 | `AddFormat` | adds a [format](formats.md#formats-of-an-extension), which works for all values |
 | `AddVar` | [declares a variable](#declare-a-variable), with a description and a default |
-| `CommandTimeout` | the [timeout](functions.md#timeout) of its functions |
+| `FunctionTimeout` | the [timeout](functions.md#timeout) of its functions |
 | `FallbackOnFailure` | lets `??` replace a failure |
 | `ShowsResults` | `true` says that no result is a secret, so [the log shows the results](logging.md#results) |
 | `SectionName` | [chooses the section](#choose-the-section) of the package |
@@ -81,7 +81,7 @@ public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
 
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
-    protected override void AddBuiltInFunctions() => AddFunc("stand", ctx => "abc-50");
+    protected override void AddBuiltIns() => AddFunc("stand", ctx => "abc-50");
 }
 ```
 
@@ -109,7 +109,7 @@ public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
 {
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
-    protected override void AddBuiltInFunctions() =>
+    protected override void AddBuiltIns() =>
         AddVar("Domain", "the domain of all services", "contoso.example")
             .AddVar("Region", "the region of the reports");
 }
@@ -136,7 +136,7 @@ var configuration = new ConfigurationBuilder()
     {
         o.ContentRoot = project;
         o.AddExtension<GitExtension>(git => git
-            .AddFunc("stand", ctx => ctx.Branch.Replace('/', '-')));
+            .AddFunc("stand", ctx => ctx.Branch?.Replace('/', '-')));
     })
     .Build();
 

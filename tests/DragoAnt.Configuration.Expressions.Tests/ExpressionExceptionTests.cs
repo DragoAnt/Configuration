@@ -5,13 +5,15 @@ namespace DragoAnt.Configuration.Expressions.Tests;
 public sealed class ExpressionExceptionTests
 {
     [Fact]
-    public void One_mistake_has_its_code_its_key_and_its_message()
+    public void One_mistake_has_its_code_its_key_its_source_and_its_message()
     {
         var error = Fail(Build(("A:B", "~{none}")));
 
         error.Code.Should().Be("no-value");
         error.Keys.Should().Equal("A:B");
-        error.Mistakes.Should().Equal(("no-value", "A:B", error.Message));
+        var mistake = error.Mistakes.Should().ContainSingle().Which;
+        (mistake.Code, mistake.Key, mistake.Source, mistake.Message).Should()
+            .Be(("no-value", "A:B", "MemoryConfigurationProvider", error.Message));
     }
 
     [Fact]
@@ -33,7 +35,9 @@ public sealed class ExpressionExceptionTests
 
         error.Code.Should().Be("reserved-name");
         error.Keys.Should().BeEmpty();
-        error.Mistakes.Should().ContainSingle().Which.Key.Should().BeNull();
+        var mistake = error.Mistakes.Should().ContainSingle().Which;
+        mistake.Key.Should().BeNull();
+        mistake.Source.Should().BeNull();
     }
 
     [Fact]
@@ -41,7 +45,7 @@ public sealed class ExpressionExceptionTests
     {
         var error = Fail(Build(("Db", "~{inner}")));
 
-        error.Mistakes.Should().ContainSingle().Which.Should().Match<(string Code, string? Key, string Message)>(mistake =>
+        error.Mistakes.Should().ContainSingle().Which.Should().Match<ExpressionMistake>(mistake =>
             mistake.Code == "expressions-missing" && mistake.Key == "Db" && mistake.Message.StartsWith("Db: "));
     }
 

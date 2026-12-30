@@ -5,7 +5,7 @@ Each section has the setup, the first value and the errors of one store. The set
 What is the same for all of them:
 
 - **No value** means that the store answered and has no such entry. `??` replaces it. **A failure** means that the store did not answer or refused. `??` does not replace it, unless the extension has `FallbackOnFailure = true`.
-- A result stays until the process ends. A failure is tried again after the timeout: 30 seconds, or `CommandTimeout` of the extension.
+- A result stays until the process ends. A failure is tried again after the timeout: 30 seconds, or `FunctionTimeout` of the extension.
 - A command such as `op` must be in `PATH`. After an installation, restart the terminal and the IDE. A `.cmd` or `.bat` file is not started.
 - Errors and logs never have the value.
 
@@ -21,7 +21,7 @@ builder.AddConfigurationExpressions(o => o
     .AddExtension<OnePasswordExtension>(op =>
     {
         op.Account = "contoso.1password.com"; // only when you have several accounts
-        op.CommandTimeout = TimeSpan.FromMinutes(1);
+        op.FunctionTimeout = TimeSpan.FromMinutes(1);
     })
     .AddExtension<KeyringExtension>()
     .AddExtension<VaultExtension>(vault => vault.Address = "https://vault.contoso.com:8200")
@@ -51,7 +51,7 @@ builder.Build().Run();
 | the command 'op' is not found | install it, then restart the terminal and the IDE |
 | the reference does not start with op:// | use **Copy Secret Reference** |
 | 1Password did not give the value | the user unlocks 1Password and checks the reference in their own terminal |
-| took longer than 30 s | the user looks for the window of 1Password, or set a longer `CommandTimeout` |
+| took longer than 30 s | the user looks for the window of 1Password, or set a longer `FunctionTimeout` |
 
 A missing entry is a failure too, never no value, because `op` does not tell the two apart for the package. The tests use a stand-in for `op`, not a real account.
 
@@ -254,7 +254,7 @@ No setup. The repository is found from the content root upwards.
 }
 ```
 
-- `~{ticket}` is the id of the task in the branch: `feature/ABC-50-login` gives `ABC-50`. Set the projects of the team, `git.TicketProjects = ["ABC"]`, or a branch like `fix/utf-8` gives `utf-8`. For `123-login` or `#123` set `git.TicketStyle = TicketStyle.Number`, for `feat(ABC-50)` `TicketStyle.Scope`, for anything else `git.TicketPattern = "task_(?<ticket>[0-9]+)"`.
+- `~{ticket}` is the id of the task in the branch: `feature/ABC-50-login` gives `ABC-50`. Set the projects of the team, `git.TicketProjects = ["ABC"]`, or a branch like `fix/utf-8` gives `utf-8`. For `123-login` or `#123` set `git.TicketStyles = TicketStyle.Number`, for `feat(ABC-50)` `TicketStyle.Scope`, for anything else `git.TicketPattern = "task_(?<ticket>[0-9]+)"`.
 - Do not set `git.TicketFromCommit = true` without being asked: after a merge or on a shared branch the last commit can belong to another ticket.
 - `~{worktree}` has no value in the main checkout. `~{port(5000)}` gives 5000 there, and another port in each worktree, always the same one for the same name.
 - The key `ConfigurationExpressions:GitBranch` wins over the repository. Use it in a container or in CI, where there is no branch, as the variable `ConfigurationExpressions__GitBranch`. Without a host, add the environment variables as a source before the expressions.

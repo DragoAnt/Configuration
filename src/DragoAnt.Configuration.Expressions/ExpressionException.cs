@@ -13,7 +13,7 @@ public sealed class ExpressionException : InvalidOperationException
         : base(string.Join(Environment.NewLine, mistakes.Select(mistake => mistake.Message)))
     {
         Details = mistakes;
-        Mistakes = [.. mistakes.Select(mistake => (mistake.Code, mistake.Key, mistake.Message))];
+        Mistakes = [.. mistakes.Select(mistake => new ExpressionMistake(mistake))];
         Keys = [.. mistakes.Select(mistake => mistake.Key).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
@@ -25,10 +25,10 @@ public sealed class ExpressionException : InvalidOperationException
     /// <example><code>if (error.Code == "no-value") Console.Error.WriteLine(error.Keys[0]);</code></example>
     public string Code => Details[0].Code;
 
-    /// <summary>Every mistake with its id, its key and its line of the message; the key is null when the mistake is in the code.</summary>
+    /// <summary>Every mistake with its id, its key, its source and its line of the message.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/errors/#read-an-error"/></remarks>
-    /// <example><code>foreach (var (code, key, message) in error.Mistakes) Console.Error.WriteLine($"{code} {key}");</code></example>
-    public IReadOnlyList<(string Code, string? Key, string Message)> Mistakes { get; }
+    /// <example><code>foreach (var mistake in error.Mistakes) Console.Error.WriteLine($"{mistake.Code} {mistake.Key}");</code></example>
+    public IReadOnlyList<ExpressionMistake> Mistakes { get; }
 
     /// <summary>The configuration keys with an error, each one once; empty when the mistake is in the code and not in a value.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/errors/#read-an-error"/></remarks>

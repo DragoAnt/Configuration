@@ -13,7 +13,7 @@ public sealed class KubernetesExtension : ExpressionExtension<ExpressionContext>
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
     /// <inheritdoc/>
-    protected internal override void AddBuiltInFunctions() => AddFunc(Names.Kube, Read);
+    protected internal override void AddBuiltIns() => AddFunc(Names.Kube, Read);
 
     private static string? Read(ExpressionContext context, string part) => part switch
     {

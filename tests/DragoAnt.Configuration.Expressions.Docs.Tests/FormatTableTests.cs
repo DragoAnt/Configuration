@@ -33,15 +33,15 @@ public sealed class FormatTableTests
     }
 
     [Theory]
-    [InlineData("o.TextFormats = false")]
-    [InlineData("o.EscapeFormats = false")]
+    [InlineData("o.UseTextFormats = false")]
+    [InlineData("o.UseEscapeFormats = false")]
     public void The_table_of_the_switches_names_what_each_one_removes(string line)
     {
         var all = _options.Registry.FormatNames;
         if (line.Contains("Text"))
-            _options.TextFormats = false;
+            _options.UseTextFormats = false;
         else
-            _options.EscapeFormats = false;
+            _options.UseEscapeFormats = false;
 
         Rows(columns: 2).Single(row => row[0] == line)[1].Split(", ").Select(name => name.Trim('`'))
             .Should().Equal(all.Except(_options.Registry.FormatNames));

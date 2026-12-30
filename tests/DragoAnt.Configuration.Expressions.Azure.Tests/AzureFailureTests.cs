@@ -124,7 +124,7 @@ public sealed class AzureFailureTests
         AzureReader.Fail($"azure-secret({vault.Name}, db)", azure =>
         {
             vault.Use(azure);
-            azure.CommandTimeout = TimeSpan.FromSeconds(1);
+            azure.FunctionTimeout = TimeSpan.FromSeconds(1);
         }).Should().Contain("took longer than 1 s");
     }
 

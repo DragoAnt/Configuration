@@ -46,8 +46,8 @@ public sealed class MacKeyringUserTests : IDisposable
         _entry = EntryWith(account);
 
         _reader.Fail(TextWithFallback, UseFake).Should()
-            .Contain("the entry 'contoso' of the keyring has no login.").And
-            .Contain("run security delete-generic-password -s 'contoso', then security add-generic-password -s 'contoso' -a <login> -w").And
+            .Contain("the entry of the keyring has no login.").And
+            .Contain("run security delete-generic-password -s NAME, then security add-generic-password -s NAME -a LOGIN -w").And
             .Contain("https://dragoant.github.io/Configuration/errors/#no-login");
     }
 
@@ -57,8 +57,8 @@ public sealed class MacKeyringUserTests : IDisposable
         _entry = new(44, "", "The specified item could not be found in the keychain.");
 
         _reader.Fail(TextWithFallback, UseFake).Should()
-            .Contain("the entry 'contoso' of the keyring does not exist.").And
-            .Contain("run security add-generic-password -s 'contoso' -a <login> -w in a terminal");
+            .Contain("the entry of the keyring does not exist.").And
+            .Contain("run security add-generic-password -s NAME -a LOGIN -w in a terminal");
     }
 
     [Fact]

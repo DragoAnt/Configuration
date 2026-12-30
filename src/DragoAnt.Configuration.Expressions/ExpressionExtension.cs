@@ -20,8 +20,8 @@ public abstract class ExpressionExtension
     /// After a timeout the other functions of the extension are not called for the same time.
     /// Zero, less, or more than 24 days throws: <see href="https://dragoant.github.io/Configuration/functions/#timeout"/>
     /// </remarks>
-    /// <example><code>o.AddExtension&lt;GitExtension&gt;(git => git.CommandTimeout = TimeSpan.FromMinutes(1));</code></example>
-    public TimeSpan? CommandTimeout
+    /// <example><code>o.AddExtension&lt;GitExtension&gt;(git => git.FunctionTimeout = TimeSpan.FromMinutes(1));</code></example>
+    public TimeSpan? FunctionTimeout
     {
         get;
         set => field = value is { } time ? ExpressionOptions.CheckTimeout(time) : null;
@@ -64,8 +64,8 @@ public abstract class ExpressionExtension
     /// It runs once for each instance and before the callback of <c>AddExtension</c>, so read a setting inside of the function and not here:
     /// <see href="https://dragoant.github.io/Configuration/extensions/#what-an-extension-can-change"/>
     /// </remarks>
-    /// <example><code>protected override void AddBuiltInFunctions() => AddFunc("stand", ctx => "abc-50");</code></example>
-    protected internal abstract void AddBuiltInFunctions();
+    /// <example><code>protected override void AddBuiltIns() => AddFunc("stand", ctx => "abc-50");</code></example>
+    protected internal abstract void AddBuiltIns();
 
     internal void Attach(string? schema)
     {
@@ -107,7 +107,7 @@ public abstract class ExpressionExtension
 
 /// <summary>A set of functions that get their own context, and of formats.</summary>
 /// <remarks>
-/// Functions and formats can be added only in <c>AddBuiltInFunctions</c> and in the callback of <c>AddExtension</c>:
+/// Functions and formats can be added only in <c>AddBuiltIns</c> and in the callback of <c>AddExtension</c>:
 /// <see href="https://dragoant.github.io/Configuration/extensions/#write-an-extension"/>
 /// </remarks>
 /// <example><code>
@@ -117,7 +117,7 @@ public abstract class ExpressionExtension
 /// {
 ///     protected override ContosoContext CreateContext(ExpressionContext context) => new(context);
 ///
-///     protected override void AddBuiltInFunctions() => AddFunc("stand", ctx => "abc-50");
+///     protected override void AddBuiltIns() => AddFunc("stand", ctx => "abc-50");
 /// }
 /// </code></example>
 public abstract class ExpressionExtension<TContext> : ExpressionExtension

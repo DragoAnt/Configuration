@@ -3,6 +3,9 @@ namespace DragoAnt.Configuration.Expressions.Docs.Tests;
 /// <summary>The checks on the README, the package readmes, the documentation and the skill.</summary>
 public sealed class DocumentationTests(SnippetRunner runner)
 {
+    // Only the changelog may name it: a user searches there for the variable that is not read any more.
+    private const string OldBranchVariable = "`DA_EXPRESSIONS_GIT_BRANCH`";
+
     private static readonly string[] OtherNamesOfCSharp = ["cs", "c#", "C#", "CSharp"];
 
     [Fact]
@@ -33,7 +36,7 @@ public sealed class DocumentationTests(SnippetRunner runner)
         ShouldBeEmpty(Repository.Pages.SelectMany(SectionCheck.FindProblems)
             .Concat(Repository.Sources.Where(file => file.Path != OwnSettingsTests.KeyBuilder)
                 .SelectMany(file => SectionCheck.FindProblems(file.Path, file.Text)))
-            .Concat(SectionCheck.FindProblems("CHANGELOG.md", Repository.Read("CHANGELOG.md"))));
+            .Concat(SectionCheck.FindProblems("CHANGELOG.md", Repository.Read("CHANGELOG.md").Replace(OldBranchVariable, ""))));
 
     [Fact]
     public void Every_relative_link_has_its_file_and_heading() => ShouldBeEmpty(Repository.Pages

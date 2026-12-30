@@ -14,6 +14,7 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider
     private readonly TemplateEvaluator _evaluator;
     private readonly SourceValues _plain;
     private readonly PresetChooser _presets;
+    private readonly ForeignValues _foreign;
 
     public ExpressionConfigurationProvider(
         ExpressionOptions options,
@@ -29,6 +30,7 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider
         _evaluator = new(options, options.Registry, cache, replaced, log, settings);
         _plain = new(options, this, providers);
         _presets = new(options, _plain, _evaluator);
+        _foreign = new(options, providers);
         Log = log;
     }
 
@@ -75,9 +77,15 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider
         _evaluator.WriteLog();
     }
 
-    public void TellForeignKeys(string keys)
+    public void TellForeignKey(string key) => TellForeignKey(key, _plain.ReadFinal(key));
+
+    // A text such as "~{...}" is no expression of this package, so nobody misses its result.
+    private void TellForeignKey(string key, RawValue raw)
     {
-        Log.AddForeignKeys(keys);
+        if (raw.Text is not { } text || !_evaluator.CallsKnownFunction(text))
+            return;
+
+        Log.AddForeignKey(key);
         _evaluator.WriteLog();
     }
 
@@ -97,6 +105,11 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider
         var raw = values.ReadBefore(key);
         if (raw.Preset is null && !NeedsReplacing(raw) && !IsDefault(raw))
             return false;
+        if (raw.Preset is null && _foreign.Has(key, raw))
+        {
+            TellForeignKey(key, raw);
+            return false;
+        }
 
         value = raw.Text is null ? null : _evaluator.Evaluate(key, raw, values);
         return true;
@@ -113,15 +126,18 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider
         return base.GetChildKeys(keys.Concat(added), parentPath);
     }
 
-    public override void Load() => _presets.Forget();
+    public override void Load() => Forget();
 
-    public override void Set(string key, string? value)
-    {
-        // The setter of the configuration calls every provider; the real ones keep the value.
-        _presets.Forget();
-    }
+    // The setter of the configuration calls every provider; the real ones keep the value.
+    public override void Set(string key, string? value) => Forget();
 
     public override string ToString() => $"DragoAnt.Configuration.Expressions ({Mode})";
+
+    private void Forget()
+    {
+        _presets.Forget();
+        _foreign.Forget();
+    }
 
     private bool TryGetChoice(string key, out string? value)
     {

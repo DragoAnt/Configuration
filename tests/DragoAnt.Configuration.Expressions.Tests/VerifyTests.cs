@@ -85,7 +85,7 @@ public sealed class VerifyTests
             ("CONFIGURATIONEXPRESSIONS:PRESETS:B:C", "~{none}"),
             ("ConfigurationExpressions:Vars:A", "~{none}"),
             ("A:ConfigurationExpressions:Presets", "~{none}"),
-            ("Presets:A", "~{var(A) ?? ~{none}}")).Build();
+            ("Presets:A", "~{var(A) ?? ~{none}}")).AddExpressions(o => o.UsePresets()).Build();
 
         Fail(root).Keys.Should().Equal("A:ConfigurationExpressions:Presets", "ConfigurationExpressions:Vars:A");
     }

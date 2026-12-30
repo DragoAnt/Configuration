@@ -7,8 +7,8 @@ namespace DragoAnt.Configuration.Expressions;
 internal static partial class Errors
 {
     private const string LaterFix =
-        "add the source before the call of AddConfigurationExpressions, "
-        + "or write builder.AddConfigurationExpressions(_ => { }) after the source";
+        "add the source before the call that adds the expressions, "
+        + "or call AddExpressions(_ => { }) on the configuration builder after the source";
 
     public static ExpressionException NameConflicts(
         IReadOnlyList<string> functions,
@@ -72,10 +72,10 @@ internal static partial class Errors
         code)));
 
     public static ArgumentOutOfRangeException BadTimeout() => WithCode(
-        "command-timeout",
+        "bad-timeout",
         code => new ArgumentOutOfRangeException(null, Text(
-            "CommandTimeout must be more than zero and at most 24 days.",
-            "set a time in this range, such as CommandTimeout = TimeSpan.FromSeconds(30).",
+            "FunctionTimeout must be more than zero and at most 24 days.",
+            "set a time in this range, such as FunctionTimeout = TimeSpan.FromSeconds(30).",
             code)));
 
     public static ExpressionException BadTicketPattern(string pattern) => InCall(
@@ -100,18 +100,18 @@ internal static partial class Errors
 
     public static ExpressionException ExtensionNotAdded(string type) => InCall(
         $"{type} is not added to the options yet.",
-        "add functions in AddBuiltInFunctions or in the callback of AddExtension.",
+        "add functions in AddBuiltIns or in the callback of AddExtension.",
         "extension-not-added");
 
-    public static ExpressionException SourceAddedLater(string type) => InCall(
+    public static ExpressionException SourceInserted(string type) => InCall(
         $"A source of the type {type} was put before the expressions after the call of AddExpressions.",
-        "add the source before this call, or call AddExpressions again after it.",
-        "source-added-later",
+        "add the source before this call, or call AddExpressions(_ => { }) on the configuration builder after it.",
+        "source-inserted",
         type);
 
     public static ExpressionException NotLast(IReadOnlyList<string> sources) => InCall(
         $"These sources were added after the expressions: {string.Join("; ", sources)}. With MustBeLast this is an error.",
-        "move the call to the end, after the last source, or write builder.AddConfigurationExpressions(_ => { }) there.",
+        "move the call to the end, after the last source, or call AddExpressions(_ => { }) on the configuration builder there.",
         "must-be-last",
         string.Join("; ", sources),
         isMistake: true);
@@ -119,6 +119,11 @@ internal static partial class Errors
     public static ExpressionException ExpressionsMissing() => InCall(
         "This configuration cannot replace expressions: AddExpressions is missing.",
         "call AddConfigurationExpressions on the host builder or AddExpressions on the configuration builder.",
+        "expressions-missing");
+
+    public static ExpressionException FirstCallMissing() => InCall(
+        "AddExpressions without a mode adds to an earlier call, and there is none.",
+        "call AddConfigurationExpressions on the host builder before it, or pass a mode such as ExpressionMode.Expand.",
         "expressions-missing");
 
     public static ExpressionException NotTheRoot() => InCall(

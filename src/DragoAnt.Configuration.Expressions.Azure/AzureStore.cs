@@ -20,7 +20,7 @@ internal sealed class AzureStore(AzureExtension settings)
     private readonly Dictionary<Uri, SecretClient> _clients = [];
     private TokenCredential? _login;
 
-    // CommandTimeout ends a call, and it can be 24 days; the short limits of the SDK would end a slow tool as a refused login.
+    // FunctionTimeout ends a call, and it can be 24 days; the short limits of the SDK would end a slow tool as a refused login.
     private static readonly TimeSpan ToolLimit = TimeSpan.FromDays(24);
 
     public static TokenCredential[] DefaultLogins() =>

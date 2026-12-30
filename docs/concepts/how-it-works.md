@@ -9,7 +9,7 @@ flowchart TD
     later -- no --> has{"Does the text from the sources<br/>before have an expression?"}
     has -- no --> before["The source before answers,<br/>as without the library"]
     has -- yes --> mode{"Which mode?"}
-    mode -- Verify --> error["Error"]
+    mode -- Reject --> error["Error"]
     mode -- Expand --> kept{"Is the result<br/>already there?"}
     kept -- yes --> answer["The text with the results"]
     kept -- no --> run["The function runs"] --> answer
@@ -19,7 +19,7 @@ The same in words:
 
 1. A source that was added after the expressions wins. The library is not asked.
 2. A value without an expression comes from its own source. The library does not touch it.
-3. In [Verify mode](../environments.md#modes) an expression is an error.
+3. In [Reject mode](../environments.md#modes) an expression is an error.
 4. In Expand mode the function runs, or its earlier result is used. The text with the results is the answer.
 
 An escape, `~{{`, and a prefix directive are removed in both modes.

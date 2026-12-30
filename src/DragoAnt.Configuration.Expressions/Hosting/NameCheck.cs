@@ -1,5 +1,4 @@
 using DragoAnt.Configuration.Expressions.Evaluation;
-using DragoAnt.Configuration.Expressions.Presets;
 using DragoAnt.Configuration.Expressions.Provider;
 using DragoAnt.Configuration.Expressions.Registration;
 using Microsoft.Extensions.Configuration;
@@ -13,6 +12,7 @@ internal sealed class NameCheck
     private readonly ForeignKeys _foreign;
     private readonly VariableUsage _usage;
     private readonly List<FoundKey> _keys = [];
+    private readonly List<IConfigurationProvider> _withPresets = [];
 
     public NameCheck(ExpressionOptions options, IEnumerable<IConfigurationProvider> providers, ForeignKeys foreign)
     {
@@ -22,10 +22,19 @@ internal sealed class NameCheck
         if (options.PresetKey is { } presetKey)
             _usage.AddKey(presetKey);
         foreach (var provider in SourcesOf(providers).Prepend(options.Defaults))
-            Read(provider, null);
+            Read(provider);
     }
 
     public string? KeyWithComputedName => _usage.KeyWithComputedName;
+
+    /// <summary>Adds the keys that the values have read, also inside of a function.</summary>
+    public void AddReads(IEnumerable<string> keys, IEnumerable<ComputedRead> computed)
+    {
+        foreach (var key in keys)
+            _usage.AddKey(key);
+        foreach (var read in computed.OrderBy(read => read.Key, ConfigurationKeyComparer.Instance))
+            _usage.AddComputedKey(read.Key, read.ComputedKey);
+    }
 
     private PackageSection Section => _options.Section;
 
@@ -46,6 +55,21 @@ internal sealed class NameCheck
             .Select(found => Errors.UnknownSetting(found.Key, SourceOf(found.Provider), NearName.Find(found.Name, names), names));
     }
 
+    /// <summary>A choice and presets that nothing reads; an empty choice chooses nothing, so it is no mistake.</summary>
+    public IEnumerable<ExpressionException> FindKeysWithoutPresets()
+    {
+        var choices = _keys.Where(found => PackageSection.IsPreset(found.Inner) && found.HasText);
+        if (_options.PresetKey is null)
+        {
+            return choices.Select(found => Errors.PresetsOff(found.Key, SourceOf(found.Provider)))
+                .Concat(_withPresets.Select(provider => Errors.PresetsOff(Section.Presets.Path, SourceOf(provider))));
+        }
+
+        return string.Equals(_options.PresetKey, Section.Preset, StringComparison.OrdinalIgnoreCase)
+            ? []
+            : choices.Select(found => Errors.OtherPresetKey(found.Key, SourceOf(found.Provider), _options.PresetKey));
+    }
+
     public IEnumerable<ExpressionException> FindUnusedVariables()
     {
         var names = Sort(_usage.ShownNames.Concat(_options.Registry.Variables.Select(variable => variable.Name)));
@@ -53,7 +77,7 @@ internal sealed class NameCheck
             from found in _keys.OrderBy(found => found.Key, ConfigurationKeyComparer.Instance)
             let name = Section.FindVariable(found.Key)
             where name is not null && !_usage.Uses(name) && _options.Registry.FindVariable(name) is null
-            select Errors.UnknownVariable(found.Key, SourceOf(found.Provider), NearName.Find(name, names), names);
+            select Errors.UnusedVariable(found.Key, SourceOf(found.Provider), NearName.Find(name, names), names);
     }
 
     // An inner configuration hides the names of its files. One with its own expressions has its own names.
@@ -66,20 +90,26 @@ internal sealed class NameCheck
             _ => (IEnumerable<IConfigurationProvider>)[provider],
         });
 
-    private void Read(IConfigurationProvider provider, string? parent)
+    private void Read(IConfigurationProvider provider)
     {
-        foreach (var child in PresetSection.Children(provider, parent))
+        var hasPresets = false;
+        foreach (var key in SourceKeys.Of(provider))
         {
-            var key = parent is null ? child : ConfigurationPath.Combine(parent, child);
-            if (!_foreign.Contains(key) && TryGet(provider, key, out var text))
-            {
-                _usage.AddText(key, text ?? "");
-                if (Section.FindInnerKey(key) is { } inner)
-                    _keys.Add(new(key, inner, provider));
-            }
+            if (_foreign.Contains(key) || !TryGet(provider, key, out var text))
+                continue;
 
-            Read(provider, key);
+            _usage.AddText(key, text ?? "");
+            var isInPresets = Section.Presets.Contains(key);
+            hasPresets |= isInPresets && (key.Length > Section.Presets.Path.Length || !string.IsNullOrEmpty(text));
+            if (isInPresets && _options.PresetKey is null)
+                continue;
+
+            if (Section.FindInnerKey(key) is { } inner)
+                _keys.Add(new(key, inner, provider, !string.IsNullOrEmpty(text)));
         }
+
+        if (hasPresets)
+            _withPresets.Add(provider);
     }
 
     // A part of another configuration can have expressions of its own; the check of the values shows their errors.
@@ -103,5 +133,5 @@ internal sealed class NameCheck
 
     private static string SourceOf(IConfigurationProvider provider) => new RawValue(null, provider).Source;
 
-    private sealed record FoundKey(string Key, string Inner, IConfigurationProvider Provider);
+    private sealed record FoundKey(string Key, string Inner, IConfigurationProvider Provider, bool HasText);
 }

@@ -70,9 +70,13 @@ internal sealed class ExpressionVerifier
     private void Check()
     {
         _expressions.CheckIsLast();
-        CheckNames();
+        var names = new NameCheck(_expressions.Options, _root.Providers, _foreign);
+        _errors.AddRange(names.FindUnknownSettings());
+        _errors.AddRange(names.FindKeysWithoutPresets());
+        var place = _errors.Count;
         CheckPreset();
         CheckValues();
+        CheckVariables(names, place);
         CheckReferencedKeys();
         TellForeignKeys();
         ThrowErrors();
@@ -81,24 +85,23 @@ internal sealed class ExpressionVerifier
     // Only the reads of this check tell which keys an expression computes.
     private void TellForeignKeys()
     {
-        var computed = _expressions.ComputedReads.Where(read => !_foreign.Contains(read.Key)).Select(read => read.ComputedKey);
-        var keys = _foreign.WithExpressions.Except(computed, StringComparer.OrdinalIgnoreCase).ToList();
-        if (keys.Count > 0)
-            _expressions.TellForeignKeys(string.Join(", ", keys));
+        var computed = _expressions.ComputedReads.Select(read => read.ComputedKey);
+        foreach (var key in _foreign.WithExpressions.Except(computed, StringComparer.OrdinalIgnoreCase))
+            _expressions.TellForeignKey(key);
     }
 
     // The settings of another environment can have the expressions, so only a mode that replaces them tells which variables are unused.
-    private void CheckNames()
+    private void CheckVariables(NameCheck names, int place)
     {
-        var names = new NameCheck(_expressions.Options, _root.Providers, _foreign);
-        _errors.AddRange(names.FindUnknownSettings());
         if (!_expressions.ReplacesValues || _expressions.Options.AllowUnusedVars)
             return;
 
+        // A function can read a variable, and only its call tells which one.
+        names.AddReads(_expressions.ReferencedKeys, _expressions.ComputedReads);
         if (names.KeyWithComputedName is { } key)
             _expressions.TellUncheckedVariables(key);
         else
-            _errors.AddRange(names.FindUnusedVariables());
+            _errors.InsertRange(place, names.FindUnusedVariables());
     }
 
     // Without a preset no value can be read, so a wrong choice ends the check.
@@ -132,7 +135,7 @@ internal sealed class ExpressionVerifier
 
     private void CheckValues()
     {
-        foreach (var key in _root.GetChildren().SelectMany(KeysOf).Where(key => !_foreign.Contains(key)))
+        foreach (var key in Keys().Where(key => !_foreign.Contains(key)))
         {
             try
             {
@@ -204,6 +207,9 @@ internal sealed class ExpressionVerifier
     }
 
     // AsEnumerable reads each value on its way, so it would stop at the first error.
-    private IEnumerable<string> KeysOf(IConfigurationSection section) =>
-        _expressions.Presets.Contains(section.Path) ? [] : section.GetChildren().SelectMany(KeysOf).Prepend(section.Path);
+    private IEnumerable<string> Keys() =>
+        SourceKeys.Walk(OutsideOfPresets(_root), OutsideOfPresets).Select(section => section.Path);
+
+    private IEnumerable<IConfigurationSection> OutsideOfPresets(IConfiguration parent) =>
+        parent.GetChildren().Where(section => !_expressions.Presets.Contains(section.Path));
 }

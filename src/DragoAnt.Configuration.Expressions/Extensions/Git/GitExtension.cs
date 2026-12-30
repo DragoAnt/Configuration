@@ -1,3 +1,5 @@
+using DragoAnt.Configuration.Expressions.Registration;
+
 namespace DragoAnt.Configuration.Expressions;
 
 /// <summary>Reads the branch, the ticket and the worktree of the git repository that has the content root.</summary>
@@ -5,7 +7,7 @@ namespace DragoAnt.Configuration.Expressions;
 /// The repository is read once, so restart the application after you switch the branch. The log shows the results:
 /// <see href="https://dragoant.github.io/Configuration/git/#branch"/>
 /// </remarks>
-/// <example><code>o.AddExtension&lt;GitExtension&gt;(git => git.AddFunc("stand", ctx => ctx.Branch.Replace('/', '-')));</code></example>
+/// <example><code>o.AddExtension&lt;GitExtension&gt;(git => git.AddFunc("stand", ctx => ctx.Branch?.Replace('/', '-')));</code></example>
 public sealed class GitExtension : ExpressionExtension<GitContext>
 {
     private readonly GitCheckout _checkout = new();
@@ -16,8 +18,8 @@ public sealed class GitExtension : ExpressionExtension<GitContext>
     /// Several styles are joined with <c>|</c>. A <see cref="TicketPattern"/> wins over them:
     /// <see href="https://dragoant.github.io/Configuration/git/#ticket"/>
     /// </remarks>
-    /// <example><code>git.TicketStyle = TicketStyle.Key | TicketStyle.Number;</code></example>
-    public TicketStyle TicketStyle
+    /// <example><code>git.TicketStyles = TicketStyle.Key | TicketStyle.Number;</code></example>
+    public TicketStyle TicketStyles
     {
         get => _tickets.Style;
         set => _tickets.Style = value;
@@ -66,11 +68,17 @@ public sealed class GitExtension : ExpressionExtension<GitContext>
     protected override GitContext CreateContext(ExpressionContext context) => new(context, _checkout, _tickets);
 
     /// <inheritdoc/>
-    protected internal override void AddBuiltInFunctions() =>
-        AddFunc(Names.Branch, ctx => ctx.Branch)
-            .AddFunc(Names.Ticket, ctx => ctx.Ticket)
+    protected internal override void AddBuiltIns() =>
+        AddFunc(Names.Branch, ctx => ctx.Branch ?? throw NoBranch())
+            .AddFunc(Names.Ticket, ctx => ctx.Ticket ?? throw (ctx.Branch is null ? NoBranch() : NoTicket()))
             .AddFunc(Names.Worktree, ctx => ctx.Worktree)
             .AddFunc(Names.Port, GitPort.Find);
+
+    private static NoValueException NoBranch() =>
+        new((place, section) => Errors.NoBranch(place, section.KeyOf(PackageSection.GitBranch)));
+
+    private static NoValueException NoTicket() =>
+        new((place, section) => Errors.NoTicket(place, section.KeyOf(PackageSection.GitBranch)));
 
     /// <summary>The names of the functions of this extension, for a fallback or a test.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/git/#branch"/></remarks>

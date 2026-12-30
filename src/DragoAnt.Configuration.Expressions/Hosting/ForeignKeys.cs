@@ -19,8 +19,9 @@ internal sealed class ForeignKeys
     public ForeignKeys(ExpressionOptions options, IEnumerable<IConfigurationProvider> providers)
     {
         _presets = options.Section.Presets;
+        AddOptions(options);
         foreach (var provider in SourcesOf(providers))
-            Read(provider, null, IsWholeEnvironment(provider));
+            Read(provider);
 
         foreach (var key in _known)
             MakeKnown(key);
@@ -38,6 +39,11 @@ internal sealed class ForeignKeys
         .Where(found => found.Value.Exists(TemplateParser.NeedsParsing))
         .Select(found => found.Key)
         .Order(ConfigurationKeyComparer.Instance);
+
+    /// <summary>A quick answer without a look at all keys: only these values can be foreign.</summary>
+    public static bool CanHave(string key, object? provider) =>
+        !key.Contains(':', StringComparison.Ordinal)
+        && (provider is ChainedConfigurationProvider || (provider is IConfigurationProvider source && IsWholeEnvironment(source)));
 
     // The package has no reference to the package of this provider. Only its text tells the prefix without a private member.
     private static bool IsWholeEnvironment(IConfigurationProvider provider)
@@ -57,9 +63,7 @@ internal sealed class ForeignKeys
         {
             if (provider is ExpressionConfigurationProvider expressions)
             {
-                if (expressions.PresetKey is { } presetKey)
-                    _known.Add(presetKey);
-                yield return expressions.Options.Defaults;
+                AddOptions(expressions.Options);
             }
             else if (provider is ChainedConfigurationProvider { Configuration: IConfigurationRoot inner })
             {
@@ -73,14 +77,20 @@ internal sealed class ForeignKeys
         }
     }
 
-    private void Read(IConfigurationProvider provider, string? parent, bool isEnvironment)
+    private void AddOptions(ExpressionOptions options)
     {
-        foreach (var child in PresetSection.Children(provider, parent))
+        if (options.PresetKey is { } presetKey)
+            _known.Add(presetKey);
+        Read(options.Defaults);
+    }
+
+    private void Read(IConfigurationProvider provider)
+    {
+        var isEnvironment = IsWholeEnvironment(provider);
+        foreach (var key in SourceKeys.Of(provider))
         {
-            var key = parent is null ? child : ConfigurationPath.Combine(parent, child);
             if (NameCheck.TryGet(provider, key, out var text))
-                Add(key, text ?? "", isEnvironment && parent is null);
-            Read(provider, key, isEnvironment);
+                Add(key, text ?? "", isEnvironment && !key.Contains(':', StringComparison.Ordinal));
         }
     }
 

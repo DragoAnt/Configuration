@@ -26,6 +26,13 @@ internal sealed class VariableUsage(PackageSection section)
             _used.Add(name);
     }
 
+    /// <summary>Adds a key that an expression computed; with another result it reads another variable.</summary>
+    public void AddComputedKey(string key, string computedKey)
+    {
+        if (section.FindVariable(computedKey) is not null)
+            KeyWithComputedName ??= key;
+    }
+
     public void AddText(string key, string text)
     {
         if (!TemplateParser.NeedsParsing(text))

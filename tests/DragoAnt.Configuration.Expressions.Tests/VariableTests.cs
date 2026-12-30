@@ -160,7 +160,7 @@ public sealed class VariableTests
     [Fact]
     public void Verify_shows_the_expression_as_it_is_written()
     {
-        _host.Settings = new(ExpressionMode.Verify, "Production");
+        _host.Settings = new(ExpressionMode.Reject, "Production");
 
         _host.Fail("~{var(Domain)}").Message.Should().StartWith("Main: ~{var(Domain)} is not allowed");
     }

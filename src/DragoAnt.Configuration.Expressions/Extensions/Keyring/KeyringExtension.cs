@@ -7,6 +7,8 @@ public sealed class KeyringExtension : ExpressionExtension<ExpressionContext>
 {
     internal const string Page = "https://dragoant.github.io/Configuration/keyring/";
 
+    internal const string StoreHint = "NAME is the name in the expression, and the command asks for the password.";
+
     /// <summary>Reads an entry by its service and user; without a user the service is the name of the entry.</summary>
     internal Func<ExpressionContext, string, string?, string?> Store { get; set; } = ReadFromSystem;
 
@@ -17,7 +19,7 @@ public sealed class KeyringExtension : ExpressionExtension<ExpressionContext>
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
     /// <inheritdoc/>
-    protected internal override void AddBuiltInFunctions() =>
+    protected internal override void AddBuiltIns() =>
         AddFuncAny(Names.Keyring, Read).AddFunc(Names.KeyringUser, ReadUser);
 
     private string? Read(ExpressionContext context, IReadOnlyList<string> arguments)

@@ -36,9 +36,9 @@ public sealed partial class OwnSettingsTests
         Repository.Sources.Where(file => TokensOf(file.Text).Any(token => VariableReader().IsMatch(token.ValueText)))
             .Select(file => file.Path).Should().BeEquivalentTo(ReadersOfVariables);
 
-        // HEAD is a file of git.
-        Repository.Sources.SelectMany(file => TextsIn(file.Text)).Where(text => VariableName().IsMatch(text)).Distinct()
-            .Should().BeEquivalentTo(VariablesOfOtherTools.Append("HEAD"));
+        // HEAD is a file of git, and Db__Main is the example in a text of the log.
+        Repository.Sources.SelectMany(file => TextsIn(file.Text)).SelectMany(text => VariableName().Matches(text)).Select(name => name.Value)
+            .Distinct().Should().BeEquivalentTo([.. VariablesOfOtherTools, "HEAD", "Db__Main"]);
     }
 
     [Theory]
@@ -61,6 +61,6 @@ public sealed partial class OwnSettingsTests
     [GeneratedRegex("^(GetEnvironmentVariables?|ExpandEnvironmentVariables)$")]
     private static partial Regex VariableReader();
 
-    [GeneratedRegex("^[A-Z][A-Z0-9_]{2,}$|__")]
+    [GeneratedRegex(@"^[A-Z][A-Z0-9_]{2,}$|\w+__\w*|\w*__\w+")]
     private static partial Regex VariableName();
 }

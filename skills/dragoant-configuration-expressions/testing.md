@@ -61,7 +61,7 @@ public sealed class ApplicationTests
 
 - Override every key that has an expression with a store. A key that you forget runs its function at the start.
 - The override must be plain. An expression in a later source is the error `later-source`.
-- When the application has `o.MustBeLast = true`, the source of the test is the error `must-be-last`, also with plain values. Leave the option off in the environment of the tests, or call `AddExpressions(ExpressionMode.Expand, _ => { })` again after the values of the test.
+- When the application has `o.MustBeLast = true`, the source of the test is the error `must-be-last`, also with plain values. Leave the option off in the environment of the tests, or call `AddExpressions(_ => { })` on the configuration builder after the values of the test: it keeps the mode and the settings of the application.
 - With `Host.CreateDefaultBuilder` or a plain `ConfigurationBuilder`, a key that `config(...)` reads cannot be overridden later: it is the error `later-override` at the check. Override the key that has the expression instead.
 
 ## Test your own function
@@ -125,4 +125,4 @@ catch (ExpressionException error)
 
 Do not add the real extension next to a fake with the same name: that is the error `name-conflict`.
 
-To check that no expression reaches production, load the files of production and use `ExpressionMode.Verify`: then every expression that no later value overrides is an error.
+To check that no expression reaches production, load the files of production and use `ExpressionMode.Reject`: then every expression that no later value overrides is an error.

@@ -100,7 +100,7 @@ The setting is used at the first call. A later change does nothing.
 | the secret is deleted | run `az keyvault secret recover --vault-name contoso-dev --name db-password` |
 | the vault cannot be reached | check the name of the vault and the network |
 | the vault is not a name and not an https address | write `contoso-dev` or `https://contoso-dev.vault.azure.net` |
-| took longer than 30 s | check the network and the login, or set a longer [`CommandTimeout`](functions.md#timeout) |
+| took longer than 30 s | check the network and the login, or set a longer [`FunctionTimeout`](functions.md#timeout) |
 
 `??` does not hide an error. A server error is tried one more time.
 

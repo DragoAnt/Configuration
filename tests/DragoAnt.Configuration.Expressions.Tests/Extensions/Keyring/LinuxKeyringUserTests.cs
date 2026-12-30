@@ -61,12 +61,12 @@ public sealed class LinuxKeyringUserTests : IDisposable
     [InlineData("attribute.username = hunter2\n")]
     [InlineData("attribute.username = \n")]
     [InlineData("")]
-    public void Entries_with_different_logins_are_an_error_that_names_only_the_service(string second)
+    public void Entries_with_different_logins_are_an_error(string second)
     {
         _answer = _ => new(0, Entry + Entry, $"{Service}attribute.username = Robin Poe\n{Service}{second}");
 
         _reader.Fail(TextWithFallback, UseFake).Should()
-            .Contain("different logins for the service 'contoso'").And.NotContain("Robin Poe").And
+            .Contain("different logins for this service").And.NotContain("Robin Poe").And
             .Contain("https://dragoant.github.io/Configuration/errors/#several-logins");
     }
 
@@ -74,8 +74,8 @@ public sealed class LinuxKeyringUserTests : IDisposable
     public void A_missing_entry_is_an_error_with_the_command_that_stores_it()
     {
         _reader.Fail(TextWithFallback, UseFake).Should()
-            .Contain("the entry 'contoso' of the keyring does not exist.").And
-            .Contain("run secret-tool store --label='contoso' service 'contoso' username <login> in a terminal").And
+            .Contain("the entry of the keyring does not exist.").And
+            .Contain("run secret-tool store --label=NAME service NAME username LOGIN in a terminal").And
             .Contain("https://dragoant.github.io/Configuration/errors/#no-login");
     }
 
@@ -87,8 +87,8 @@ public sealed class LinuxKeyringUserTests : IDisposable
         _answer = _ => new(0, Entry, Service + login);
 
         _reader.Fail(TextWithFallback, UseFake).Should()
-            .Contain("the entry 'contoso' of the keyring has no login.").And
-            .Contain("run secret-tool clear service 'contoso', then secret-tool store --label='contoso' service 'contoso' username <login>");
+            .Contain("the entry of the keyring has no login.").And
+            .Contain("run secret-tool clear service NAME, then secret-tool store --label=NAME service NAME username LOGIN");
     }
 
     [Theory]
@@ -125,7 +125,7 @@ public sealed class LinuxKeyringUserTests : IDisposable
         _reader.Read(Text, UseFake).Should().Be("Robin Poe");
         _reader.Fail("~{keyring-user(no-user)}", UseFake).Should().Contain("has no login.");
         _reader.Fail("~{keyring-user(missing)}", UseFake).Should().Contain("does not exist.");
-        _reader.Fail("~{keyring-user(many)}", UseFake).Should().Contain("different logins for the service 'many'");
+        _reader.Fail("~{keyring-user(many)}", UseFake).Should().Contain("different logins for this service");
 
         await container.Store("no-user", "app", "hunter2", cancellation);
         _reader.Fail("~{keyring-user(no-user)}", UseFake).Should().Contain("different logins", "a new entry does not replace the old one");

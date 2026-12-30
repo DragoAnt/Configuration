@@ -1,3 +1,5 @@
+using DragoAnt.Configuration.Expressions.Registration;
+
 namespace DragoAnt.Configuration.Expressions;
 
 /// <summary>What a function can use while it runs; each call of a function gets a new one.</summary>
@@ -50,6 +52,19 @@ public class ExpressionContext
     public string RequireContentRoot() =>
         string.IsNullOrEmpty(ContentRoot) ? throw Errors.ContentRootNotSet() : ContentRoot;
 
+    /// <summary>Returns the value of a variable as <c>~{var(name)}</c> does, or null when nothing has a value for it.</summary>
+    /// <remarks>
+    /// Its expressions are replaced, and the default of <see cref="ExpressionOptions.AddVar"/> counts. The check of the names knows only the
+    /// variables that a call has read, so declare the others with <c>AddVar</c>:
+    /// <see href="https://dragoant.github.io/Configuration/functions/#context"/>
+    /// </remarks>
+    /// <example><code>o.AddFunc("server", ctx => ctx.ReadVariable("Db:Host"));</code></example>
+    public string? ReadVariable(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return PackageSection.IsValid(name) ? ReadSetting(PackageSection.SettingOfVariable(name)) : throw Errors.BadVariableName(name);
+    }
+
     /// <summary>Reads a setting in the section of the package, with its expressions replaced.</summary>
     internal string? ReadSetting(string name) => _readSetting?.Invoke(name);
 
@@ -80,7 +95,7 @@ public class ExpressionContext
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(problem);
         ArgumentException.ThrowIfNullOrWhiteSpace(fix);
-        return Errors.FailedByAuthor(problem, fix);
+        return Errors.FunctionStopped(problem, fix);
     }
 
     /// <summary>Runs a command without a shell and returns its output without the last line break, or null when the exit code is not 0.</summary>

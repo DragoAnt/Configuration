@@ -1,3 +1,4 @@
+using DragoAnt.Configuration.Expressions.Evaluation;
 using DragoAnt.Configuration.Expressions.Parsing;
 using DragoAnt.Configuration.Expressions.Registration;
 
@@ -9,17 +10,19 @@ public sealed partial class ExpressionOptions
     internal bool IsLocal(string environmentName) =>
         ExpandsEverywhere || LocalEnvironments.Contains(environmentName);
 
+    /// <summary>The mode of a host in this environment.</summary>
+    internal EvaluationSettings SettingsOf(string environmentName) =>
+        new(IsLocal(environmentName) ? ExpressionMode.Expand : ExpressionMode.Reject, environmentName);
+
     internal void Apply(Action<ExpressionOptions> configure)
     {
-        var (contentRoot, commandTimeout, expandsEverywhere) = (ContentRoot, CommandTimeout, ExpandsEverywhere);
+        var (contentRoot, functionTimeout, expandsEverywhere) = (ContentRoot, FunctionTimeout, ExpandsEverywhere);
         var (loggerFactory, sectionName) = (LoggerFactory, _sectionName);
         var (usesPresets, presetKey) = (_usesPresets, _presetKey);
-        var (textFormats, escapeFormats) = (TextFormats, EscapeFormats);
+        var (textFormats, escapeFormats) = (UseTextFormats, UseEscapeFormats);
         var (mustBeLast, allowUnusedVars) = (MustBeLast, AllowUnusedVars);
         string[] localEnvironments = [.. LocalEnvironments];
-        var extensions = Registry.Extensions
-            .Select(extension => (extension, extension.CommandTimeout, extension.FallbackOnFailure))
-            .ToList();
+        var extensions = new ExtensionSettings(Registry.Extensions);
         _isApplying = true;
         try
         {
@@ -34,15 +37,14 @@ public sealed partial class ExpressionOptions
         }
         catch
         {
-            (ContentRoot, CommandTimeout, ExpandsEverywhere) = (contentRoot, commandTimeout, expandsEverywhere);
+            (ContentRoot, FunctionTimeout, ExpandsEverywhere) = (contentRoot, functionTimeout, expandsEverywhere);
             (LoggerFactory, _sectionName) = (loggerFactory, sectionName);
             (_usesPresets, _presetKey) = (usesPresets, presetKey);
-            (TextFormats, EscapeFormats) = (textFormats, escapeFormats);
+            (UseTextFormats, UseEscapeFormats) = (textFormats, escapeFormats);
             (MustBeLast, AllowUnusedVars) = (mustBeLast, allowUnusedVars);
             LocalEnvironments.Clear();
             LocalEnvironments.UnionWith(localEnvironments);
-            foreach (var (extension, timeout, fallbackOnFailure) in extensions)
-                (extension.CommandTimeout, extension.FallbackOnFailure) = (timeout, fallbackOnFailure);
+            extensions.Restore();
             throw;
         }
         finally

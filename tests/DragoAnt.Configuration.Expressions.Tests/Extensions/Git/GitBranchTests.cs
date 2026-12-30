@@ -51,8 +51,8 @@ public sealed class GitBranchTests : IDisposable
 
         _git.ReadBranch(folder).Should().BeNull();
         _git.Open(folder).Fail("~{branch}").Should().Contain("has no value");
-        _git.Open(folder, git => git.AddFunc("stand", ctx => $"stand-{ctx.Branch}"))
-            .Read("~{stand ?? dev}").Should().Be("dev");
+        _git.Open(folder, git => git.AddFunc("stand", ctx => ctx.Branch is null && ctx.Ticket is null && ctx.Worktree is null ? "none" : "some"))
+            .Read("~{stand}").Should().Be("none");
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public sealed class GitBranchTests : IDisposable
     {
         var folder = _git.AddFolder("app");
 
-        _git.Open(folder, git => git.AddFunc("root", ctx => ctx.Expression.ContentRoot)).Read("~{root}").Should().Be(folder);
+        _git.Open(folder, git => git.AddFunc("root", ctx => ctx.ContentRoot)).Read("~{root}").Should().Be(folder);
     }
 
     [Fact]

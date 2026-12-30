@@ -79,7 +79,7 @@ public sealed class KeyringExtensionTests : IDisposable
     public void The_login_has_the_timeout_of_the_extension() =>
         _reader.Fail("~{keyring-user(contoso)}", keyring =>
         {
-            keyring.CommandTimeout = TimeSpan.FromMilliseconds(100);
+            keyring.FunctionTimeout = TimeSpan.FromMilliseconds(100);
             keyring.UserStore = (context, _) =>
             {
                 context.CancellationToken.WaitHandle.WaitOne();

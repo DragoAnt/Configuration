@@ -10,9 +10,9 @@ internal sealed class TextFormatsExtension : BuiltInFormats
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    public override string Switch => nameof(ExpressionOptions.TextFormats);
+    public override string Switch => nameof(ExpressionOptions.UseTextFormats);
 
-    protected internal override void AddBuiltInFunctions() => this
+    protected internal override void AddBuiltIns() => this
         .AddFormat("lower", value => value.ToLowerInvariant())
         .AddFormat("upper", value => value.ToUpperInvariant())
         .AddFormat("slug", ToSlug)

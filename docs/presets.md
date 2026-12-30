@@ -125,7 +125,7 @@ A new preset in `secrets.json` works too.
 | Mistake | Error |
 | --- | --- |
 | the name does not exist | [Unknown preset](errors.md#unknown-preset), with all names |
-| a variable in a preset has a typo in its name | [Unknown variable](errors.md#unknown-variable), also when the preset is not chosen |
+| a variable in a preset has a typo in its name | [Unused variable](errors.md#unused-variable), also when the preset is not chosen |
 | a list over a longer list, or `null` over a section | [Preset list](errors.md#preset-list) |
 | the key that chooses reads the preset | [Preset key](errors.md#preset-key) |
 | `config(...)` reads an expression inside a preset | [Preset text](errors.md#preset-text) |

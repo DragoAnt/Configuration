@@ -23,7 +23,7 @@ public sealed class VaultTests : IDisposable
         await using var endless = await FakeVault.StartWithoutEnd(Answer.PadRight(limit + 1));
 
         Reader(server.Address).Read("~{vault(app, password)}").Should().Be(Secret);
-        Reader(endless.Address, vault => vault.CommandTimeout = TimeSpan.FromSeconds(15))
+        Reader(endless.Address, vault => vault.FunctionTimeout = TimeSpan.FromSeconds(15))
             .Fail("~{vault(app, password)}").Should().Contain("larger than 4 MB");
     }
 
@@ -117,7 +117,7 @@ public sealed class VaultTests : IDisposable
         await using var server = await FakeVault.Start(status, """{"errors":["hunter2"]}""");
 
         Reader(server.Address).Fail("~{vault(app, password)}").Should()
-            .Contain($"the status {status}").And.EndWith("#failed-by-author");
+            .Contain($"the status {status}").And.EndWith("#function-stopped");
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public sealed class VaultTests : IDisposable
         await using var server = await FakeVault.StartWithoutEnd("""{"data":"hunter2""");
         var time = Stopwatch.StartNew();
 
-        Reader(server.Address, vault => vault.CommandTimeout = TimeSpan.FromMilliseconds(500))
+        Reader(server.Address, vault => vault.FunctionTimeout = TimeSpan.FromMilliseconds(500))
             .Fail("~{vault(app, password)}").Should().Contain("took longer than 0.5 s");
 
         // The server holds the connection open for a minute.

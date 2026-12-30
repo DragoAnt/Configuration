@@ -47,7 +47,7 @@ Console.WriteLine(await client.GetStringAsync("/"));
 A test adds its values last on purpose. With [`o.MustBeLast = true`](builder.md#must-be-last) in the application this is an [error](errors.md#must-be-last). There are two ways out:
 
 - Leave the option off where the tests run, for example `o.MustBeLast = !builder.Environment.IsEnvironment("Test")`.
-- Call `AddExpressions` again after the values of the test. Then the expressions are last again, and the functions of the first call stay:
+- Call `AddExpressions(_ => { })` after the values of the test. Then the expressions are last again, and the mode, the settings and the functions of the first call stay:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
@@ -62,7 +62,7 @@ configuration.AddExpressions(ExpressionMode.Expand, o =>
 });
 
 configuration.AddInMemoryCollection([new("Password", "test")]);
-configuration.AddExpressions(ExpressionMode.Expand, _ => { });
+configuration.AddExpressions(_ => { });
 
 configuration.VerifyExpressions();
 Console.WriteLine(configuration["Password"]);

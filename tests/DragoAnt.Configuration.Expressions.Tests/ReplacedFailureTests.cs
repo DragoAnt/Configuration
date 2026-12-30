@@ -109,7 +109,7 @@ public sealed class ReplacedFailureTests
     {
         AddContoso(x =>
         {
-            x.CommandTimeout = Short;
+            x.FunctionTimeout = Short;
             x.AddFunc("next", _ => $"next {++_runs}").AddFunc("used", _ => "late").AddFunc("slow", ctx =>
             {
                 ctx.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
@@ -156,7 +156,7 @@ public sealed class ReplacedFailureTests
         manager.AddExpressions(ExpressionMode.Expand, o => o.AddExtension<ContosoExtension>(x =>
         {
             x.FallbackOnFailure = true;
-            x.CommandTimeout = Short;
+            x.FunctionTimeout = Short;
             x.AddFunc("pwd", _ => ++_runs == 1 ? throw new InvalidDataException() : "real");
         }));
         manager["Db"].Should().Be("dev");
@@ -168,7 +168,7 @@ public sealed class ReplacedFailureTests
         manager["Db"].Should().Be("dev");
     }
 
-    private void WaitForTheEndOfTheFailure() => _host.Time.Advance(_host.Options.CommandTimeout);
+    private void WaitForTheEndOfTheFailure() => _host.Time.Advance(_host.Options.FunctionTimeout);
 
     private void AddLocked(bool hasFallbackInCode) => AddContoso(x =>
     {

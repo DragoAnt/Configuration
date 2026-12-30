@@ -89,24 +89,26 @@ The key is only for the branch and the [ticket](git.md#ticket) in it. `~{worktre
 
 ## Environment variables that are not yours
 
-A standard host reads the whole environment, and so does `AddEnvironmentVariables()` without a prefix. In CI this can be a commit message with the text `~{...}`. Such a variable does not stop the application, and no function runs for it at the start.
+A standard host reads the whole environment, and so does `AddEnvironmentVariables()` without a prefix. In CI this can be a commit message with the text `~{...}`. Such a variable is plain text: every read gives the text as it is, no function runs for it, and it is never an error.
 
-The check at the start and `VerifyExpressions()` leave an environment variable out when all of this is true:
+An environment variable is not yours when all of this is true:
 
 - Its name has no `__`, so its key has no section.
 - No other source and no preset has the key.
-- No expression reads it with `config(...)`, and it does not choose the preset. An expression in another variable that is left out does not count.
+- No expression reads it with `config(...)`, and it does not choose the preset. An expression in another variable that is not yours does not count.
 
-One entry in the [log](logging.md#entries) with the level `Debug` names these keys, without their values.
-
-**A read works as always.** With `MY_DB=~{keyring(contoso)}`, `configuration["MY_DB"]` gives the password, and a mistake is an error. But this error comes at the read, not at the start. To get the check at the start, do one of these:
+**To have such a variable replaced,** make it yours. With `MY_DB=~{keyring(contoso)}`, do one of these:
 
 - Use a key with a section: `Db__Main` for `Db:Main`.
+- Use a prefix: `AddEnvironmentVariables("APP_")` reads `APP_MY_DB` as `MY_DB`.
 - Put the key into `appsettings.json` too, for example with an empty value.
+- Read it in another value: `~{config(MY_DB)}`.
 
-Variables from `AddEnvironmentVariables("APP_")` are always checked, because the application chose them. The library finds the prefix in the text of the provider of .NET. If a version of .NET does not show it there, these variables follow the rule above.
+When such a variable has an expression with a function that the application knows, one entry in the [log](logging.md#entries) with the level `Information` names its key, without its value, and says the same.
 
-Code that reads all values, such as `AsEnumerable()` or `GetDebugView()`, also reads these variables. So it can run their functions and fail.
+Variables from `AddEnvironmentVariables("APP_")` are always yours, because the application chose them. The library finds the prefix in the text of the provider of .NET. If a version of .NET does not show it there, these variables follow the rule above.
+
+Code that reads all values, such as `AsEnumerable()` or `GetDebugView()`, gets the text of these variables too, and runs nothing for them.
 
 ## CI
 

@@ -87,6 +87,8 @@ public abstract class HostTests : IAsyncDisposable
             .Contain("is not allowed in the environment 'Production'").And
             .Contain("appsettings.json").And
             .Contain("Fix: ").And
+            .Contain("DOTNET_ENVIRONMENT").And
+            .NotContain("ExpandEverywhere").And.NotContain("LocalEnvironments.Add").And
             .EndWith("Docs: https://dragoant.github.io/Configuration/errors/#not-local"));
         lines[0].Should().StartWith("A:Z: ~{stand} ");
         lines[1].Should().StartWith("B: ~{stand} ");
@@ -145,13 +147,20 @@ public abstract class HostTests : IAsyncDisposable
         var configuration = await Start();
 
         Runs.Should().Be(0);
-        log.Entries.Should().ContainSingle(entry => entry.Id == 8).Which.Text.Should().Contain(key).And.NotContain("stand");
+        log.Entries.Should().ContainSingle(entry => entry.Id == 8 && entry.Text.Contains(key)).Which.Text.Should().NotContain("stand");
         configuration["E"].Should().Be("~{x}", "the package is active");
-        var read = () => configuration[key];
-        if (environment == "Development")
-            read().Should().Be(Result);
-        else
-            read.Should().Throw<ExpressionException>().Which.Code.Should().Be("not-local");
+        configuration[key].Should().Be("~{stand}");
+        configuration.AsEnumerable().Should().Contain(new KeyValuePair<string, string?>(key, "~{stand}"));
+        Runs.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task In_another_environment_the_error_says_how_to_make_it_local()
+    {
+        Create("Test", """{"Db":"~{stand}"}""");
+        AddStand();
+
+        (await FailStart()).Message.Should().Contain("""o.LocalEnvironments.Add("Test")""").And.Contain("o.ExpandEverywhere()");
     }
 
     [Fact]
@@ -344,7 +353,7 @@ public abstract class HostTests : IAsyncDisposable
     public async Task The_section_of_the_presets_is_not_checked(string section)
     {
         Create("Development", $$"""{"{{section}}:Contoso:Db":"~{var(X)}","Db":"~{stand}"}""");
-        AddStand();
+        AddStand(o => o.UsePresets());
         AddLater($"{section}:Contoso:Late", "~{var(X)}");
 
         await Start();

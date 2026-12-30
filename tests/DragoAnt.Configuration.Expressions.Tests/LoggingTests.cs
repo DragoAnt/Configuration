@@ -49,7 +49,7 @@ public sealed class LoggingTests : IDisposable
         _host.Options.AddExtension<ContosoExtension>(x =>
         {
             x.FallbackOnFailure = true;
-            x.CommandTimeout = TimeSpan.FromMilliseconds(50);
+            x.FunctionTimeout = TimeSpan.FromMilliseconds(50);
             x.AddFunc("author", ctx => throw ctx.Fail("the contoso store is locked.", Secret));
             x.AddFunc("slow", ctx =>
             {
@@ -130,6 +130,30 @@ public sealed class LoggingTests : IDisposable
         Texts.Should().Equal(
             "A: replaced ~{branch} = feature-abc-50 in 0 ms. Source: test.json",
             "B: replaced ~{on(feature) | json} = feature-abc-50 in 0 ms. Source: test.json");
+    }
+
+    [Theory]
+    [InlineData("~{secret}", false)]
+    [InlineData("~{config(Other)}", false)]
+    [InlineData("feature/abc-50", true)]
+    public void A_public_result_that_a_setting_with_an_expression_gave_is_not_shown(string branch, bool isShown)
+    {
+        var root = new ConfigurationBuilder()
+            .AddInMemoryCollection([
+                new("ConfigurationExpressions:GitBranch", branch), new("Other", "~{secret}"),
+                new("Db", "~{branch}"), new("Copy", "~{branch | upper}")])
+            .AddExpressions(ExpressionMode.Expand, o =>
+            {
+                o.LoggerFactory = _factory;
+                o.AddFunc("secret", _ => Secret).AddExtension<GitExtension>();
+            })
+            .Build();
+
+        root["Db"].Should().Be(isShown ? branch : Secret);
+        root["Copy"].Should().NotBeNull();
+
+        Texts.Should().NotContain(text => text.Contains(Secret));
+        Texts.Count(text => text.Contains($" = {branch}")).Should().Be(isShown ? 2 : 0, "the kept result has the same rule");
     }
 
     [Fact]
@@ -476,6 +500,6 @@ public sealed class LoggingTests : IDisposable
 
         protected override ContosoContext CreateContext(ExpressionContext context) => new(context);
 
-        protected internal override void AddBuiltInFunctions() => AddFunc("branch", _ => "feature-abc-50");
+        protected internal override void AddBuiltIns() => AddFunc("branch", _ => "feature-abc-50");
     }
 }

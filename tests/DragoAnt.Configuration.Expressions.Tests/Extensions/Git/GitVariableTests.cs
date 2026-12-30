@@ -24,7 +24,7 @@ public sealed class GitVariableTests : IDisposable
     {
         var root = Build(
             null,
-            o => o.AddExtension<GitExtension>(git => git.AddFunc("stand", ctx => ctx.Branch.ToUpperInvariant())),
+            o => o.AddExtension<GitExtension>(git => git.AddFunc("stand", ctx => ctx.Branch?.ToUpperInvariant())),
             (Key, "feature/ABC-50"),
             ("Id", "~{ticket}"),
             ("Stand", "~{stand}"));
@@ -50,6 +50,31 @@ public sealed class GitVariableTests : IDisposable
     [InlineData(null)]
     public void An_empty_setting_is_ignored(string? branch) =>
         Build(_git.Init(), null, (Key, branch), ("Db", "~{branch}"))["Db"].Should().Be("main");
+
+    [Theory]
+    [InlineData("~{branch}", "ConfigurationExpressions")]
+    [InlineData("~{ticket}", "ConfigurationExpressions")]
+    [InlineData("~{co:branch}", "ConfigurationExpressions")]
+    [InlineData("~{branch}", "Contoso:Expressions")]
+    public void Without_a_branch_the_error_names_the_setting_and_the_reasons(string text, string section)
+    {
+        var root = Build(
+            _git.AddFolder("app"),
+            o => o.WithSchema("co", x => x.AddExtension<GitExtension>()).SectionName = section,
+            ("Db", text));
+
+        Fail(root).Message.Should()
+            .StartWith($"Db: {text} has no value: the project is not in a git repository, or HEAD is detached, as in many builds.").And
+            .Contain($"Fix: set {section}:GitBranch (as an environment variable: {section.Replace(":", "__")}__GitBranch), ").And
+            .Contain("??").And.EndWith("#no-value");
+    }
+
+    [Fact]
+    public void An_own_function_without_a_branch_gets_the_general_error() =>
+        Fail(Build(
+            _git.AddFolder("app"),
+            o => o.AddExtension<GitExtension>(git => git.AddFunc("stand", ctx => ctx.Branch)),
+            ("Db", "~{stand}"))).Message.Should().Contain("~{stand} has no value.").And.NotContain("GitBranch");
 
     [Fact]
     public void The_old_variable_is_not_read()
@@ -168,7 +193,7 @@ public sealed class GitVariableTests : IDisposable
         .AddExpressions(ExpressionMode.Expand, o =>
         {
             o.ContentRoot = contentRoot;
-            o.CommandTimeout = RealCommand.Timeout;
+            o.FunctionTimeout = RealCommand.Timeout;
             o.AddExtension<GitExtension>();
             configure?.Invoke(o);
         });

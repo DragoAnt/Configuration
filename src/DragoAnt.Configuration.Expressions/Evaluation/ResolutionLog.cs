@@ -22,7 +22,7 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
     private readonly SeenEntries _fallbacks = new("fallback warnings", 1_000);
     private readonly HashSet<string> _values = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _laterSources = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _foreignKeys = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _foreignKeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _failures = new(StringComparer.Ordinal);
     private readonly Queue<Action<ILogger>> _waiting = new();
     private ILoggerFactory? _hostFactory;
@@ -92,12 +92,12 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
         }
     }
 
-    public void AddForeignKeys(string keys)
+    public void AddForeignKey(string key)
     {
         lock (_gate)
         {
-            if (_foreignKeys.Add(keys))
-                _waiting.Enqueue(logger => LogForeignKeys(logger, keys));
+            if (_foreignKeys.Add(key))
+                _waiting.Enqueue(logger => LogForeignKey(logger, key));
         }
     }
 
@@ -199,8 +199,8 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
     [LoggerMessage(7, LogLevel.Information, "{Key}: an expression computes the name of a variable, so unused variables are not looked for. Declare the variables with o.AddVar to keep them known.")]
     private static partial void LogUncheckedVariables(ILogger logger, string key);
 
-    [LoggerMessage(8, LogLevel.Debug, "These environment variables have expressions but are not checked, because nothing in the application names them: {Keys}. To check one, use a key with a section or put the key into appsettings.json too.")]
-    private static partial void LogForeignKeys(ILogger logger, string keys);
+    [LoggerMessage(8, LogLevel.Information, "{Key}: this environment variable was not replaced, because nothing in the application names it. To replace it, give it a section (Db__Main) or a prefix, put the key into appsettings.json too, or read it with config().")]
+    private static partial void LogForeignKey(ILogger logger, string key);
 
     // The number of mistakes is open, and most loggers keep only simple values, so each value has its own numbered name.
     private static void LogFailure(ILogger logger, ExpressionException error)

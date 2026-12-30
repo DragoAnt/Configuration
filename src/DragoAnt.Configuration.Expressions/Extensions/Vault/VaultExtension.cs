@@ -32,7 +32,7 @@ public sealed class VaultExtension : ExpressionExtension<ExpressionContext>
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
     /// <inheritdoc/>
-    protected internal override void AddBuiltInFunctions() => AddFunc(Names.Vault, Read);
+    protected internal override void AddBuiltIns() => AddFunc(Names.Vault, Read);
 
     private string? Read(ExpressionContext context, string path, string field)
     {

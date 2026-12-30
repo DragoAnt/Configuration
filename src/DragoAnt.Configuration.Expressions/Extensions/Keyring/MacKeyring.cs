@@ -38,20 +38,20 @@ internal static partial class MacKeyring
         // Neither -w nor -g: they read the password.
         var result = CommandRunner.RunWithExitCode(context, command, ["find-generic-password", "-s", service]);
         if (result.ExitCode == NotFound)
-            throw Errors.NoLogin(service, exists: false, StoreFix(service, exists: false));
+            throw Errors.NoLogin(exists: false, StoreFix(exists: false));
 
         RequireSuccess(context, result);
         var account = Account().Match(result.Output);
         var login = account.Groups["hexadecimal"] is { Success: true } hexadecimal
             ? DecodeHexadecimal(context, hexadecimal.Value)
             : account.Groups["text"].Value;
-        return login.Length > 0 ? login : throw Errors.NoLogin(service, exists: true, StoreFix(service, exists: true));
+        return login.Length > 0 ? login : throw Errors.NoLogin(exists: true, StoreFix(exists: true));
     }
 
     // A new entry does not replace one without a login.
-    private static string StoreFix(string service, bool exists) =>
-        $"run {(exists ? $"security delete-generic-password -s '{service}', then " : "")}"
-        + $"security add-generic-password -s '{service}' -a <login> -w in a terminal; it asks for the password.";
+    private static string StoreFix(bool exists) =>
+        $"run {(exists ? "security delete-generic-password -s NAME, then " : "")}"
+        + $"security add-generic-password -s NAME -a LOGIN -w in a terminal; {KeyringExtension.StoreHint}";
 
     private static string DecodeHexadecimal(ExpressionContext context, string hexadecimal)
     {

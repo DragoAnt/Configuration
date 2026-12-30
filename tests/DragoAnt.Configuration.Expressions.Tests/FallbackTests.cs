@@ -58,7 +58,7 @@ public sealed class FallbackTests
         CancellationToken old = default;
         AddContoso(fallbackOnFailure: true, x =>
         {
-            x.CommandTimeout = Short;
+            x.FunctionTimeout = Short;
             x.AddFunc("slow", ctx =>
             {
                 old = ctx.CancellationToken;
@@ -138,7 +138,7 @@ public sealed class FallbackTests
     [Fact]
     public void A_fallback_in_code_has_a_time_limit()
     {
-        _host.Options.CommandTimeout = Short;
+        _host.Options.FunctionTimeout = Short;
         _host.Options.AddFunc("none", _ => null).AddFallback("none", WaitForTheLimit);
 
         _host.Fail("~{none ?? text}").Message.Should().Contain("took longer than 0.05 s in its fallback");
@@ -153,7 +153,7 @@ public sealed class FallbackTests
         _host.Fail("~{none}");
         _host.Fail("~{none}");
 
-        _host.Time.Advance(_host.Options.CommandTimeout);
+        _host.Time.Advance(_host.Options.FunctionTimeout);
 
         _host.Evaluate("~{none}").Should().Be("code");
     }
@@ -324,7 +324,7 @@ public sealed class FallbackTests
     [Fact]
     public void Verify_runs_no_fallback()
     {
-        _host.Settings = new(ExpressionMode.Verify, "Production");
+        _host.Settings = new(ExpressionMode.Reject, "Production");
         _host.Options.AddFunc("stand", _ => $"{++_runs}").AddFallback("stand", _ => $"{++_fallbackRuns}");
 
         _host.Fail("~{stand}").Message.Should().Contain("is not allowed");

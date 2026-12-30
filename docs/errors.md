@@ -28,18 +28,18 @@ catch (ExpressionException error)
 
 - The error starts with the key. **Source** is the configuration source that has the text. The text after **Fix** can be done as it is written.
 - On a host, one exception has all mistakes, one in each line. The [log](logging.md#entries) has the same text in one entry with the level `Critical`.
-- An environment variable that nothing in the application names has its error only when it is read, not at the start. See [Environment variables that are not yours](containers.md#environment-variables-that-are-not-yours).
-- An error cannot be switched off. Only for [unused variables](#unknown-variable) there is a switch.
+- An environment variable that nothing in the application names is plain text, so it never has an error. See [Environment variables that are not yours](containers.md#environment-variables-that-are-not-yours).
+- An error cannot be switched off. Only for [unused variables](#unused-variable) there is a switch.
 
 **For a program or an agent**, the type `ExpressionException` has the same without the text around it:
 
 | Member | What it has |
 | --- | --- |
 | `Code` | the id of the mistake, which is also the last part of the link, such as `no-value`. It stays the same when the text changes. With several mistakes it is the id of the first one. |
-| `Mistakes` | every mistake with `Code`, `Key` and `Message`. `Key` is null when the mistake is in a call and not in a value. |
+| `Mistakes` | every mistake with `Code`, `Key`, `Source` and `Message`. `Key` is null when the mistake is in a call and not in a value, and `Source` is null when the mistake has none. |
 | `Keys` | the keys with a mistake. It is empty when the registration is wrong. |
 
-A few mistakes in the arguments of a call are an `ArgumentException` of .NET: [Bad name](#bad-name), [Command timeout](#command-timeout), [Section name](#section-name) and [Preset key](#preset-key). They have the id in `error.Data["Code"]`.
+A few mistakes in the arguments of a call are an `ArgumentException` of .NET: [Bad name](#bad-name), [Bad timeout](#bad-timeout), [Section name](#section-name) and [Preset key](#preset-key). They have the id in `error.Data["Code"]`.
 
 **What an error hides.** A quoted argument and a fallback are shown as `***`. For a wrong text or an unknown name you see only the position, because the text can be a part of a real password. The position counts from 0. A result and the message of another exception are never shown.
 
@@ -53,7 +53,7 @@ Two functions, two formats or two fallbacks have the same name. The error lists 
 
 **Or:** change one name with `o.Rename("stand", "co-stand", x => x.AddContoso())`. This also works for a format, and a schema does not. Keep one fallback for each function. See [Schemas](functions.md#schemas).
 
-**For a standard format,** such as `slug`, the error says `'slug' is used by TextFormats`. Give your format another name, or remove the group with the switch in the error: `o.TextFormats = false` or `o.EscapeFormats = false`. See [Switch the standard formats off](formats.md#switch-the-standard-formats-off).
+**For a standard format,** such as `slug`, the error says `'slug' is used by TextFormats`. Give your format another name, or remove the group with the switch in the error: `o.UseTextFormats = false` or `o.UseEscapeFormats = false`. See [Switch the standard formats off](formats.md#switch-the-standard-formats-off).
 
 **For a variable,** keep one `o.AddVar`. A schema and `Rename` do not change the name of a variable. See [Declare a variable](syntax.md#declare-a-variable).
 
@@ -101,9 +101,9 @@ A name of a function, a format or a schema breaks this rule, for example with a 
 
 The name of a variable in `o.AddVar` is a configuration key, so `Db:Host` and `DB_NAME` are allowed there. It is wrong only when it is empty or has an empty part, such as `Db::Host`.
 
-## Command timeout
+## Bad timeout
 
-`CommandTimeout` is zero, less than zero, or more than 24 days. The type of this exception is `ArgumentOutOfRangeException`.
+`FunctionTimeout` is zero, less than zero, or more than 24 days. The type of this exception is `ArgumentOutOfRangeException`.
 
 **Fix:** set a time such as `TimeSpan.FromSeconds(30)`.
 
@@ -115,7 +115,7 @@ The name of a variable in `o.AddVar` is a configuration key, so `Db:Host` and `D
 
 **Fix:** put the id into the group, such as `task_(?<ticket>[0-9]+)`. For a project, write only the part before the `-`, such as `ABC`.
 
-**Or:** leave the setting out and use a [`TicketStyle`](git.md#ticket).
+**Or:** leave the setting out and use [`TicketStyles`](git.md#ticket).
 
 ## Section name
 
@@ -149,15 +149,15 @@ Code adds a function or a format to an extension that is not open. For example, 
 
 **Fix:** add functions in the callback of `AddExtension`.
 
-**Or:** add them in `AddBuiltInFunctions` of your own extension.
+**Or:** add them in `AddBuiltIns` of your own extension.
 
-## Source added later
+## Source inserted
 
 With `ConfigurationBuilder`, a source was inserted before the expressions after the call of `AddExpressions`. The error comes from `Build`.
 
 **Fix:** add the source before the call.
 
-**Or:** call `AddExpressions` again after you insert it. See [Without a host](builder.md#sources-that-come-later).
+**Or:** call `AddExpressions(_ => { })` on the configuration builder after you insert it. See [Without a host](builder.md#sources-that-come-later).
 
 ## Must be last
 
@@ -167,7 +167,7 @@ The code has `o.MustBeLast = true`, and a source was added after the call. This 
 
 **Fix:** move the call to the end, after the last source.
 
-**Or:** call `AddConfigurationExpressions` or `AddExpressions` again after the source: `builder.AddConfigurationExpressions(_ => { })`. When a test adds the source on purpose, see [Testing](testing.md#an-application-with-mustbelast).
+**Or:** call `AddExpressions(_ => { })` on the configuration builder after the source. It keeps the mode and the settings of the first call. When a test adds the source on purpose, see [Testing](testing.md#an-application-with-mustbelast).
 
 ## Expressions missing
 
@@ -176,6 +176,8 @@ The code has `o.MustBeLast = true`, and a source was added after the call. This 
 **Fix:** call `AddExpressions` on this configuration builder.
 
 **Or:** call `AddConfigurationExpressions` on the host builder.
+
+A second text is `AddExpressions without a mode adds to an earlier call, and there is none`: `AddExpressions(_ => { })` keeps the mode of the first call, so it needs one. Add the expressions before it, or pass a mode such as `ExpressionMode.Expand`.
 
 ## Not the root
 
@@ -191,7 +193,7 @@ A value with an expression, an escape or a prefix directive is in a source that 
 
 **Fix:** add the source before the call of `AddConfigurationExpressions`.
 
-**Or:** call `AddConfigurationExpressions` again after the source, or write a plain value there. In a test, use plain values: see [Testing](testing.md).
+**Or:** call `AddExpressions(_ => { })` on the configuration builder after the source, or write a plain value there. In a test, use plain values: see [Testing](testing.md).
 
 The same error comes for a value of the chosen [preset](presets.md) in such a source. There, write the key without `ConfigurationExpressions:Presets` and the name.
 
@@ -201,9 +203,21 @@ An expression reads a key with `config(...)` or `var(...)`, or `~{branch}` reads
 
 **Fix:** add the source before the call of `AddConfigurationExpressions`.
 
-**Or:** call it again after the source.
+**Or:** call `AddExpressions(_ => { })` on the configuration builder after the source.
 
 The key that chooses the [preset](presets.md) has the same error.
+
+## Presets off
+
+`ConfigurationExpressions:Preset: the presets are off, so this key has no effect.`
+
+A settings file has `ConfigurationExpressions:Preset` or `ConfigurationExpressions:Presets`, but the code does not call `o.UsePresets()`. So nobody reads the key.
+
+**Fix:** call [`o.UsePresets()`](presets.md) where the application adds the expressions.
+
+**Or:** remove the key.
+
+A second text is `the key Contoso:Stage chooses the preset, so this key has no effect`: the code calls `o.UsePresets("Contoso:Stage")`. Write the name of the preset into that key and remove this one, or call `o.UsePresets()` without a key.
 
 ## Unknown preset
 
@@ -247,7 +261,7 @@ A preset has a list that is shorter than the list below it, or an empty value (`
 
 **Or:** look for a cycle: the value of that key can read the first one again.
 
-## Failed by author
+## Function stopped
 
 `ConnectionStrings:Main: ~{1pass(op://dev/retail/password)} failed: 1Password did not give the value.`
 
@@ -261,17 +275,17 @@ The error is kept for the [timeout](functions.md#timeout), 30 seconds by default
 
 ## No login
 
-`Main: ~{keyring-user(my-db)} failed: the entry 'my-db' of the keyring does not exist.`
+`Main: ~{keyring-user(my-db)} failed: the entry of the keyring does not exist.`
 
-`keyring-user` found no entry with this name, or the entry has no login. `??` replaces this error only with `FallbackOnFailure`. The error always shows the name of the entry, never its login or its password.
+`keyring-user` found no entry with this name, or the entry has no login. `??` replaces this error only with `FallbackOnFailure`. The text after `failed:` never shows the name of the entry, its login or its password.
 
-**Fix:** run the command in the error. It stores the login and asks for the password. When the entry has no login, the command for macOS and Linux removes it first, so have its password ready.
+**Fix:** run the command in the error, with the name of the entry for `NAME` and the login for `LOGIN`. It stores the login and asks for the password. When the entry has no login, the command for macOS and Linux removes it first, so have its password ready.
 
 **Or:** write the login as plain text, and read only the password with `~{keyring(my-db)}`. See [The login](keyring.md#the-login).
 
 ## Several logins
 
-`Main: ~{keyring-user(my-db)} failed: the keyring has entries with different logins for the service 'my-db'.`
+`Main: ~{keyring-user(my-db)} failed: the keyring has entries with different logins for this service.`
 
 On Linux several entries have the same service, but not the same login, or one of them has no login. Nobody can say which password belongs to which login.
 
@@ -329,7 +343,7 @@ No function has the name at this position. The name is not shown.
 
 **Fix:** correct the name. A function in a schema needs its schema.
 
-**Or:** add the function with `o.AddFunc` or add its extension. `~{preset}` needs [`o.UsePresets`](presets.md). When the text is not an expression, write `~{{` for `~{`.
+**Or:** add the function with `o.AddFunc` or add its extension. For `~{preset}` the error says `the presets are off`: call [`o.UsePresets()`](presets.md). When the text is not an expression, write `~{{` for `~{`.
 
 ## Unknown format
 
@@ -339,7 +353,7 @@ The name at this position, after a vertical bar, is not a format. The name is no
 
 **Or:** add your own with [`o.AddFormat`](formats.md#your-own-format).
 
-A second text is `the format 'slug' at position 9 is switched off`: the code has `o.TextFormats = false` or `o.EscapeFormats = false`. Remove this line, or add your own format with this name. See [Switch the standard formats off](formats.md#switch-the-standard-formats-off).
+A second text is `the format 'slug' at position 9 is switched off`: the code has `o.UseTextFormats = false` or `o.UseEscapeFormats = false`. Remove this line, or add your own format with this name. See [Switch the standard formats off](formats.md#switch-the-standard-formats-off).
 
 ## Cycle
 
@@ -371,7 +385,7 @@ The value that counts has an expression, and the environment is not local. No fu
 
 **Fix:** on a developer machine, set `DOTNET_ENVIRONMENT=Development`. A console application without this variable runs as `Production`. In a real production environment, give the key a plain value, for example with an environment variable.
 
-**Or:** add the environment with `o.LocalEnvironments.Add("Local")`, or call `o.ExpandEverywhere()`. Without a host, pass `ExpressionMode.Expand`. See [Environments and modes](environments.md).
+**Or:** for another environment than `Production`, add the environment with `o.LocalEnvironments.Add("Local")`, or call `o.ExpandEverywhere()`. Without a host, pass `ExpressionMode.Expand`. See [Environments and modes](environments.md).
 
 ## Argument count
 
@@ -391,9 +405,11 @@ The function has nothing for these arguments. For example, the environment varia
 
 An error for an inner expression names the inner one. Give it its own `??`.
 
+For `~{branch}` and `~{ticket}` the error names the key `ConfigurationExpressions:GitBranch` and the reason: there is no git repository, `HEAD` is detached, or the branch has no ticket. For a ticket that is in the branch, set [`TicketStyles` or `TicketProjects`](git.md#ticket).
+
 For `config` and `var` the error names the missing key: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`. Add this key to a configuration source. With another [section name](syntax.md#the-section-of-the-package) the error shows that one. When the code [declares the variable](syntax.md#declare-a-variable), the error also shows its description.
 
-## Unknown variable
+## Unused variable
 
 `ConfigurationExpressions:Vars:local-postgre-server: no expression uses this variable. Did you mean local-postgres-server? Known: local-mssql-server, local-postgres-server.`
 
@@ -403,7 +419,15 @@ The file sets a variable, but no expression uses it and no code declares it. Oft
 
 **Or:** when your code reads the variable, declare it with [`o.AddVar`](syntax.md#declare-a-variable). When several applications share one `secrets.json`, set [`o.AllowUnusedVars = true`](syntax.md#check-of-the-names).
 
-A second text is `the package has no setting with this name`: a key directly in the section is wrong, such as `ConfigurationExpressions:Var`. The package knows `Vars`, `Presets`, `Preset` and `GitBranch`. `AllowUnusedVars` does not allow this one. Move your own settings to another section.
+## Unknown setting
+
+`ConfigurationExpressions:Var: the package has no setting with this name. Did you mean Vars? Known: GitBranch, Preset, Presets, Vars.`
+
+A key directly in the section of the package is wrong. The package knows `Vars`, `Presets`, `Preset` and `GitBranch`.
+
+**Fix:** correct the name, or remove the line.
+
+**Or:** move your own settings to another section. `AllowUnusedVars` does not allow this one.
 
 ## Empty variable name
 
@@ -444,7 +468,7 @@ The function did not end in its time. A second text is `was not called: a functi
 
 **Fix:** check what the function waits for. Often a window asks for your approval behind the IDE.
 
-**Or:** set a longer `CommandTimeout` on the extension or on the options. See [Timeout](functions.md#timeout).
+**Or:** set a longer `FunctionTimeout` on the extension or on the options. See [Timeout](functions.md#timeout).
 
 After the time of the timeout the next read tries again.
 
@@ -454,4 +478,4 @@ A function reads a key of the configuration, and the value of that key needs the
 
 **Fix:** do not read this key inside the function.
 
-**Or:** when the function does not read it, another thread runs the same call and takes too long. Check what it waits for, or set a longer `CommandTimeout`.
+**Or:** when the function does not read it, another thread runs the same call and takes too long. Check what it waits for, or set a longer `FunctionTimeout`.

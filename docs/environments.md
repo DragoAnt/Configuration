@@ -9,7 +9,7 @@ This is the rule that the .NET host uses for user secrets. A developer machine h
 | Mode | When | An expression | Functions |
 | --- | --- | --- | --- |
 | Expand | the environment is local | is replaced | run |
-| Verify | every other environment | is an [error](errors.md#not-local) | never run |
+| Reject | every other environment | is an [error](errors.md#not-local) | never run |
 
 - **Only the value that counts is checked.** When a later source has a plain value for the same key, the expression below it is ignored. So `appsettings.json` can have an expression, and production sets the key with an environment variable.
 - `~{{` and the prefix directive work in both modes. A value without an expression is the same everywhere.
@@ -57,7 +57,7 @@ using Microsoft.Extensions.Configuration;
 
 var configuration = new ConfigurationBuilder()
     .AddInMemoryCollection([new("Database", "retail-~{stand}")])
-    .AddExpressions(ExpressionMode.Verify, o => o.AddFunc("stand", _ => "abc-50"))
+    .AddExpressions(ExpressionMode.Reject, o => o.AddFunc("stand", _ => "abc-50"))
     .Build();
 
 try
@@ -67,7 +67,7 @@ try
 catch (ExpressionException error)
 {
     Console.WriteLine(error.Message);
-    // Database: ~{stand} is not allowed: the mode is Verify, which replaces nothing. Source: MemoryConfigurationProvider. Fix: use a plain value here, or pass ExpressionMode.Expand. Docs: https://dragoant.github.io/Configuration/errors/#not-local
+    // Database: ~{stand} is not allowed: the mode is Reject, which replaces nothing. Source: MemoryConfigurationProvider. Fix: use a plain value here, or pass ExpressionMode.Expand. Docs: https://dragoant.github.io/Configuration/errors/#not-local
 }
 ```
 

@@ -47,7 +47,10 @@ public sealed class SectionNameTests
     [Fact]
     public void The_presets_of_another_section_are_not_checked()
     {
-        var root = Build(o => o.SectionName = "Contoso:Expressions", ("Contoso:Expressions:Presets:a:Db", "~{none}"), ("Db", "x"));
+        var root = Build(
+            o => o.UsePresets().SectionName = "Contoso:Expressions",
+            ("Contoso:Expressions:Presets:a:Db", "~{none}"),
+            ("Db", "x"));
 
         root.VerifyExpressions();
     }
@@ -197,7 +200,7 @@ public sealed class SectionNameTests
 
         protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
-        protected internal override void AddBuiltInFunctions()
+        protected internal override void AddBuiltIns()
         {
         }
     }

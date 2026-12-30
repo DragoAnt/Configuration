@@ -30,7 +30,7 @@ public sealed class AwsExtension : ExpressionExtension<ExpressionContext>
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
     /// <inheritdoc/>
-    protected override void AddBuiltInFunctions()
+    protected override void AddBuiltIns()
     {
         var store = new AwsStore(this);
         AddFuncAny(Names.Secret, store.ReadSecret).AddFunc(Names.Param, store.ReadParameter);

@@ -80,7 +80,7 @@ public sealed class DeclaredVariableTests
 
     [Fact]
     public void A_default_counts_in_every_mode() =>
-        Build(new ConfigurationBuilder(), o => o.AddVar("Host", "the server", "localhost"), ExpressionMode.Verify)[$"{Vars}:Host"]
+        Build(new ConfigurationBuilder(), o => o.AddVar("Host", "the server", "localhost"), ExpressionMode.Reject)[$"{Vars}:Host"]
             .Should().Be("localhost");
 
     [Fact]

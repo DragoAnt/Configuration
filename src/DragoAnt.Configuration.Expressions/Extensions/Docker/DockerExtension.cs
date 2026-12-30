@@ -13,7 +13,7 @@ public sealed class DockerExtension : ExpressionExtension<ExpressionContext>
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
     /// <inheritdoc/>
-    protected internal override void AddBuiltInFunctions() => AddFunc(Names.Docker, Read);
+    protected internal override void AddBuiltIns() => AddFunc(Names.Docker, Read);
 
     internal static string? FindPort(string? output) => output?
         .Split('\n', StringSplitOptions.TrimEntries)

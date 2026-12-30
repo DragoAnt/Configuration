@@ -71,7 +71,7 @@ public sealed class GitTicketTests : IDisposable
     [InlineData("dependabot/nuget/x-1.2.3", None)]
     [InlineData("main", None)]
     public void A_number_is_given_without_its_prefix(string branch, string ticket) =>
-        Read(branch, git => git.TicketStyle = TicketStyle.Number).Should().Be(ticket);
+        Read(branch, git => git.TicketStyles = TicketStyle.Number).Should().Be(ticket);
 
     [Theory]
     [InlineData("feat(ABC-50)", "ABC-50")]
@@ -85,7 +85,7 @@ public sealed class GitTicketTests : IDisposable
     [InlineData("feature/ABC-50", None)]
     [InlineData("main", None)]
     public void A_scope_gives_the_id_in_the_brackets(string branch, string ticket) =>
-        Read(branch, git => git.TicketStyle = TicketStyle.Scope).Should().Be(ticket);
+        Read(branch, git => git.TicketStyles = TicketStyle.Scope).Should().Be(ticket);
 
     [Theory]
     [InlineData("feat(utf-8)", None)]
@@ -93,7 +93,7 @@ public sealed class GitTicketTests : IDisposable
     [InlineData("feat(#123)", "123")]
     public void The_projects_count_for_a_key_in_a_scope(string branch, string ticket) => Read(branch, git =>
     {
-        git.TicketStyle = TicketStyle.Scope;
+        git.TicketStyles = TicketStyle.Scope;
         git.TicketProjects = Projects;
     }).Should().Be(ticket);
 
@@ -103,7 +103,7 @@ public sealed class GitTicketTests : IDisposable
     [InlineData("feat(ABC-50)", "ABC-50")]
     [InlineData("main", None)]
     public void The_first_style_of_the_enum_wins(string branch, string ticket) =>
-        Read(branch, git => git.TicketStyle = All).Should().Be(ticket);
+        Read(branch, git => git.TicketStyles = All).Should().Be(ticket);
 
     [Theory]
     [InlineData("")]
@@ -121,9 +121,14 @@ public sealed class GitTicketTests : IDisposable
     [Fact]
     public void No_ticket_and_no_branch_have_no_value()
     {
-        Open("main").Fail("~{ticket}").Should().Contain("has no value");
-        Open(null).Fail("~{ticket}").Should().Contain("has no value");
-        _git.Open(_git.AddFolder("app")).Fail("~{ticket}").Should().Contain("has no value");
+        const string noBranch = "the project is not in a git repository, or HEAD is detached";
+        var noTicket = Open("hunter2").Fail("~{ticket}");
+        noTicket.Should().Contain("~{ticket} has no value: the branch has no ticket").And
+            .Contain("TicketStyles").And.Contain("TicketProjects").And.Contain("ConfigurationExpressions:GitBranch").And
+            .Contain("??").And.NotContain("hunter2").And.EndWith("#no-value");
+
+        Open(null).Fail("~{ticket}").Should().Contain($"has no value: {noBranch}");
+        _git.Open(_git.AddFolder("app")).Fail("~{ticket}").Should().Contain($"has no value: {noBranch}");
     }
 
     [Fact]

@@ -90,17 +90,17 @@ public sealed class FormatGroupTests
     [Fact]
     public void Both_groups_are_on_by_default()
     {
-        _host.Options.TextFormats.Should().BeTrue();
-        _host.Options.EscapeFormats.Should().BeTrue();
+        _host.Options.UseTextFormats.Should().BeTrue();
+        _host.Options.UseEscapeFormats.Should().BeTrue();
         Known(_host.Options).Should().Equal([.. Escape, .. Text]);
     }
 
     [Fact]
     public void Each_switch_removes_its_own_group()
     {
-        Known(new ExpressionOptions { TextFormats = false }).Should().Equal(Escape);
-        Known(new ExpressionOptions { EscapeFormats = false }).Should().Equal(Text);
-        Known(new ExpressionOptions { TextFormats = false, EscapeFormats = false }).Should().BeEmpty();
+        Known(new ExpressionOptions { UseTextFormats = false }).Should().Equal(Escape);
+        Known(new ExpressionOptions { UseEscapeFormats = false }).Should().Equal(Text);
+        Known(new ExpressionOptions { UseTextFormats = false, UseEscapeFormats = false }).Should().BeEmpty();
     }
 
     [Theory]
@@ -111,9 +111,9 @@ public sealed class FormatGroupTests
         _host.Options.AddFunc("name", _ => "New Api").Apply(o =>
         {
             if (switchFirst)
-                o.TextFormats = false;
+                o.UseTextFormats = false;
             o.AddFormat("slug", value => value.Replace(' ', '_'));
-            o.TextFormats = false;
+            o.UseTextFormats = false;
         });
 
         _host.Evaluate("~{name | slug}").Should().Be("New_Api");
@@ -128,18 +128,18 @@ public sealed class FormatGroupTests
 
         add.Should().Throw<ExpressionException>().Which.Message.Should()
             .Contain($"format '{name}' is used by {group} and AddFormat in {Here}.").And
-            .Contain("give a format another name").And.Contain($"o.{group} = false").And.NotContain(other);
+            .Contain("give a format another name").And.Contain($"o.Use{group} = false").And.NotContain(other);
     }
 
     [Fact]
     public void A_format_that_is_switched_off_says_so()
     {
-        _host.Options.TextFormats = false;
+        _host.Options.UseTextFormats = false;
         _host.Options.AddFunc("name", _ => "a").AddFormat("shout", value => value);
 
         _host.Fail("~{name | slug}").Message.Should()
             .StartWith("Main: the format 'slug' at position 9 is switched off.").And
-            .Contain("o.TextFormats = false").And.EndWith("#unknown-format");
+            .Contain("o.UseTextFormats = false").And.EndWith("#unknown-format");
         _host.Fail("~{name | snug}").Message.Should()
             .Contain("the format at position 9 is unknown.").And.Contain("use conn, json, url, shout, or add").And
             .NotContain("snug").And.NotContain("slug");
@@ -148,7 +148,7 @@ public sealed class FormatGroupTests
     [Fact]
     public void Without_any_format_the_error_lists_none()
     {
-        _host.Options.TextFormats = _host.Options.EscapeFormats = false;
+        _host.Options.UseTextFormats = _host.Options.UseEscapeFormats = false;
         _host.Options.AddFunc("name", _ => "a");
 
         _host.Fail("~{name | snug}").Message.Should().Contain("is unknown. Source: test.json. Fix: add the format with o.AddFormat");
@@ -163,7 +163,7 @@ public sealed class FormatGroupTests
         builder.AddInMemoryCollection([new("A", "~{name | slug}"), new("B", "~{name | url}")]);
         builder.AddExpressions(ExpressionMode.Expand, o => o.AddFunc("name", _ => "a b"));
 
-        builder.AddExpressions(ExpressionMode.Expand, o => o.TextFormats = false);
+        builder.AddExpressions(ExpressionMode.Expand, o => o.UseTextFormats = false);
         var off = builder.Build();
         var read = () => off["A"];
         read.Should().Throw<ExpressionException>().Which.Message.Should().Contain("is switched off");
@@ -172,7 +172,7 @@ public sealed class FormatGroupTests
         builder.AddExpressions(ExpressionMode.Expand, _ => { });
         ((Func<string?>)(() => builder.Build()["A"])).Should().Throw<ExpressionException>("a call without the line changes nothing");
 
-        builder.AddExpressions(ExpressionMode.Expand, o => o.TextFormats = true);
+        builder.AddExpressions(ExpressionMode.Expand, o => o.UseTextFormats = true);
         builder.Build()["A"].Should().Be("a-b");
     }
 
@@ -182,15 +182,15 @@ public sealed class FormatGroupTests
         var options = new ExpressionOptions();
         options.Apply(o =>
         {
-            o.TextFormats = false;
+            o.UseTextFormats = false;
             o.AddFormat("slug", value => value + "!");
         });
 
-        var add = () => options.Apply(o => o.TextFormats = true);
+        var add = () => options.Apply(o => o.UseTextFormats = true);
 
         add.Should().Throw<ExpressionException>().Which.Message.Should()
             .Contain($"format 'slug' is used by TextFormats and AddFormat in {Here}").And.NotContain("'lower'");
-        options.TextFormats.Should().BeFalse();
+        options.UseTextFormats.Should().BeFalse();
         options.Registry.TryGetFormat("slug", out var format).Should().BeTrue();
         format!("a").Should().Be("a!");
     }
@@ -202,7 +202,7 @@ public sealed class FormatGroupTests
     {
         protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
-        protected internal override void AddBuiltInFunctions() =>
+        protected internal override void AddBuiltIns() =>
             AddFunc("a", _ => "a").AddFormat("shout", value => value.ToUpperInvariant() + "!");
     }
 }

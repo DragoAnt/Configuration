@@ -24,7 +24,7 @@ public sealed class AzureExtension : ExpressionExtension<ExpressionContext>
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
     /// <inheritdoc/>
-    protected override void AddBuiltInFunctions() => AddFunc(Names.Secret, new AzureStore(this).ReadSecret);
+    protected override void AddBuiltIns() => AddFunc(Names.Secret, new AzureStore(this).ReadSecret);
 
     /// <summary>The names of the functions of this extension, for a fallback or a test.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/azure/#the-first-value"/></remarks>

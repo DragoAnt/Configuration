@@ -19,10 +19,7 @@ public sealed partial class ExpressionOptions
     private bool _usesPresets;
     private volatile bool _isApplying;
 
-    /// <summary>Makes options that have only the standard formats; <c>AddConfigurationExpressions</c> does it for you.</summary>
-    /// <remarks><see href="https://dragoant.github.io/Configuration/host/#what-the-call-does"/></remarks>
-    /// <example><code>var o = new ExpressionOptions();</code></example>
-    public ExpressionOptions()
+    internal ExpressionOptions()
     {
         AddExtension<EscapeFormatsExtension>();
         AddExtension<TextFormatsExtension>();
@@ -49,8 +46,8 @@ public sealed partial class ExpressionOptions
     /// A failure is kept for the same time, then the next read tries again. An extension can have its own time.
     /// Zero, less, or more than 24 days throws: <see href="https://dragoant.github.io/Configuration/functions/#timeout"/>
     /// </remarks>
-    /// <example><code>o.CommandTimeout = TimeSpan.FromMinutes(1);</code></example>
-    public TimeSpan CommandTimeout { get; set => field = CheckTimeout(value); } = TimeSpan.FromSeconds(30);
+    /// <example><code>o.FunctionTimeout = TimeSpan.FromMinutes(1);</code></example>
+    public TimeSpan FunctionTimeout { get; set => field = CheckTimeout(value); } = TimeSpan.FromSeconds(30);
 
     /// <summary>Where the log goes; null by default.</summary>
     /// <remarks>
@@ -69,8 +66,8 @@ public sealed partial class ExpressionOptions
     /// The order of the lines does not matter. A second call of <c>AddConfigurationExpressions</c> can change it, for all values:
     /// <see href="https://dragoant.github.io/Configuration/formats/#switch-the-standard-formats-off"/>
     /// </remarks>
-    /// <example><code>o.TextFormats = false;</code></example>
-    public bool TextFormats
+    /// <example><code>o.UseTextFormats = false;</code></example>
+    public bool UseTextFormats
     {
         get => Group<TextFormatsExtension>().IsOn;
         set => Group<TextFormatsExtension>().IsOn = value;
@@ -82,8 +79,8 @@ public sealed partial class ExpressionOptions
     /// The order of the lines does not matter. A second call of <c>AddConfigurationExpressions</c> can change it, for all values:
     /// <see href="https://dragoant.github.io/Configuration/formats/#switch-the-standard-formats-off"/>
     /// </remarks>
-    /// <example><code>o.EscapeFormats = false;</code></example>
-    public bool EscapeFormats
+    /// <example><code>o.UseEscapeFormats = false;</code></example>
+    public bool UseEscapeFormats
     {
         get => Group<EscapeFormatsExtension>().IsOn;
         set => Group<EscapeFormatsExtension>().IsOn = value;
@@ -304,7 +301,7 @@ public sealed partial class ExpressionOptions
     /// <summary>Adds a format that changes a value before it goes into the text around it: <c>~{user | name}</c>.</summary>
     /// <remarks>
     /// Without a value it does not run, and null as its result counts as an empty text. <see cref="WithSchema"/> does not change its name.
-    /// A name that another format has is an error; for the name of a standard format switch its group off, such as <see cref="TextFormats"/>:
+    /// A name that another format has is an error; for the name of a standard format switch its group off, such as <see cref="UseTextFormats"/>:
     /// <see href="https://dragoant.github.io/Configuration/formats/#your-own-format"/>
     /// </remarks>
     /// <example><code>o.AddFormat("xml", value => SecurityElement.Escape(value));</code></example>
@@ -334,7 +331,7 @@ public sealed partial class ExpressionOptions
                 {
                     extension.Attach(_schema);
                     Registry.AddExtension(typeof(T), _schema, extension);
-                    extension.AddBuiltInFunctions();
+                    extension.AddBuiltIns();
                 }
 
                 configure?.Invoke(extension);

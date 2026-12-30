@@ -63,7 +63,7 @@ public sealed class ReadsItselfTests
         _host.Values["Main"] = "~{own ?? dev}";
         AddContoso(x =>
         {
-            x.CommandTimeout = Short;
+            x.FunctionTimeout = Short;
             x.AddFunc("own", _ => ++_runs > 1 ? "real" : Task.Factory.StartNew(
                 () => _host.EvaluateKey("Main"),
                 cancellation,
@@ -87,7 +87,7 @@ public sealed class ReadsItselfTests
         _host.Values["Slow"] = "~{slow}";
         AddContoso(x =>
         {
-            x.CommandTimeout = Short;
+            x.FunctionTimeout = Short;
             x.AddFunc("read", _ => _host.EvaluateKey("Slow")).AddFunc("slow", _ =>
             {
                 started.Set();

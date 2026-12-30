@@ -188,7 +188,7 @@ try
 catch (ExpressionException error)
 {
     Console.WriteLine(error.Message);
-    // Db: ~{store} failed: the contoso store is locked. Source: MemoryConfigurationProvider. Fix: unlock it and try again. Docs: https://dragoant.github.io/Configuration/errors/#failed-by-author
+    // Db: ~{store} failed: the contoso store is locked. Source: MemoryConfigurationProvider. Fix: unlock it and try again. Docs: https://dragoant.github.io/Configuration/errors/#function-stopped
 }
 ```
 
@@ -199,8 +199,8 @@ catch (ExpressionException error)
 A function has 30 seconds. Change it for all functions or for one extension:
 
 ```text
-o.CommandTimeout = TimeSpan.FromMinutes(1);
-o.AddExtension<OnePasswordExtension>(op => op.CommandTimeout = TimeSpan.FromMinutes(2));
+o.FunctionTimeout = TimeSpan.FromMinutes(1);
+o.AddExtension<OnePasswordExtension>(op => op.FunctionTimeout = TimeSpan.FromMinutes(2));
 ```
 
 - The time must be more than zero and at most 24 days.
@@ -260,6 +260,7 @@ The first parameter of a function has these members:
 | `RequireContentRoot()` | the same, but an error with the fix when it is not set |
 | `CancellationToken` | cancelled at the [timeout](#timeout) |
 | `RunCommand(file, arguments)` | runs a [command](#commands) |
+| `ReadVariable(name)` | the value of a [variable](syntax.md#variables) with its expressions replaced, or its default, or `null`; the variable then counts as used |
 | `NoValue()` | an exception that means [no value](#no-value) |
 | `Fail(problem, fix)` | an exception with [your text](#fail) |
 

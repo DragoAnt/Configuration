@@ -31,7 +31,7 @@ Expressions were replaced in 2 values. Functions ran 2 times and took 813 ms.
 | Error | 5 | a source was added after the expressions, with [`o.MustBeLast`](builder.md#must-be-last) | each later source, and how to fix it |
 | Critical | 6 | a mistake stops the start of the host | all mistakes, with the text of the exception |
 | Information | 7 | an expression computes the name of a variable, so [unused variables](syntax.md#check-of-the-names) are not looked for | the key of the first such expression |
-| Debug | 8 | the check left out [environment variables that are not yours](containers.md#environment-variables-that-are-not-yours) and that have an expression | their keys, never their values |
+| Information | 8 | an [environment variable that is not yours](containers.md#environment-variables-that-are-not-yours) has an expression with a known function, and it was not replaced | the key, never the value, and how to have it replaced |
 
 - Each expression is logged once for each key.
 - An entry without a time used a result that was already there.
@@ -79,13 +79,13 @@ public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
 
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
-    protected override void AddBuiltInFunctions() => AddFunc("stand", _ => "abc-50");
+    protected override void AddBuiltIns() => AddFunc("stand", _ => "abc-50");
 }
 ```
 
 This also counts for functions that a project adds to the extension in the callback of `AddExtension`. So do not add a function with a secret to the Git extension.
 
-The result stays hidden when an argument is quoted or has an expression inside, and when the value came from a fallback.
+The result stays hidden when an argument is quoted or has an expression inside, when the function reads a setting that has an expression, and when the value came from a fallback.
 
 A quoted argument and a fallback are always shown as `***`: `~{stand(***) ?? ***}`. Text without quotes is shown as it is, so a secret does not belong there.
 

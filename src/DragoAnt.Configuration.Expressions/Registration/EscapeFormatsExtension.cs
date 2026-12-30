@@ -8,9 +8,9 @@ namespace DragoAnt.Configuration.Expressions.Registration;
 /// <summary>The formats that keep a value from changing the text around it.</summary>
 internal sealed class EscapeFormatsExtension : BuiltInFormats
 {
-    public override string Switch => nameof(ExpressionOptions.EscapeFormats);
+    public override string Switch => nameof(ExpressionOptions.UseEscapeFormats);
 
-    protected internal override void AddBuiltInFunctions() => this
+    protected internal override void AddBuiltIns() => this
         .AddFormat("conn", ForConnectionString)
         .AddFormat("json", value => JsonEncodedText.Encode(value, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString())
         .AddFormat("url", Uri.EscapeDataString);

@@ -39,11 +39,11 @@ internal static class LinuxKeyring
         var (text, services) = inError.Count > 0 ? (search.Error, inError) : (search.Output, ValuesOf(ServiceAttribute, search.Output));
         var logins = ValuesOf(UserAttribute, text).FindAll(login => login.Length > 0);
         if (logins.Count == 0)
-            throw Errors.NoLogin(service, services.Count > 0, StoreFix(service, services.Count > 0));
+            throw Errors.NoLogin(services.Count > 0, StoreFix(services.Count > 0));
 
         return logins.Count == services.Count && logins.TrueForAll(login => login == logins[0])
             ? logins[0]
-            : throw Errors.SeveralLogins(service);
+            : throw Errors.SeveralLogins();
     }
 
     private static List<string> ValuesOf(string attribute, string text) =>
@@ -54,9 +54,9 @@ internal static class LinuxKeyring
     ];
 
     // A new entry does not replace one without a login.
-    private static string StoreFix(string service, bool exists) =>
-        $"run {(exists ? $"secret-tool clear service '{service}', then " : "")}"
-        + $"secret-tool store --label='{service}' service '{service}' username <login> in a terminal; it asks for the password.";
+    private static string StoreFix(bool exists) =>
+        $"run {(exists ? "secret-tool clear service NAME, then " : "")}"
+        + $"secret-tool store --label=NAME service NAME username LOGIN in a terminal; {KeyringExtension.StoreHint}";
 
     private static CommandResult Run(ExpressionContext context, string command, string[] arguments)
     {
@@ -74,7 +74,7 @@ internal static class LinuxKeyring
 
     private static Exception Failed(ExpressionContext context, CommandResult result, string? user)
     {
-        var attributes = user is null ? "service <name>" : "service <service> username <user>";
+        var attributes = user is null ? "service NAME" : "service NAME username LOGIN";
         return context.Fail(
             $"the keyring did not give the entry (exit code {result.ExitCode}).",
             $"unlock the keyring, then run secret-tool lookup {attributes} in a terminal: "

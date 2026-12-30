@@ -1,5 +1,6 @@
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
+using DotNet.Testcontainers.Images;
 
 namespace DragoAnt.Configuration.Expressions.Tests;
 
@@ -8,8 +9,6 @@ internal sealed class KeyringContainer : IAsyncDisposable
 {
     private const string Start =
         """
-        set -e
-        apk add --no-cache dbus gnome-keyring libsecret
         exec dbus-run-session -- sh -c '
             printf %s "$DBUS_SESSION_BUS_ADDRESS" > /tmp/bus
             printf test | gnome-keyring-daemon --unlock --components=secrets
@@ -17,7 +16,9 @@ internal sealed class KeyringContainer : IAsyncDisposable
             exec sleep 3600'
         """;
 
-    private readonly IContainer _container = new ContainerBuilder("alpine:3.22.1")
+    private readonly IContainer _container;
+
+    private KeyringContainer(IImage image) => _container = new ContainerBuilder(image)
         // The daemon has this capability on its file and does not start without it.
         .WithCreateParameterModifier(parameters => parameters.HostConfig!.CapAdd = ["IPC_LOCK"])
         .WithEntrypoint("sh", "-c")
@@ -29,7 +30,7 @@ internal sealed class KeyringContainer : IAsyncDisposable
 
     public static async Task<KeyringContainer> StartNew(CancellationToken cancellation)
     {
-        var keyring = new KeyringContainer();
+        var keyring = new KeyringContainer(await KeyringImage.Get());
         try
         {
             await keyring._container.StartAsync(cancellation);

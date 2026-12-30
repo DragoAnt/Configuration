@@ -11,7 +11,7 @@ public sealed class EnvironmentExtension : ExpressionExtension<ExpressionContext
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
     /// <inheritdoc/>
-    protected internal override void AddBuiltInFunctions() =>
+    protected internal override void AddBuiltIns() =>
         AddFunc(Names.Env, (_, name) => Environment.GetEnvironmentVariable(name))
             .AddFunc(Names.File, LocalFile.Read)
             .AddFunc(Names.User, _ => Environment.UserName)

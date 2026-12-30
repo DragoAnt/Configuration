@@ -1,10 +1,9 @@
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Microsoft.Extensions.Logging;
 
 namespace DragoAnt.Configuration.Expressions.Tests;
 
-/// <summary>Environment variables that the application does not know must not stop it.</summary>
+/// <summary>Environment variables that the application does not know are plain text and must not stop it.</summary>
 public sealed class ForeignKeyTests
 {
     private const string Vars = "ConfigurationExpressions:Vars";
@@ -16,37 +15,60 @@ public sealed class ForeignKeyTests
     public static TheoryData<bool, ExpressionMode> Builders => new()
     {
         { true, ExpressionMode.Expand },
-        { true, ExpressionMode.Verify },
+        { true, ExpressionMode.Reject },
         { false, ExpressionMode.Expand },
-        { false, ExpressionMode.Verify },
+        { false, ExpressionMode.Reject },
     };
 
     [Theory]
     [MemberData(nameof(Builders))]
-    public void A_commit_message_with_expressions_is_no_error_and_runs_no_function(bool hasManager, ExpressionMode mode)
+    public void A_commit_message_with_expressions_is_plain_text_on_every_read(bool hasManager, ExpressionMode mode)
     {
         IConfigurationBuilder builder = hasManager ? new ConfigurationManager() : new ConfigurationBuilder();
-        builder.Add(new FakeEnvironment((Message, "Write ~{stand}"), ("CI_COMMIT_DESCRIPTION", "~{...} and ~{unknown(x)}"), ("PATH", "x")));
+        builder.Add(new FakeEnvironment(
+            (Message, "Write ~{stand}"),
+            ("CI_COMMIT_DESCRIPTION", "~{...} and ~{unknown(x)}"),
+            ("CI_COMMIT_TITLE", "~{none} ~{{x}"),
+            ("PATH", "x")));
 
         var root = Build(builder, mode: mode);
         root.VerifyExpressions();
         root.VerifyExpressions();
 
+        root[Message].Should().Be("Write ~{stand}");
+        root["CI_COMMIT_DESCRIPTION"].Should().Be("~{...} and ~{unknown(x)}");
+        root.AsEnumerable().Should().Contain(new KeyValuePair<string, string?>("CI_COMMIT_TITLE", "~{none} ~{{x}"));
+        root.GetDebugView().Should().Contain($"{Message}=Write ~{{stand}} (").And.Contain("CI_COMMIT_TITLE=~{none} ~{{x} (");
         _runs.Should().Be(0);
-        var entry = _log.Entries.Should().ContainSingle().Which;
-        (entry.Level, entry.Id).Should().Be((LogLevel.Debug, 8));
-        entry.Text.Should().Contain($"CI_COMMIT_DESCRIPTION, {Message}").And
-            .NotContain("PATH").And.NotContain("stand").And.NotContain("unknown");
     }
 
-    [Fact]
-    public void A_direct_read_replaces_the_value_and_a_mistake_is_an_error()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void One_entry_for_each_variable_says_that_it_was_not_replaced_and_how_to_change_that(bool isChecked)
     {
-        var root = Build(Environment(("MY_DB", "~{stand}"), (Message, "~{none}")));
+        var root = Build(Environment(
+            (Message, "Write ~{stand}"),
+            ("CI_COMMIT_TITLE", "~{unknown(~{config(x)})}"),
+            ("NOT_KNOWN", "~{unknown(x)}"),
+            ("NOT_PARSED", "~{...} ~{stand}"),
+            ("ESCAPED", "~{{stand}")));
 
-        root["MY_DB"].Should().Be("abc-50");
-        var read = () => root[Message];
-        read.Should().Throw<ExpressionException>().Which.Code.Should().Be("no-value");
+        for (var index = 0; index < 2; index++)
+        {
+            if (isChecked)
+                root.VerifyExpressions();
+            else
+                _ = root.GetDebugView();
+        }
+
+        _log.Entries.Should().HaveCount(2).And.AllSatisfy(entry =>
+        {
+            (entry.Level, entry.Id).Should().Be((LogLevel.Information, 8));
+            entry.Text.Should().Contain("was not replaced").And.Contain("appsettings.json").And.Contain("config()").And.Contain("Db__Main").And
+                .Contain("prefix").And.NotContain("stand").And.NotContain("unknown");
+        });
+        _log.Entries.Select(entry => entry.Text.Split(':')[0]).Should().BeEquivalentTo("CI_COMMIT_TITLE", Message);
     }
 
     [Theory]
@@ -59,12 +81,16 @@ public sealed class ForeignKeyTests
     [InlineData("MY_DB")]
     [InlineData("my_db")]
     [InlineData("ConfigurationExpressions:Presets:stage:MY_DB")]
-    public void A_key_that_another_source_has_is_checked(string key)
+    public void A_key_that_another_source_has_is_replaced_and_checked(string key)
     {
         var builder = new ConfigurationBuilder().AddInMemoryCollection([new(key, "")]);
-        builder.Add(new FakeEnvironment(("MY_DB", "~{none}")));
+        builder.Add(new FakeEnvironment(("MY_DB", "~{stand}")));
+        var root = Build(builder, o => o.UsePresets());
 
-        Fail(Build(builder)).Keys.Should().Equal("MY_DB");
+        root["MY_DB"].Should().Be("abc-50");
+
+        root["MY_DB"] = "~{none}";
+        Fail(root).Keys.Should().Equal("MY_DB");
     }
 
     [Fact]
@@ -72,8 +98,10 @@ public sealed class ForeignKeyTests
     {
         var builder = new ConfigurationBuilder().AddInMemoryCollection([new("Contoso:A", "x")]);
         builder.Add(new FakeEnvironment(("CONTOSO", "~{none}")));
+        var root = Build(builder);
 
-        Build(builder).VerifyExpressions();
+        root.VerifyExpressions();
+        root["Contoso"].Should().Be("~{none}");
     }
 
     [Theory]
@@ -81,12 +109,16 @@ public sealed class ForeignKeyTests
     [InlineData("~{config('my_db') ?? x}")]
     [InlineData("~{echo(a-~{config(MY_DB)}) ?? x}")]
     [InlineData("~{stand ?? ~{config(MY_DB)}}")]
-    public void A_key_that_an_expression_refers_to_is_checked(string text)
+    public void A_key_that_an_expression_refers_to_is_replaced_and_checked(string text)
     {
         var builder = new ConfigurationBuilder().AddInMemoryCollection([new("A", text)]);
         builder.Add(new FakeEnvironment(("MY_DB", "~{unknown}")));
+        var root = Build(builder);
 
-        Fail(Build(builder)).Keys.Should().ContainSingle().Which.Should().BeEquivalentTo("MY_DB");
+        Fail(root).Keys.Should().ContainSingle().Which.Should().BeEquivalentTo("MY_DB");
+
+        root["MY_DB"] = "~{stand}";
+        root["MY_DB"].Should().Be("abc-50");
     }
 
     [Fact]
@@ -97,23 +129,36 @@ public sealed class ForeignKeyTests
     [Fact]
     public void Foreign_keys_that_refer_to_each_other_stay_foreign()
     {
-        Build(Environment((Message, "~{config(CI_COMMIT_TITLE)}"), ("CI_COMMIT_TITLE", $"~{{config({Message})}}"))).VerifyExpressions();
+        var root = Build(Environment((Message, "~{config(CI_COMMIT_TITLE)}"), ("CI_COMMIT_TITLE", $"~{{config({Message})}}")));
 
-        _log.Entries.Should().ContainSingle().Which.Text.Should().Contain($"{Message}, CI_COMMIT_TITLE");
+        root.VerifyExpressions();
+
+        root[Message].Should().Be("~{config(CI_COMMIT_TITLE)}");
+        _log.Entries.Should().HaveCount(2).And.OnlyContain(entry => entry.Id == 8);
     }
 
     [Fact]
-    public void A_key_that_an_expression_computes_is_not_named_as_unchecked()
+    public void A_key_that_an_expression_computes_is_replaced_for_that_expression()
     {
-        Build(Environment(("Db:Main", "~{config(~{name})}"), ("MY_DB", "~{stand}"))).VerifyExpressions();
+        var root = Build(Environment(("Db:Main", "~{config(~{name})}"), ("MY_DB", "~{stand}")));
 
+        root.VerifyExpressions();
+
+        root["Db:Main"].Should().Be("abc-50");
         _runs.Should().Be(1);
         _log.Entries.Should().NotContain(entry => entry.Id == 8);
+        root["MY_DB"].Should().Be("~{stand}", "no other source names it");
     }
 
     [Fact]
-    public void The_key_that_chooses_the_preset_is_checked() =>
-        Fail(Build(Environment(("CONTOSO_STAGE", "~{none}")), o => o.UsePresets("CONTOSO_STAGE"))).Keys.Should().Equal("CONTOSO_STAGE");
+    public void The_key_that_chooses_the_preset_is_replaced_and_checked()
+    {
+        Build(Environment(("CONTOSO_STAGE", "~{echo(a)}"), ("ConfigurationExpressions:Presets:a:Db", "x")), Use)["CONTOSO_STAGE"]
+            .Should().Be("a");
+        Fail(Build(Environment(("CONTOSO_STAGE", "~{none}")), Use)).Keys.Should().Equal("CONTOSO_STAGE");
+
+        static void Use(ExpressionOptions options) => options.UsePresets("CONTOSO_STAGE");
+    }
 
     [Theory]
     [InlineData("~{var(Typo)}")]
@@ -138,8 +183,10 @@ public sealed class ForeignKeyTests
     {
         var builder = Environment((Message, "~{none}"));
         builder.Add(new FakeEnvironment((Message, "~{none}")));
+        var root = Build(builder);
 
-        Build(builder).VerifyExpressions();
+        root.VerifyExpressions();
+        root[Message].Should().Be("~{none}");
     }
 
     [Theory]
@@ -153,9 +200,41 @@ public sealed class ForeignKeyTests
         var middle = new ConfigurationBuilder().AddConfiguration(inner.Build()).Build();
         var builder = new ConfigurationBuilder().AddConfiguration(middle);
         builder.AddInMemoryCollection([new("A", "~{config(MY_DB) ?? x}")]);
+        var root = Build(builder);
 
         // An error of a value that config() reads has the key of that value.
-        Fail(Build(builder)).Keys.Should().BeEquivalentTo("Db:Main", "MY_DB");
+        Fail(root).Keys.Should().BeEquivalentTo("Db:Main", "MY_DB");
+        root[Message].Should().Be("~{none}");
+    }
+
+    [Fact]
+    public void A_source_that_is_added_later_or_changes_makes_the_key_known()
+    {
+        var manager = new ConfigurationManager();
+        manager.Sources.Add(new FakeEnvironment(("MY_DB", "~{stand}")));
+        Add(manager);
+        manager["MY_DB"].Should().Be("~{stand}");
+
+        manager.AddInMemoryCollection([new("A", "x")]);
+        manager["MY_DB"].Should().Be("~{stand}");
+
+        manager["A"] = "~{config(MY_DB)}";
+        manager["MY_DB"].Should().Be("abc-50");
+    }
+
+    [Fact]
+    public void A_second_call_that_names_the_key_makes_it_known()
+    {
+        var manager = new ConfigurationManager();
+        manager.Sources.Add(new FakeEnvironment(("CONTOSO_STAGE", "~{echo(a)}")));
+        Add(manager);
+        manager["CONTOSO_STAGE"].Should().Be("~{echo(a)}");
+
+        manager.AddInMemoryCollection([new("ConfigurationExpressions:Presets:a:Db", "x")]);
+        manager.AddExpressions(ExpressionMode.Expand, o => o.UsePresets("CONTOSO_STAGE"));
+
+        manager["CONTOSO_STAGE"].Should().Be("a");
+        manager["Db"].Should().Be("x");
     }
 
     [Fact]
@@ -163,8 +242,10 @@ public sealed class ForeignKeyTests
     {
         var prefix = $"CONTOSO{Guid.NewGuid():N}_";
         using var variable = new ProcessVariable($"{prefix}DB", "~{none}");
+        var whole = Build(new ConfigurationBuilder().AddEnvironmentVariables());
 
-        Build(new ConfigurationBuilder().AddEnvironmentVariables()).VerifyExpressions();
+        whole.VerifyExpressions();
+        whole[$"{prefix}DB"].Should().Be("~{none}");
         Fail(Build(new ConfigurationBuilder().AddEnvironmentVariables(prefix))).Keys.Should().Equal("DB");
         Fail(Build(new ConfigurationBuilder().AddEnvironmentVariables(prefix).AddEnvironmentVariables())).Keys.Should().Equal("DB");
 
@@ -199,17 +280,4 @@ public sealed class ForeignKeyTests
             o.AddFunc("none", _ => null).AddFunc("name", _ => "MY_DB").AddFunc("echo", (_, text) => text);
             configure?.Invoke(o);
         });
-
-    /// <summary>The provider of .NET with fixed values, so that a parallel test does not see them.</summary>
-    private sealed class FakeEnvironment(params (string Key, string Value)[] values)
-        : EnvironmentVariablesConfigurationProvider, IConfigurationSource
-    {
-        public IConfigurationProvider Build(IConfigurationBuilder builder) => this;
-
-        public override void Load()
-        {
-            foreach (var (key, value) in values)
-                Data[key] = value;
-        }
-    }
 }

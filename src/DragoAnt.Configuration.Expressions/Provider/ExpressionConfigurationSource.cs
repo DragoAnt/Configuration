@@ -11,7 +11,7 @@ internal sealed class ExpressionConfigurationSource : IConfigurationSource
 
     public ExpressionOptions Options { get; } = new();
 
-    public EvaluationSettings Settings { get; set; } = new(ExpressionMode.Verify, null);
+    public EvaluationSettings Settings { get; set; } = new(ExpressionMode.Reject, null);
 
     public IConfigurationProvider Build(IConfigurationBuilder builder)
     {
@@ -53,7 +53,7 @@ internal sealed class ExpressionConfigurationSource : IConfigurationSource
             .TakeWhile(source => source != this)
             .Select(source => source is RememberingSource { Provider: { } provider }
                 ? provider
-                : throw Errors.SourceAddedLater(source.GetType().Name)),
+                : throw Errors.SourceInserted(source.GetType().Name)),
     ];
 
     private sealed record Memory(ResultCache Results, ReplacedFailures Replaced, ResolutionLog Log);

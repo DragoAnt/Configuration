@@ -5,13 +5,12 @@ namespace DragoAnt.Configuration.Expressions.Tests;
 public sealed class WindowsKeyringUserTests : IDisposable
 {
     private const string OnlyWindows = "Needs the Windows Credential Manager.";
+    private const string StoreCommand = "run cmdkey /generic:NAME /user:LOGIN /pass in a terminal";
 
     private readonly string _service = $"da-config-test-{Guid.NewGuid():N}";
     private readonly ExtensionReader<KeyringExtension> _reader = new();
 
     private string TextWithFallback => $"~{{keyring-user({_service}) ?? dev}}";
-
-    private string StoreCommand => $"run cmdkey /generic:\"{_service}\" /user:<login> /pass in a terminal";
 
     public void Dispose() => _reader.Dispose();
 
@@ -34,7 +33,7 @@ public sealed class WindowsKeyringUserTests : IDisposable
         Assert.SkipUnless(OperatingSystem.IsWindows(), OnlyWindows);
 
         _reader.Fail(TextWithFallback).Should()
-            .Contain($"the entry '{_service}' of the keyring does not exist.").And.Contain(StoreCommand).And
+            .Contain("the entry of the keyring does not exist.").And.Contain(StoreCommand).And
             .Contain("https://dragoant.github.io/Configuration/errors/#no-login");
     }
 
@@ -45,6 +44,6 @@ public sealed class WindowsKeyringUserTests : IDisposable
         using var entry = new WindowsCredential(_service, "", Encoding.Unicode.GetBytes("hunter2"));
 
         _reader.Fail(TextWithFallback).Should()
-            .Contain($"the entry '{_service}' of the keyring has no login.").And.Contain(StoreCommand);
+            .Contain("the entry of the keyring has no login.").And.Contain(StoreCommand);
     }
 }

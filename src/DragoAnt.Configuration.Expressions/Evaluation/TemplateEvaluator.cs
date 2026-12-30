@@ -52,7 +52,7 @@ internal sealed class TemplateEvaluator(
 
         var origin = new Origin(key, raw, values, parsed.Prefix, computing);
         var (mode, environmentName) = settings();
-        if (mode == ExpressionMode.Verify && template.Parts.OfType<ExpressionPart>().FirstOrDefault() is { } first)
+        if (mode == ExpressionMode.Reject && template.Parts.OfType<ExpressionPart>().FirstOrDefault() is { } first)
             throw Errors.NotLocal(PlaceOf(first, origin), environmentName, options.LocalEnvironments);
 
         Check(template, origin);
@@ -72,6 +72,15 @@ internal sealed class TemplateEvaluator(
             WriteLog(isOutermost: reading.Count == 0);
         }
     }
+
+    /// <summary>Says if the text would call a function of this configuration; nothing is run.</summary>
+    public bool CallsKnownFunction(string text) =>
+        TemplateParser.NeedsParsing(text) && TemplateParser.Parse(text).Template is { } template && CallsKnownFunction(template);
+
+    private bool CallsKnownFunction(Template template) => template.Parts.OfType<ExpressionPart>().Any(part =>
+        IsBuiltIn(part.Name)
+        || FindFunction(part) is not null
+        || part.Arguments.Append(part.Fallback).OfType<Argument>().Any(argument => CallsKnownFunction(argument.Value)));
 
     /// <summary>Writes the waiting entries, or leaves them to the outermost read of this thread.</summary>
     public void WriteLog() => WriteLog(isOutermost: _reading is null or { Count: 0 });
@@ -112,7 +121,12 @@ internal sealed class TemplateEvaluator(
         {
             var function = FindFunction(part);
             if (function is null && !IsBuiltIn(part.Name))
-                throw Errors.UnknownFunction(origin.Key, origin.Source, part.Position);
+            {
+                throw part.Name == Names.Preset
+                    ? Errors.PresetFunctionOff(origin.Key, origin.Source, part.Position)
+                    : Errors.UnknownFunction(origin.Key, origin.Source, part.Position);
+            }
+
             if (part.Formats.FirstOrDefault(format => !IsKnown(format)) is { } unknown)
                 throw UnknownFormat(unknown, origin);
 
@@ -166,15 +180,19 @@ internal sealed class TemplateEvaluator(
             TimeSpan? time = null;
             var result = function is null
                 ? new(part.Name == Names.Preset ? origin.Values.Preset : ReadConfig(arguments[0], part, origin))
-                : _caller.Call(function, arguments, hasText: part.Fallback is not null, name => ReadSetting(name, origin), out time);
+                : _caller.Call(function, arguments, hasText: part.Fallback is not null, name => ReadSetting(name, part, origin), out time);
             if (time is { } callTime)
                 log.CountCall(callTime);
 
             var value = Format(result.Value ?? ReplaceFallback(part, result, origin), part, origin);
-            if (origin.Values.RemembersReads)
+
+            // A kept result can come from another reader, which has seen the settings instead of this one.
+            foreach (var name in result.Settings)
             {
-                foreach (var name in result.Settings)
-                    ReadSetting(name, origin);
+                if (origin.Values.RemembersReads)
+                    ReadSetting(name, part, origin);
+                else
+                    Note(options.Section.KeyOf(name), part, origin);
             }
 
             Log(part, function, result, time, origin);
@@ -194,6 +212,8 @@ internal sealed class TemplateEvaluator(
         var place = PlaceOf(part, origin);
         if (result.Failure is { } failure)
             throw failure.Error(place);
+        if (result.NoValueError is { } noValue)
+            throw noValue(place, options.Section);
 
         if (!Names.ReadsKey(part.Name) || HidesArguments(part))
             throw Errors.NoValue(place);
@@ -219,7 +239,10 @@ internal sealed class TemplateEvaluator(
         if (origin.Computing is not null)
             return;
 
-        var isPublic = function?.Extension is { HasPublicResults: true } && !result.IsFallback && !HidesArguments(part);
+        var isPublic = function?.Extension is { HasPublicResults: true }
+            && !result.IsFallback
+            && !result.HasComputedSetting
+            && !HidesArguments(part);
         log.AddReplaced(expression, origin.Raw, isPublic ? result.Value : null, time);
     }
 
@@ -230,15 +253,18 @@ internal sealed class TemplateEvaluator(
     private string? ReadConfig(string argument, ExpressionPart part, Origin origin)
     {
         CheckVariableName(argument, part, origin);
-        var key = KeyOf(part.Name, argument);
-        if (!part.Arguments[0].Value.HasExpressions)
-        {
-            _referencedKeys.TryAdd(key, true);
-            return ReadKey(key, origin, null);
-        }
+        return ReadNoted(KeyOf(part.Name, argument), part, origin).Value;
+    }
 
-        var computing = origin.Computing ?? new(origin.Key, part.ToMaskedText(origin.Prefix));
-        _computedReads.TryAdd(new(key, computing.Key, computing.Text), true);
+    /// <summary>Reads a setting for a function as config() reads a key, so a loop is found in the same way.</summary>
+    private SettingValue ReadSetting(string name, ExpressionPart part, Origin origin) =>
+        ReadNoted(options.Section.KeyOf(name), part, origin);
+
+    private SettingValue ReadNoted(string key, ExpressionPart part, Origin origin)
+    {
+        if (Note(key, part, origin) is not { } computing)
+            return ReadKey(key, origin, null);
+
         bool isMistake;
         try
         {
@@ -253,18 +279,29 @@ internal sealed class TemplateEvaluator(
         throw Errors.ComputedKeyFailed(PlaceOf(part, origin), isMistake);
     }
 
-    /// <summary>Reads a setting for a function as config() reads a key, so a loop is found in the same way.</summary>
-    private string? ReadSetting(string name, Origin origin)
+    /// <summary>Remembers the key for the check, and returns the expression that computed it, or null for a key that can be shown.</summary>
+    private ComputingExpression? Note(string key, ExpressionPart part, Origin origin)
     {
-        var key = options.Section.KeyOf(name);
-        _referencedKeys.TryAdd(key, true);
-        return ReadKey(key, origin, null);
+        if (!CanBeComputed(key, part))
+        {
+            _referencedKeys.TryAdd(key, true);
+            return null;
+        }
+
+        var computing = origin.Computing ?? new(origin.Key, part.ToMaskedText(origin.Prefix));
+        _computedReads.TryAdd(new(key, computing.Key, computing.Text), true);
+        return computing;
     }
+
+    // A function can use its argument as the name of a variable; the other settings have fixed names.
+    private bool CanBeComputed(string key, ExpressionPart part) =>
+        part.Arguments.Any(argument => argument.Value.HasExpressions)
+        && (Names.ReadsKey(part.Name) || options.Section.FindVariable(key) is not null);
 
     private IEnumerable<string> KeysInReading() =>
         _reading!.Where(entry => entry.Evaluator == this).Select(entry => entry.Key);
 
-    private string? ReadKey(string key, Origin origin, ComputingExpression? computing)
+    private SettingValue ReadKey(string key, Origin origin, ComputingExpression? computing)
     {
         var path = KeysInReading().ToList();
         var start = path.FindLastIndex(read => string.Equals(read, key, StringComparison.OrdinalIgnoreCase));
@@ -272,7 +309,9 @@ internal sealed class TemplateEvaluator(
             throw Errors.Cycle(origin.Key, origin.Source, path.Skip(start).Append(path[start]));
 
         var raw = origin.Values.ReadFinal(key);
-        return raw.Text is null ? null : Evaluate(key, raw, origin.Values, computing);
+        return raw.Text is { } text
+            ? new(Evaluate(key, raw, origin.Values, computing), TemplateParser.NeedsParsing(text))
+            : default;
     }
 
     private string Format(string value, ExpressionPart part, Origin origin)

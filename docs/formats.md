@@ -212,7 +212,7 @@ public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
 {
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
-    protected override void AddBuiltInFunctions() =>
+    protected override void AddBuiltIns() =>
         AddFunc("stand", _ => "ABC-50")
             .AddFormat("db-name", value => value.ToLowerInvariant().Replace('-', '_'));
 }
@@ -250,8 +250,8 @@ The standard formats are two groups. Both are on, and each has its own switch:
 
 | Switch | Removes |
 | --- | --- |
-| `o.TextFormats = false` | `lower`, `upper`, `slug`, `trim`, `base64`, `unbase64` |
-| `o.EscapeFormats = false` | `conn`, `json`, `url` |
+| `o.UseTextFormats = false` | `lower`, `upper`, `slug`, `trim`, `base64`, `unbase64` |
+| `o.UseEscapeFormats = false` | `conn`, `json`, `url` |
 
 Use a switch when you want one of the names for your own format:
 
@@ -263,7 +263,7 @@ var configuration = new ConfigurationBuilder()
     .AddInMemoryCollection([new("Database", "retail_~{branch | slug}")])
     .AddExpressions(ExpressionMode.Expand, o =>
     {
-        o.TextFormats = false;
+        o.UseTextFormats = false;
         o.AddFunc("branch", _ => "feature/abc-50");
         o.AddFormat("slug", value => value.Replace('/', '_').Replace('-', '_'));
     })
@@ -278,7 +278,7 @@ Console.WriteLine(configuration["Database"]);
 - A value that uses a format of a group that is off is an [error](errors.md#unknown-format) that names the switch.
 - A second call of `AddConfigurationExpressions` can change a switch, for all values. A call without the line changes nothing.
 
-**Without `conn`, `json` and `url` nothing protects the text around a value.** A `;` in a password can then end it and change a setting of the connection, a `"` can break the JSON, and an `@` can lead to another host. Switch `EscapeFormats` off only when you add your own formats for this, or when no value goes into such a text.
+**Without `conn`, `json` and `url` nothing protects the text around a value.** A `;` in a password can then end it and change a setting of the connection, a `"` can break the JSON, and an `@` can lead to another host. Switch `UseEscapeFormats` off only when you add your own formats for this, or when no value goes into such a text.
 
 ## New formats
 

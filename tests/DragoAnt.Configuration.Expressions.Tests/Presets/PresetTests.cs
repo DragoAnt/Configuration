@@ -235,7 +235,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     public void Plain_presets_work_where_expressions_are_not_replaced()
     {
         AddJson("""{"A":"a","B":"b","ConfigurationExpressions:Presets":{"stage":{"A":"stage","B":"~{stand}"}}}""");
-        var root = BuildWith("stage", ExpressionMode.Verify);
+        var root = BuildWith("stage", ExpressionMode.Reject);
 
         root["A"].Should().Be("stage");
         FailVerify(root).Message.Should().StartWith("B: ~{stand} is not allowed").And.EndWith("#not-local");
@@ -268,7 +268,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     }
 
     [Fact]
-    public void Without_UsePresets_nothing_changes()
+    public void Without_UsePresets_no_read_changes()
     {
         var source = new TestSource("K", "x");
         Builder.Add(source);
@@ -280,7 +280,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
         root["L"].Should().BeNull();
         root["ConfigurationExpressions:Presets:stage:L"].Should().Be("f1");
         root["K"] = "~{preset}";
-        Fail(root, "K").Message.Should().EndWith("#unknown-function");
+        Fail(root, "K").Message.Should().Contain("o.UsePresets()").And.EndWith("#unknown-function");
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Globalization;
 using DragoAnt.Configuration.Expressions.Evaluation;
+using DragoAnt.Configuration.Expressions.Provider;
 using Microsoft.Extensions.Configuration;
 
 namespace DragoAnt.Configuration.Expressions.Presets;
@@ -25,19 +26,18 @@ internal sealed class PresetRules
     {
         var rules = new PresetRules(section, preset, providers);
         for (var index = 0; index < providers.Count; index++)
-            rules.CheckChildren(index, null);
+        {
+            foreach (var key in SourceKeys.Walk(rules.KeysBelow(index, null), key => rules.KeysBelow(index, key)))
+                rules.Check(index, key);
+        }
+
         return rules._problems;
     }
 
-    private void CheckChildren(int index, string? parent)
-    {
-        foreach (var child in PresetSection.Children(_providers[index], _section.KeyOf(_preset, parent)))
-        {
-            var key = parent is null ? child : ConfigurationPath.Combine(parent, child);
-            if (!_section.Contains(key))
-                Check(index, key);
-        }
-    }
+    private IEnumerable<string> KeysBelow(int index, string? parent) =>
+        PresetSection.Children(_providers[index], _section.KeyOf(_preset, parent))
+            .Select(child => parent is null ? child : ConfigurationPath.Combine(parent, child))
+            .Where(key => !_section.Contains(key));
 
     private void Check(int index, string key)
     {
@@ -53,7 +53,6 @@ internal sealed class PresetRules
 
         if (LengthOf(children) is { } length && LengthOf(ChildrenBelow(index, key)) is { } below && below > length)
             _problems.Add(new(key, () => Errors.PresetList(key, SourceOf(provider), length, below)));
-        CheckChildren(index, key);
     }
 
     private HashSet<string> ChildrenBelow(int index, string key)

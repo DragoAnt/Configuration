@@ -88,7 +88,7 @@ It has no value when the name has no ticket, and in the same cases as [`~{branch
 
 | Setting | What it does |
 | --- | --- |
-| `TicketStyle` | how your team writes an id: `Key` (the default), `Number` or `Scope` |
+| `TicketStyles` | how your team writes an id: `Key` (the default), `Number` or `Scope` |
 | `TicketProjects` | the projects whose keys are tickets, in any letter case; without it any 2 to 10 letters are a project |
 | `TicketPattern` | [your own regular expression](#ticket-pattern) in place of the two above |
 | `TicketFromCommit` | also reads the [last commit](#ticket-from-the-last-commit); off by default |
@@ -119,7 +119,7 @@ It has no value when the name has no ticket, and in the same cases as [`~{branch
 | `fix(#123)`, `fix(123)` | `123` |
 | `feat(login): add the page` | no value |
 
-Several styles are allowed: `git.TicketStyle = TicketStyle.Key | TicketStyle.Number`. The first one in the order `Key`, `Number`, `Scope` wins, not the first one in the name.
+Several styles are allowed: `git.TicketStyles = TicketStyle.Key | TicketStyle.Number`. The first one in the order `Key`, `Number`, `Scope` wins, not the first one in the name.
 
 ### Ticket pattern
 
@@ -129,7 +129,7 @@ Several styles are allowed: `git.TicketStyle = TicketStyle.Key | TicketStyle.Num
 o.AddExtension<GitExtension>(git => git.TicketPattern = "task_(?<ticket>[0-9]+)")
 ```
 
-- The branch `task_50_login` gives `50`. `TicketStyle` and `TicketProjects` do not count then.
+- The branch `task_50_login` gives `50`. `TicketStyles` and `TicketProjects` do not count then.
 - The pattern can match anywhere in the name. Upper and lower case are different, unless it starts with `(?i)`.
 - A pattern without this group is an [error](errors.md#ticket-settings) when you add the extension.
 - A match that takes longer than 1 second is an error.
@@ -210,9 +210,10 @@ Console.WriteLine(configuration["Database"]);
 
 | Member | What it is |
 | --- | --- |
-| `ctx.Branch` | the branch; without one the function ends with no value, so you need no check for `null` |
+| `ctx.Branch` | the [branch](#branch), or `null` when there is none |
 | `ctx.Ticket` | the [ticket](#ticket), or `null` when there is no ticket or no branch |
-| `ctx.Expression` | the [context of the engine](functions.md#context), with the content root and `RunCommand` |
+| `ctx.Worktree` | the name of the [worktree](#worktree), or `null` in the main checkout and without a repository |
+| all others | the members of the [context of the engine](functions.md#context), such as the content root and `RunCommand` |
 
 ## Errors
 

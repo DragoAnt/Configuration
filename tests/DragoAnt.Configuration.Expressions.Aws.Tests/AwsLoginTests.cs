@@ -93,7 +93,7 @@ public sealed class AwsLoginTests
         var time = Stopwatch.StartNew();
 
         AwsReader.Fail("aws-secret(contoso)", x =>
-            (x.ServiceUrl, x.Region, x.CommandTimeout) = (aws.Url, "eu-west-1", TimeSpan.FromSeconds(3))).Should()
+            (x.ServiceUrl, x.Region, x.FunctionTimeout) = (aws.Url, "eu-west-1", TimeSpan.FromSeconds(3))).Should()
             .Contain("took longer than 3 s");
 
         time.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "the SDK itself waits longer for a login");
@@ -108,7 +108,7 @@ public sealed class AwsLoginTests
         using var pool = new BusyThreadPool();
         var time = Stopwatch.StartNew();
 
-        AwsReader.Fail("aws-secret(contoso)", x => (x.ServiceUrl, x.CommandTimeout) = (aws.Url, TimeSpan.FromSeconds(1))).Should()
+        AwsReader.Fail("aws-secret(contoso)", x => (x.ServiceUrl, x.FunctionTimeout) = (aws.Url, TimeSpan.FromSeconds(1))).Should()
             .Contain("took longer than 1 s");
 
         time.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10), "the pool is busy for longer");

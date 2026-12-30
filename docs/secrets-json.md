@@ -62,7 +62,7 @@ The file is here. Create it, when it does not exist:
 }
 ```
 
-`ConfigurationExpressions` is the [section of the package](syntax.md#the-section-of-the-package). A [variable](syntax.md#variables) or a value of a [preset](presets.md#change-one-value-on-one-machine) that you change here counts only on this machine. A variable with a typo in its name is an [error at the start](errors.md#unknown-variable) that shows the right name. When several projects have the same `UserSecretsId`, one of them does not know the variables of the other: set [`o.AllowUnusedVars = true`](syntax.md#check-of-the-names) there.
+`ConfigurationExpressions` is the [section of the package](syntax.md#the-section-of-the-package). A [variable](syntax.md#variables) or a value of a [preset](presets.md#change-one-value-on-one-machine) that you change here counts only on this machine. A variable with a typo in its name is an [error at the start](errors.md#unused-variable) that shows the right name. When several projects have the same `UserSecretsId`, one of them does not know the variables of the other: set [`o.AllowUnusedVars = true`](syntax.md#check-of-the-names) there.
 
 **4. Add the extensions** in `Program.cs`. `CreateBuilder` has already added `secrets.json`, so the expressions come after it:
 

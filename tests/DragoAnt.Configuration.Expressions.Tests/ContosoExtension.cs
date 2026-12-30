@@ -11,7 +11,7 @@ internal sealed class ContosoExtension : ExpressionExtension<ContosoContext>
 
     protected override ContosoContext CreateContext(ExpressionContext context) => new(context);
 
-    protected internal override void AddBuiltInFunctions()
+    protected internal override void AddBuiltIns()
     {
         BuiltInRuns++;
         AddFunc("a", _ => "A").AddFunc("b", _ => "B").AddFunc("c", _ => "C");

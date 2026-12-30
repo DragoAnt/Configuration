@@ -31,11 +31,12 @@ public sealed class UnknownVariableTests : IDisposable
         var error = Fail(Build(builder));
 
         error.Keys.Should().Equal($"{Vars}:local-postgre-server");
-        error.Code.Should().Be("unknown-variable");
+        error.Code.Should().Be("unused-variable");
         error.Message.Should().Be(
             $"{Vars}:local-postgre-server: no expression uses this variable. Did you mean local-postgres-server? "
             + "Known: local-mssql-server, local-postgres-server. Source: JsonConfigurationProvider for 'secrets.json' (Required). "
-            + "Fix: correct the name or remove the line. Docs: https://dragoant.github.io/Configuration/errors/#unknown-variable");
+            + "Fix: correct the name or remove the line. When code or the settings of another environment use it, declare it with o.AddVar "
+            + "or set o.AllowUnusedVars = true. Docs: https://dragoant.github.io/Configuration/errors/#unused-variable");
     }
 
     [Fact]
@@ -74,7 +75,7 @@ public sealed class UnknownVariableTests : IDisposable
     [InlineData("ConfigurationExpressions:Presets:stage:A", "~{var(X)}")]
     [InlineData("ConfigurationExpressions:Presets:stage:ConfigurationExpressions:Vars:Y", "~{var(X)}~{var(Y)}")]
     public void A_preset_that_is_not_chosen_counts(string key, string text) =>
-        Build(($"{Vars}:X", "x"), (key, text)).VerifyExpressions();
+        BuildWithPresets(($"{Vars}:X", "x"), (key, text)).VerifyExpressions();
 
     [Fact]
     public void A_value_that_a_later_source_replaces_counts()
@@ -92,7 +93,7 @@ public sealed class UnknownVariableTests : IDisposable
     {
         const string preset = "ConfigurationExpressions:Presets:stage:";
 
-        var error = Fail(Build(("A", $"~{{var({used})}}"), ($"{Vars}:Server", "x"), ($"{preset}{Vars}:{name}", Secret)));
+        var error = Fail(BuildWithPresets(("A", $"~{{var({used})}}"), ($"{Vars}:Server", "x"), ($"{preset}{Vars}:{name}", Secret)));
 
         error.Keys.Should().Equal($"{preset}{Vars}:{name}");
         error.Message.Should().Contain("no expression uses this variable").And.Contain(shown).And.NotContain(Secret);
@@ -107,13 +108,14 @@ public sealed class UnknownVariableTests : IDisposable
         "ConfigurationExpressions:Presets:stage:ConfigurationExpressions:Var:A",
         "ConfigurationExpressions:Presets:stage:ConfigurationExpressions:Var",
         "Did you mean Vars?")]
-    public void An_unknown_key_in_the_section_is_the_same_error(string key, string shownKey, string shown)
+    public void An_unknown_key_in_the_section_is_an_error_in_every_mode(string key, string shownKey, string shown)
     {
-        foreach (var mode in new[] { ExpressionMode.Expand, ExpressionMode.Verify })
+        foreach (var mode in new[] { ExpressionMode.Expand, ExpressionMode.Reject })
         {
-            var error = Fail(Build(new ConfigurationBuilder().AddInMemoryCollection([new(key, Secret)]), o => o.AllowUnusedVars = true, mode));
+            var builder = new ConfigurationBuilder().AddInMemoryCollection([new(key, Secret)]);
+            var error = Fail(Build(builder, o => o.UsePresets().AllowUnusedVars = true, mode));
 
-            error.Code.Should().Be("unknown-variable");
+            error.Code.Should().Be("unknown-setting");
             error.Keys.Should().Equal(shownKey);
             error.Message.Should().Contain("the package has no setting with this name").And.Contain(shown).And
                 .Contain("Fix: correct the name or remove the line.").And.NotContain(Secret);
@@ -121,7 +123,7 @@ public sealed class UnknownVariableTests : IDisposable
     }
 
     [Fact]
-    public void The_known_keys_of_the_section_are_no_error() => Build(
+    public void The_known_keys_of_the_section_are_no_error() => BuildWithPresets(
         ("ConfigurationExpressions:GitBranch", "main"),
         ("configurationexpressions:preset", "stage"),
         ("ConfigurationExpressions:Presets:stage:A", "x"),
@@ -201,7 +203,7 @@ public sealed class UnknownVariableTests : IDisposable
 
     [Fact]
     public void A_mode_that_replaces_nothing_does_not_look_for_unused_variables() =>
-        Build(new ConfigurationBuilder().AddInMemoryCollection([new($"{Vars}:Typo", "x")]), mode: ExpressionMode.Verify).VerifyExpressions();
+        Build(new ConfigurationBuilder().AddInMemoryCollection([new($"{Vars}:Typo", "x")]), mode: ExpressionMode.Reject).VerifyExpressions();
 
     [Fact]
     public void A_name_in_quotes_is_used_but_not_shown()
@@ -221,7 +223,7 @@ public sealed class UnknownVariableTests : IDisposable
         var error = Fail(Build(($"{Vars}:Srver", "x"), ("A", "~{var(Server)}"), ("ConfigurationExpressions:Var", "x")));
 
         error.Mistakes.Select(mistake => (mistake.Code, mistake.Key)).Should().BeEquivalentTo([
-            ("unknown-variable", (string?)$"{Vars}:Srver"), ("unknown-variable", "ConfigurationExpressions:Var"), ("no-value", "A")]);
+            ("unused-variable", $"{Vars}:Srver"), ("unknown-setting", "ConfigurationExpressions:Var"), ("no-value", (string?)"A")]);
     }
 
     [Fact]
@@ -253,8 +255,12 @@ public sealed class UnknownVariableTests : IDisposable
         return error;
     }
 
-    private IConfigurationRoot Build(params (string Key, string Value)[] values) => Build(new ConfigurationBuilder()
-        .AddInMemoryCollection(values.Select(value => new KeyValuePair<string, string?>(value.Key, value.Value))));
+    private IConfigurationRoot Build(params (string Key, string Value)[] values) => Build(Sources(values));
+
+    private IConfigurationRoot BuildWithPresets(params (string Key, string Value)[] values) => Build(Sources(values), o => o.UsePresets());
+
+    private static IConfigurationBuilder Sources((string Key, string Value)[] values) => new ConfigurationBuilder()
+        .AddInMemoryCollection(values.Select(value => new KeyValuePair<string, string?>(value.Key, value.Value)));
 
     private IConfigurationRoot Build(
         IConfigurationBuilder builder,

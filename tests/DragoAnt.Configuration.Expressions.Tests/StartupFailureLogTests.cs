@@ -21,7 +21,7 @@ public sealed class StartupFailureLogTests
             ("B", "~{fail}~{secret}"),
             ("ConfigurationExpressions:Vars:Typo", Secret));
 
-        error.Mistakes.Select(mistake => mistake.Code).Should().BeEquivalentTo("unknown-variable", "no-value", "function-failed");
+        error.Mistakes.Select(mistake => mistake.Code).Should().BeEquivalentTo("unused-variable", "no-value", "function-failed");
         var entry = _log.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Critical).Which;
         entry.Id.Should().Be(6);
         entry.Text.Should().Be(error.Message).And.NotContain(Secret);
@@ -30,11 +30,12 @@ public sealed class StartupFailureLogTests
         properties["Count"].Should().Be(3);
         for (var index = 0; index < error.Mistakes.Count; index++)
         {
-            var (code, key, _) = error.Mistakes[index];
-            properties[$"Code{index + 1}"].Should().Be(code);
-            properties[$"Key{index + 1}"].Should().Be(key);
-            properties[$"Source{index + 1}"].Should().Be("MemoryConfigurationProvider");
-            properties[$"Docs{index + 1}"].Should().Be($"https://dragoant.github.io/Configuration/errors/#{code}");
+            var mistake = error.Mistakes[index];
+            mistake.Source.Should().Be("MemoryConfigurationProvider");
+            properties[$"Code{index + 1}"].Should().Be(mistake.Code);
+            properties[$"Key{index + 1}"].Should().Be(mistake.Key);
+            properties[$"Source{index + 1}"].Should().Be(mistake.Source);
+            properties[$"Docs{index + 1}"].Should().Be($"https://dragoant.github.io/Configuration/errors/#{mistake.Code}");
         }
 
         properties.Values.Select(value => $"{value}").Should().NotContain(value => value.Contains(Secret));
