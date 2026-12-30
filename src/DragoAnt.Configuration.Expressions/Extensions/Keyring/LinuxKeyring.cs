@@ -30,7 +30,7 @@ internal static class LinuxKeyring
         {
             return CommandRunner.RunWithExitCode(context, command, arguments);
         }
-        catch (ExpressionException)
+        catch (ExpressionException error) when (Errors.IsCommandNotFound(error))
         {
             throw context.Fail(
                 $"the command '{Command}' is not found.",

@@ -195,6 +195,14 @@ A function starts a program that is not in `PATH`.
 
 **Or:** in your own function, use the absolute path. A `.cmd` or `.bat` file is not started, so use the `.exe`. See [Commands](functions.md#commands).
 
+## Permissions unknown
+
+On Linux or macOS, the runtime cannot tell who may execute the program that was found in `PATH`. So the program was not started. This happens only on a runtime older than .NET 7.
+
+**Fix:** run the application on a [supported](README.md#supported-targets) version of .NET.
+
+**Or:** in your own function, use the absolute path of the command.
+
 ## Syntax
 
 `Database: the expression is wrong at position 7. The expression is not closed.`

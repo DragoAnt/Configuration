@@ -6,6 +6,9 @@ internal static class CommandFinder
 
     public static string? Find(string name, string? path)
     {
+        // No file has such a name, and .NET Framework throws for it.
+        if (name.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
+            return null;
         if (Path.IsPathFullyQualified(name))
             return AbsolutePaths(name).FirstOrDefault(file => !IsBatch(file) && File.Exists(file));
         if (Path.GetFileName(name) != name || IsBatch(name))
@@ -13,7 +16,7 @@ internal static class CommandFinder
 
         var names = FileNames(name);
         return Folders(path)
-            .SelectMany(folder => names.Select(file => Path.Combine(folder, file)))
+            .SelectMany(folder => names.Select(file => Path.Join(folder, file)))
             .FirstOrDefault(CanRun);
     }
 

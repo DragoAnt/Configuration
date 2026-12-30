@@ -1,0 +1,17 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PolyArgumentExceptions>true</PolyArgumentExceptions>
+    <!-- Hides the polyfills from the test projects, which see our internal types. -->
+    <PolyUseEmbeddedAttribute>true</PolyUseEmbeddedAttribute>
+    <!-- .NET Standard does not say what can be null; the same code is checked in the other targets. -->
+    <NoWarn>$(NoWarn);CS8601;CS8602;CS8603;CS8604</NoWarn>
+  </PropertyGroup>
+
+  <!-- Polyfill is source code, so the packages get no dependency from it. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="Polyfill" Version="12.2.0" PrivateAssets="all" />
+    <Using Include="Polyfills" />
+  </ItemGroup>
+</Project>

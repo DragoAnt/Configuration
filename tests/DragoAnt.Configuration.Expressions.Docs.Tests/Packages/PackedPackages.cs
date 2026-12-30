@@ -43,6 +43,16 @@ public sealed class PackedPackages : IAsyncLifetime
         return new([.. files], ReadSpecification(file).Dependencies);
     }
 
+    internal byte[] ReadFile(string id, string path)
+    {
+        var file = _temp.EnumerateFiles("*.nupkg").Single(file => ReadSpecification(file).Id == id);
+        using var package = ZipFile.OpenRead(file.FullName);
+        using var stream = package.GetEntry(path)!.Open();
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        return copy.ToArray();
+    }
+
     // The other files are the envelope that NuGet writes in every package.
     private static bool IsOurs(string path) =>
         path != "[Content_Types].xml"

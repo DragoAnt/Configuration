@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -26,21 +24,6 @@ public abstract class ApplicationBuilderTests : HostTests
     protected override Action AddToNull() => () => ((IHostApplicationBuilder)null!).AddConfigurationExpressions(_ => { });
 
     protected override async Task CheckOverrideOfReferencedKey() => (await Start())["Db"].Should().Be("r-b");
-}
-
-public sealed class WebApplicationTests : ApplicationBuilderTests
-{
-    protected override void CreateBuilder(string environment, string contentRoot)
-    {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            Args = Arguments,
-            EnvironmentName = environment,
-            ContentRootPath = contentRoot,
-        });
-        builder.WebHost.UseTestServer();
-        Use(builder, builder.Build);
-    }
 }
 
 public sealed class HostApplicationTests : ApplicationBuilderTests

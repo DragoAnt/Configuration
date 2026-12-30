@@ -48,7 +48,7 @@ When the start fails, `CreateClient` normally throws the `ExpressionException` w
 
 To find the real error:
 
-1. Look in the log of the test. On .NET 10 the host logs the failed start with the `ExpressionException`. **On .NET 8 the host does not log it.**
+1. Look in the log of the test. On .NET 10 and .NET 11 the host logs the failed start with the `ExpressionException`.
 2. Run the test again.
 3. Or start the application itself, with `dotnet run`, and read the message in the console.
 

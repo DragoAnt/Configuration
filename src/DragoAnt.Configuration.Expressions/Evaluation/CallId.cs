@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using DragoAnt.Configuration.Expressions.Registration;
 
@@ -11,7 +10,7 @@ internal static class CallId
     {
         var id = new StringBuilder(function.Name);
         foreach (var argument in arguments)
-            id.Append(CultureInfo.InvariantCulture, $"|{argument.Length}|{argument}");
+            id.Append('|').Append(argument.Length).Append('|').Append(argument);
         return id.ToString();
     }
 }

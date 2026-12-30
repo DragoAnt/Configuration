@@ -51,7 +51,8 @@ All values are read once, before the hosted services are created. All mistakes c
 
 | Part | Tested with |
 | --- | --- |
-| the engine | .NET 8 and .NET 10, with `ConfigurationBuilder`, `ConfigurationManager`, three host builders and `WebApplicationFactory` |
+| the engine | .NET 10 and .NET 11, with `ConfigurationBuilder`, `ConfigurationManager`, three host builders and `WebApplicationFactory` |
+| the build for .NET Standard 2.0 | .NET 9, and .NET Framework 4.8 on Windows; not with `WebApplication` and `WebApplicationFactory` |
 | Git | real repositories: a normal checkout, worktrees, a submodule, a detached `HEAD`, a bare repository, the reftable format |
 | 1Password | a program that answers like `op` |
 | Keyring | Windows Credential Manager on Windows, Keychain on macOS, and GNOME Keyring in a container |
@@ -85,7 +86,4 @@ The commands of other tools in these pages, for example to install them, were no
 | Two worktrees can get the same ports: the chance is 1 of 500. | [Git](../git.md#port) |
 | A content root that is a link is followed as text. | [Environments and modes](../environments.md#content-root) |
 
-Two limits are about a failed start of a host:
-
-- **A logger provider can hide the complete error.** When a logger provider reads a value with a mistake in its constructor, you can see only the error of this one key. Fix it and start again.
-- **On .NET 8 the host does not log a failed start.** The exception comes out of `Run` or `StartAsync`. On .NET 10 it is also in the log.
+One limit is about a failed start of a host: **a logger provider can hide the complete error.** When a logger provider reads a value with a mistake in its constructor, you can see only the error of this one key. Fix it and start again.

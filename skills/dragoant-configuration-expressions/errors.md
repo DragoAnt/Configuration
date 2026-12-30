@@ -70,6 +70,10 @@ The function reads a configuration key that needs the same call again. A paralle
 
 `ctx.RunCommand` did not find the command. **Fix:** install it and add its folder to `PATH`, then restart the terminal and the IDE. A `.cmd` or `.bat` file is not started, and a relative folder in `PATH` is not searched.
 
+### permissions-unknown
+
+On Linux or macOS with a runtime older than .NET 7 nobody can tell who may execute a command, so it is not started. **Fix:** run the application on a supported version of .NET, or use the absolute path of the command in your own function.
+
 ### content-root
 
 A relative path or the git repository needs the folder of the project. **Fix:** set `o.ContentRoot` to an absolute path, or add the expressions on the host builder, which knows it.

@@ -6,6 +6,26 @@ namespace DragoAnt.Configuration.Expressions.Docs.Tests;
 /// <summary>Checks that every public type and member has a sentence, an example and a link to the site.</summary>
 internal static class DocCommentCheck
 {
+    private static readonly SymbolDisplayFormat FullFormat = new(
+        SymbolDisplayGlobalNamespaceStyle.Omitted,
+        SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces,
+        SymbolDisplayGenericsOptions.IncludeTypeParameters
+            | SymbolDisplayGenericsOptions.IncludeTypeConstraints
+            | SymbolDisplayGenericsOptions.IncludeVariance,
+        (SymbolDisplayMemberOptions)0xFF,
+        SymbolDisplayDelegateStyle.NameAndSignature,
+        SymbolDisplayExtensionMethodStyle.StaticMethod,
+        (SymbolDisplayParameterOptions)0x7F,
+        SymbolDisplayPropertyStyle.ShowReadWriteDescriptor,
+        kindOptions: SymbolDisplayKindOptions.IncludeTypeKeyword,
+        miscellaneousOptions: SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
+
+    /// <summary>Everything that a user of the assembly can see, one line for each type and member.</summary>
+    public static IEnumerable<string> DescribeApi(IAssemblySymbol assembly) => TypesIn(assembly.GlobalNamespace)
+        .SelectMany(type => type.GetMembers().Where(IsVisible).Where(member => member is not INamedTypeSymbol).Prepend(type))
+        .Select(symbol => $"{symbol.GetDocumentationCommentId()} = {symbol.ToDisplayString(FullFormat)}")
+        .Order(StringComparer.Ordinal);
+
     public static IEnumerable<string> FindProblems(IAssemblySymbol assembly) =>
         from type in TypesIn(assembly.GlobalNamespace)
         from symbol in type.GetMembers().Where(IsChecked).Prepend(type)

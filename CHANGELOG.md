@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-The first version, for .NET 8 and .NET 10.
+The first version, for .NET Standard 2.0, .NET 10 and .NET 11.
 
 ### DragoAnt.Configuration.Expressions
 

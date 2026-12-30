@@ -31,7 +31,7 @@ The same for people: [the documentation](https://dragoant.github.io/Configuratio
 
 1. Search the projects for `DragoAnt.Configuration.Expressions` and the code for `AddConfigurationExpressions` or `AddExpressions`. When both are there, add to the existing call. Do not write a second one.
 2. Read which functions exist: the `AddExtension<...>`, `AddFunc` and `Add<Company>()` calls inside of it. A function that is not added is an error, not a text.
-3. Look at the target framework. The package has `net8.0` and `net10.0`.
+3. Look at the target framework. The package has `netstandard2.0`, `net10.0` and `net11.0`. So .NET Framework 4.8 and .NET 9 work too.
 4. Look at the environment of the launch profile, `ASPNETCORE_ENVIRONMENT` or `DOTNET_ENVIRONMENT`. Expressions are replaced only in `Development`. An application without this variable runs as `Production`.
 
 ## Add the package

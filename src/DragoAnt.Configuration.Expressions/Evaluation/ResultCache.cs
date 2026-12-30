@@ -42,7 +42,7 @@ internal sealed class ResultCache(TimeProvider? time = null, TimeSpan? extraWait
     // The call itself can end at the limit, so a thread that waits for it gives up later.
     private TimeSpan WaitFor(TimeSpan limit, bool hasFallback)
     {
-        var wait = (hasFallback ? limit * 2 : limit) + _extraWait;
+        var wait = (hasFallback ? limit + limit : limit) + _extraWait;
         return wait < LongestWait ? wait : LongestWait;
     }
 

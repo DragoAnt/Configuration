@@ -1,5 +1,9 @@
 using System.Diagnostics;
 using System.Globalization;
+#if NETFRAMEWORK
+using System.Reflection;
+using System.Text;
+#endif
 
 namespace DragoAnt.Configuration.Expressions.Tests;
 
@@ -20,6 +24,58 @@ public sealed class CommandRunnerTests : IDisposable
     [Fact]
     public void Arguments_reach_the_command_unchanged() =>
         Context().RunCommand(Probe.File, "print", "a \"b\" c\\", "%PATH% $HOME & |").Should().Be("a \"b\" c\\\n%PATH% $HOME & |");
+
+    // The argument after the hostile one shows that nothing leaks into it.
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("a b")]
+    [InlineData("\"")]
+    [InlineData("a\"b")]
+    [InlineData("\"a b\"")]
+    [InlineData(@"a\")]
+    [InlineData(@"a b\")]
+    [InlineData(@"a b\\")]
+    [InlineData("a\\\"b")]
+    [InlineData("a\\\\\"b c")]
+    [InlineData(@"\\contoso\a folder\")]
+    [InlineData("--x=\"1 2\"")]
+    [InlineData("a\tb")]
+    [InlineData("a\nb")]
+    [InlineData("a\r\nb")]
+    [InlineData("a\vb")]
+    [InlineData("%PATH%")]
+    [InlineData("a&b|c>d<e^f")]
+    [InlineData("$(x) `x` ${x} 'x'")]
+    [InlineData("*.dll")]
+    [InlineData("@file")]
+    [InlineData("é€😀 пароль")]
+    public void A_hostile_argument_arrives_exactly(string argument) =>
+        Context().RunCommand(Probe.File, "repeat", argument, "1").Should().Be(argument);
+
+#if NETFRAMEWORK
+    [Theory]
+    [InlineData(false, "0")]
+    [InlineData(true, "3")]
+    public void Known_limit_with_a_console_in_utf8_the_input_of_a_command_is_a_byte_order_mark(bool isUtf8, string length)
+    {
+        // Process.Start writes it itself. The field is changed and not the property, which would change the console.
+        var encoding = typeof(Console).GetField("_inputEncoding", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var before = encoding.GetValue(null);
+        encoding.SetValue(null, isUtf8 ? Encoding.UTF8 : Encoding.ASCII);
+        try
+        {
+            Context().RunCommand(Probe.File, "input").Should().Be(length);
+        }
+        finally
+        {
+            encoding.SetValue(null, before);
+        }
+    }
+#else
+    [Fact]
+    public void The_input_of_a_command_is_empty() => Context().RunCommand(Probe.File, "input").Should().Be("0");
+#endif
 
     [Fact]
     public void An_exit_code_that_is_not_zero_gives_no_value()
@@ -60,6 +116,7 @@ public sealed class CommandRunnerTests : IDisposable
     [Theory]
     [InlineData("contoso-missing")]
     [InlineData("./contoso-missing")]
+    [InlineData("contoso|missing")]
     public void A_missing_command_is_an_error_with_its_name(string name)
     {
         var run = () => Context().RunCommand(name);

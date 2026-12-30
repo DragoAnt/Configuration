@@ -1,9 +1,7 @@
-using DragoAnt.Configuration.Expressions.Hosting;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -59,40 +57,14 @@ public sealed class WebFactoryTests : IDisposable
     private static async Task<ExpressionException> FailStart(WebApplicationFactory<Program> failing)
     {
         using var log = new StartErrorLog();
-        await using var factory = failing.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-        {
-            services.AddLogging(logging => logging.AddProvider(log));
-#if !NET10_0_OR_GREATER
-            LogErrorOfCheck(services);
-#endif
-        }));
+        await using var factory = failing.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddLogging(logging => logging.AddProvider(log))));
 
         Record.Exception(factory.CreateClient).Should().NotBeNull("the start must fail");
 
         var error = await log.Error.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         return error.Should().BeOfType<ExpressionException>().Which;
     }
-
-#if !NET10_0_OR_GREATER
-    // The host of .NET 8 does not log an error of a constructor, as the one of .NET 10 does.
-    private static void LogErrorOfCheck(IServiceCollection services)
-    {
-        var check = services.Single(service => service.ImplementationType == typeof(ExpressionStartupCheck));
-        services[services.IndexOf(check)] = ServiceDescriptor.Singleton<IHostedService>(provider =>
-        {
-            try
-            {
-                return ActivatorUtilities.CreateInstance<ExpressionStartupCheck>(provider);
-            }
-            catch (Exception error)
-            {
-                provider.GetRequiredService<ILoggerFactory>().CreateLogger(StartErrorLog.HostCategory)
-                    .LogError(error, StartErrorLog.StartFailed);
-                throw;
-            }
-        });
-    }
-#endif
 
     private WebApplicationFactory<Program> WithLateValue(string value) => _factory.WithWebHostBuilder(builder =>
         builder.ConfigureAppConfiguration(configuration =>
@@ -101,8 +73,8 @@ public sealed class WebFactoryTests : IDisposable
     /// <summary>Keeps the exception that the host logs when its start fails.</summary>
     private sealed class StartErrorLog : ILoggerProvider, ILogger
     {
-        public const string HostCategory = "Microsoft.Extensions.Hosting.Internal.Host";
-        public const string StartFailed = "Hosting failed to start";
+        private const string HostCategory = "Microsoft.Extensions.Hosting.Internal.Host";
+        private const string StartFailed = "Hosting failed to start";
 
         private readonly TaskCompletionSource<Exception> _error = new(TaskCreationOptions.RunContinuationsAsynchronously);
 

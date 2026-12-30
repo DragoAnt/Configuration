@@ -50,7 +50,7 @@ public sealed class BusyThreadPoolTests : IDisposable
     [Fact]
     public void A_vault_that_does_not_answer_ends_at_the_timeout()
     {
-        using var server = new TcpListener(IPAddress.Loopback, 0);
+        var server = new TcpListener(IPAddress.Loopback, 0);
         server.Start();
         _host.Options.AddExtension<VaultExtension>(vault =>
         {
@@ -58,7 +58,14 @@ public sealed class BusyThreadPoolTests : IDisposable
             vault.ReadVariable = name => name == "VAULT_TOKEN" ? "test" : null;
         });
 
-        EndsNearTheLimit("~{vault(app/db, password)}");
+        try
+        {
+            EndsNearTheLimit("~{vault(app/db, password)}");
+        }
+        finally
+        {
+            server.Stop();
+        }
     }
 
     [Fact]

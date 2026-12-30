@@ -31,7 +31,7 @@ public sealed class DeveloperRepositoryTests : IDisposable
         var program = Path.ChangeExtension(
             typeof(DeveloperRepositoryTests).Assembly.Location,
             OperatingSystem.IsWindows() ? ".exe" : null);
-        var start = new ProcessStartInfo(program, ["--filter-class", .. Classes])
+        var start = new ProcessStartInfo(program)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -50,6 +50,8 @@ public sealed class DeveloperRepositoryTests : IDisposable
                 ["TMPDIR"] = temp,
             },
         };
+        foreach (var argument in (string[])["--filter-class", .. Classes])
+            start.ArgumentList.Add(argument);
 
         using var process = Process.Start(start)!;
         try

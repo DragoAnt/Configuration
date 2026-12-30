@@ -129,6 +129,13 @@ internal static class Errors
         "install it and add its folder to PATH, or use its absolute path; a .cmd or .bat file is not started.",
         "command-not-found"));
 
+    public static ExpressionException PermissionsUnknown(string command) => InContext(new(
+        $"the command '{command}' was not started, because this version of .NET cannot read who may execute it.",
+        "run the application on a supported version of .NET, or use the absolute path of the command.",
+        "permissions-unknown"));
+
+    public static bool IsCommandNotFound(ExpressionException error) => error.Detail?.Anchor == "command-not-found";
+
     public static ExpressionException Syntax(string key, string source, SyntaxError error) => InValue(
         key,
         source,

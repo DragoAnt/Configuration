@@ -29,7 +29,8 @@ public sealed class LoggingTests : IDisposable
     {
         _host.Options.AddFunc("stand", (_, _) =>
         {
-            _host.Time.Advance(TimeSpan.FromMilliseconds(12.9));
+            // 12.9 ms; .NET Framework rounds in FromMilliseconds.
+            _host.Time.Advance(TimeSpan.FromTicks(129_000));
             return Secret;
         });
 

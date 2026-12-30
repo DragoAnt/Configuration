@@ -141,6 +141,6 @@ Without `Profile`, the AWS SDK finds a key in the variables or the role of the m
 
 ## Limits
 
-- **Version of the SDK.** The package uses the 4.0 line of the AWS SDK for .NET, because 4.1 brings a warning into every build for .NET 8. Your project can choose a newer version with its own `PackageReference`. A newer version was not tested.
+- **Version of the SDK.** The package uses the 4.0 line of the AWS SDK for .NET, because 4.1 brings a warning into every build for .NET 9 and older. Your project can choose a newer version with its own `PackageReference`. A newer version was not tested.
 - An older version of a secret cannot be chosen.
 - A value is read once and stays until the application ends.

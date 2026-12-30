@@ -8,7 +8,7 @@ This page helps you to choose, also when the choice is another package.
 
 | Package | Version, date | .NET | License | How it works | What changes for you | Agent skill |
 | --- | --- | --- | --- | --- | --- | --- |
-| [DragoAnt.Configuration.Expressions](https://github.com/DragoAnt/Configuration) | 0.1.0, not released | .NET 8, .NET 10 | MIT | a provider at the end replaces `~{...}` when a value is read | one package, one call after the last source | yes |
+| [DragoAnt.Configuration.Expressions](https://github.com/DragoAnt/Configuration) | 0.1.0, not released | .NET Standard 2.0, .NET 10, .NET 11 | MIT | a provider at the end replaces `~{...}` when a value is read | one package, one call after the last source | yes |
 | [ConfigurationSubstitutor](https://github.com/molinch/ConfigurationSubstitutor) | 1.5.1, 2023-03-22 | .NET Standard 2.0, .NET 6 | MIT | Not checked | Not checked | Not checked |
 | [Steeltoe.Configuration.Placeholder](https://steeltoe.io/) | 4.3.1, 2026-11-06 | .NET 8, .NET 10 | Apache-2.0 | Not checked | Not checked | Not checked |
 | [Workleap.Extensions.Configuration.Substitution](https://www.nuget.org/packages/Workleap.Extensions.Configuration.Substitution) | 1.2.39, 2026-12-13 | .NET Standard 2.0, .NET 8 | Apache-2.0 | Not checked | Not checked | Not checked |
@@ -34,7 +34,6 @@ We read these four for the design of this library, in December 2026:
 
 - **You only want a value from another key.** ConfigurationSubstitutor, Steeltoe and PetToys do this too. Ours also replaces only in [local environments](../environments.md), unless you change it.
 - **You want values replaced in production.** Ours is made for development. `ExpandEverywhere()` turns it on everywhere, but read [Security](security.md) first.
-- **You use .NET Standard or a .NET version before 8.** Ours needs .NET 8 or later.
 - **You already use Steeltoe.** Its package may be enough for you.
 
 ## What users of the others ask

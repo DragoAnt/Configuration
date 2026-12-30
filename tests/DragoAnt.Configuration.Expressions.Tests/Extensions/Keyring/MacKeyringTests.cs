@@ -129,11 +129,16 @@ public sealed class MacKeyringTests : IDisposable
 
     private static int Security(params string[] arguments)
     {
-        using var process = Process.Start(new ProcessStartInfo(MacKeyring.Command, arguments)
+        var start = new ProcessStartInfo(MacKeyring.Command)
         {
+            UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-        })!;
+        };
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
+
+        using var process = Process.Start(start)!;
         process.WaitForExit();
         return process.ExitCode;
     }

@@ -7,7 +7,7 @@ namespace DragoAnt.Configuration.Expressions.Provider;
 internal sealed class ExpressionConfigurationSource : IConfigurationSource
 {
     // ConfigurationManager builds all providers again when a source is removed or inserted; the memory must stay.
-    private readonly ConditionalWeakTable<IConfigurationRoot, Memory> _memories = [];
+    private readonly ConditionalWeakTable<IConfigurationRoot, Memory> _memories = new();
 
     public ExpressionOptions Options { get; } = new();
 

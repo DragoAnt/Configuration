@@ -1,3 +1,6 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+
 namespace DragoAnt.Configuration.Expressions.Docs.Tests;
 
 public sealed class PackageTests(PackedPackages packages) : IClassFixture<PackedPackages>
@@ -5,6 +8,13 @@ public sealed class PackageTests(PackedPackages packages) : IClassFixture<Packed
     private const string Engine = "DragoAnt.Configuration.Expressions";
     private const string Aws = $"{Engine}.Aws";
     private const string Azure = $"{Engine}.Azure";
+
+    private const string Net10 = "net10.0";
+    private const string Net11 = "net11.0";
+
+    // NuGet writes the same framework in two ways: for a folder and for a group of dependencies.
+    private const string StandardFolder = "netstandard2.0";
+    private const string StandardGroup = ".NETStandard2.0";
 
     [Fact]
     public void There_are_three_packages() => packages.Ids.Should().Equal(Engine, Aws, Azure);
@@ -25,7 +35,6 @@ public sealed class PackageTests(PackedPackages packages) : IClassFixture<Packed
         packages.Open(id).Files.Should().BeEquivalentTo(CommonFiles(id));
 
     [Theory]
-    [InlineData(Engine, "Microsoft.Extensions.Configuration", "Microsoft.Extensions.Hosting.Abstractions")]
     [InlineData(
         Aws,
         "AWSSDK.SSO",
@@ -34,24 +43,48 @@ public sealed class PackageTests(PackedPackages packages) : IClassFixture<Packed
         "AWSSDK.SecurityToken",
         "AWSSDK.SimpleSystemsManagement",
         Engine)]
-    public void A_package_needs_only_the_packages_of_the_design(string id, params string[] expected)
+    [InlineData(Azure, "Azure.Identity", "Azure.Security.KeyVault.Secrets", Engine)]
+    public void An_extension_needs_only_the_packages_of_the_design(string id, params string[] expected)
     {
         var dependencies = packages.Open(id).Dependencies;
 
-        dependencies.Keys.Should().BeEquivalentTo("net8.0", "net10.0");
+        dependencies.Keys.Should().BeEquivalentTo(StandardGroup, Net10, Net11);
         dependencies.Values.Should().AllSatisfy(group => group.Should().BeEquivalentTo(expected));
     }
 
     [Fact]
-    public void Azure_needs_a_safe_json_package_only_for_net8()
+    public void The_engine_needs_only_what_its_target_does_not_have()
     {
-        string[] both = ["Azure.Identity", "Azure.Security.KeyVault.Secrets", Engine];
+        const string configuration = "Microsoft.Extensions.Configuration";
+        const string hosting = "Microsoft.Extensions.Hosting.Abstractions";
 
-        var dependencies = packages.Open(Azure).Dependencies;
+        var dependencies = packages.Open(Engine).Dependencies;
 
-        dependencies.Keys.Should().BeEquivalentTo("net8.0", "net10.0");
-        dependencies["net8.0"].Should().BeEquivalentTo([.. both, "System.Text.Json"]);
-        dependencies["net10.0"].Should().BeEquivalentTo(both);
+        dependencies.Keys.Should().BeEquivalentTo(StandardGroup, Net10, Net11);
+        dependencies[StandardGroup].Should().BeEquivalentTo(
+            configuration, hosting, "Microsoft.Bcl.TimeProvider", "System.Text.Json");
+        dependencies[Net10].Should().BeEquivalentTo(configuration, hosting);
+        dependencies[Net11].Should().BeEquivalentTo(configuration);
+    }
+
+    [Theory]
+    [InlineData(Engine)]
+    [InlineData(Aws)]
+    [InlineData(Azure)]
+    public void The_public_api_is_the_same_in_every_target(string id)
+    {
+        var expected = PublicApi(id, Net10);
+
+        expected.Should().Contain(line => line.StartsWith("T:DragoAnt.", StringComparison.Ordinal));
+        PublicApi(id, Net11).Should().Equal(expected);
+        PublicApi(id, StandardFolder).Should().Equal(expected);
+    }
+
+    private List<string> PublicApi(string id, string framework)
+    {
+        var reference = MetadataReference.CreateFromImage(packages.ReadFile(id, $"lib/{framework}/{id}.dll"));
+        var compilation = CSharpCompilation.Create("api", references: [reference]);
+        return [.. DocCommentCheck.DescribeApi((IAssemblySymbol)compilation.GetAssemblyOrModuleSymbol(reference)!)];
     }
 
     // The build SDK gives package.readme.md the name readme.md in the package.
@@ -59,6 +92,7 @@ public sealed class PackageTests(PackedPackages packages) : IClassFixture<Packed
     [
         "readme.md",
         "icon.png",
-        .. new[] { "net8.0", "net10.0" }.SelectMany(framework => new[] { $"lib/{framework}/{id}.dll", $"lib/{framework}/{id}.xml" }),
+        .. new[] { StandardFolder, Net10, Net11 }
+            .SelectMany(framework => new[] { $"lib/{framework}/{id}.dll", $"lib/{framework}/{id}.xml" }),
     ];
 }

@@ -49,8 +49,9 @@ internal static class LocalFile
         {
             return null;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
+            // The last two are for names that .NET Framework refuses, like "a|b" and the path of a pipe.
             throw context.Fail(
                 "the file cannot be read.",
                 "give this user the right to read it (icacls on Windows, chmod on Linux and macOS), or close the program that locks it.");
@@ -73,7 +74,7 @@ internal static class LocalFile
     {
         using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         var bytes = new byte[SizeLimit + 1];
-        return bytes[..stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false)];
+        return bytes.AsSpan(0, stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false)).ToArray();
     }
 
     // For a path like "db.txt/x" the systems have different errors.

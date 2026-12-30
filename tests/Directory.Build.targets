@@ -1,0 +1,25 @@
+<Project>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net48' AND '$(IsTestsProject)' == 'True'">
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <PolyArgumentExceptions>true</PolyArgumentExceptions>
+    <!-- .NET Framework does not allow this attribute on an assembly. -->
+    <ExcludeFromCodeCoverage>false</ExcludeFromCodeCoverage>
+    <!-- .NET Framework does not say what can be null; the same tests are checked in the other targets. -->
+    <NoWarn>$(NoWarn);CS8600;CS8601;CS8602;CS8603;CS8604</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48' AND '$(IsTestsProject)' == 'True'">
+    <PackageReference Include="xunit.v3.mtp-v2;Microsoft.Testing.Extensions.CodeCoverage;Microsoft.Testing.Extensions.TrxReport" />
+    <PackageReference Include="Polyfill" Version="12.2.0" PrivateAssets="all" />
+    <!-- The container library brings 10.0.10, which has known vulnerabilities. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="$(MicrosoftVersion)" />
+    <Compile Include="$(MSBuildThisFileDirectory)Compatibility/*.cs" LinkBase="Compatibility" />
+    <Using Include="Xunit" />
+    <Using Include="System.Net.Http" />
+    <Using Include="Polyfills" />
+  </ItemGroup>
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))" />
+
+</Project>

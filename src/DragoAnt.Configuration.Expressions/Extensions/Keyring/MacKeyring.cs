@@ -8,6 +8,8 @@ internal static partial class MacKeyring
     public const string Command = "/usr/bin/security";
 
     private const int NotFound = 44;
+    private const string HexadecimalPattern = "^password: 0x((?:[0-9A-Fa-f]{2})+)";
+    private const RegexOptions HexadecimalOptions = RegexOptions.Multiline | RegexOptions.CultureInvariant;
 
     public static string? Read(ExpressionContext context, string command, string service, string? user)
     {
@@ -48,6 +50,6 @@ internal static partial class MacKeyring
         && output.All(char.IsAsciiHexDigitLower)
         && Convert.FromHexString(output).Any(value => value is < 0x20 or > 0x7E);
 
-    [GeneratedRegex("^password: 0x((?:[0-9A-Fa-f]{2})+)", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(HexadecimalPattern, HexadecimalOptions)]
     private static partial Regex HexadecimalPassword();
 }

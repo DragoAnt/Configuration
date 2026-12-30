@@ -7,6 +7,12 @@ namespace DragoAnt.Configuration.Expressions.Tests;
 [AttributeUsage(AttributeTargets.Method)]
 internal sealed class ContainerFactAttribute : FactAttribute
 {
+#if RUNS_CONTAINERS
+    private static bool RunsInThisTarget => true;
+#else
+    private static bool RunsInThisTarget => false;
+#endif
+
     private static readonly Lazy<bool> HasLinuxContainers = new(FindLinuxContainers);
 
     public ContainerFactAttribute(
@@ -14,7 +20,9 @@ internal sealed class ContainerFactAttribute : FactAttribute
         [CallerLineNumber] int sourceLineNumber = -1)
         : base(sourceFilePath, sourceLineNumber)
     {
-        if (!MustRun && !HasLinuxContainers.Value)
+        if (!RunsInThisTarget)
+            Skip = "Containers are slow, so they run in fewer targets; see RUNS_CONTAINERS in the project.";
+        else if (!MustRun && !HasLinuxContainers.Value)
             Skip = "Needs Docker with Linux containers.";
     }
 

@@ -21,6 +21,16 @@ switch (args)
         Console.WriteLine(text);
         return 0;
 
+    case ["input"]:
+        using (var input = Console.OpenStandardInput())
+        using (var copy = new MemoryStream())
+        {
+            input.CopyTo(copy);
+            Console.WriteLine(copy.Length);
+        }
+
+        return 0;
+
     case ["folder"]:
         Console.WriteLine(Environment.CurrentDirectory);
         return 0;

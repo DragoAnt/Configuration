@@ -123,7 +123,7 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
     private static string ResultText(string? result) => result is null ? "" : $" = {result}";
 
     private static string TimeText(TimeSpan? time) =>
-        time is { } value ? string.Create(CultureInfo.InvariantCulture, $" in {Milliseconds(value)} ms") : "";
+        time is { } value ? $" in {Milliseconds(value).ToString(CultureInfo.InvariantCulture)} ms" : "";
 
     private static long Milliseconds(TimeSpan time) => (long)time.TotalMilliseconds;
 

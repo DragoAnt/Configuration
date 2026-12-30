@@ -84,8 +84,9 @@ public sealed class FunctionRegistryTests
 
         var add = () => options.AddFormat("escape", value => value);
 
+        var there = typeof(Uri).Assembly.GetName().Name;
         add.Should().Throw<ExpressionException>().Which.Message.Should()
-            .Contain($"format 'escape' is used by AddFormat in System.Private.Uri and AddFormat in {Here}");
+            .Contain($"format 'escape' is used by AddFormat in {there} and AddFormat in {Here}");
     }
 
     [Fact]

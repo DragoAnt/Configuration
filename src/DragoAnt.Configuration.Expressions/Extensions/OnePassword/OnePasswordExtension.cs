@@ -42,7 +42,7 @@ public sealed class OnePasswordExtension : ExpressionExtension<ExpressionContext
         {
             return context.RunCommand(Command, arguments);
         }
-        catch (ExpressionException)
+        catch (ExpressionException error) when (Errors.IsCommandNotFound(error))
         {
             throw context.Fail(
                 $"the command '{Command}' is not found.",

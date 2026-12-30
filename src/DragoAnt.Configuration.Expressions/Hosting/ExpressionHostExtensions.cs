@@ -10,8 +10,6 @@ namespace Microsoft.Extensions.Hosting;
 /// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
 public static class ExpressionHostExtensions
 {
-    private static readonly ServiceDescriptor Check = ServiceDescriptor.Singleton<IHostedService, ExpressionStartupCheck>();
-
     /// <summary>Replaces expressions in a local environment and checks all values at the start of the host; call it after the last source.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/host/"/></remarks>
     /// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
@@ -23,7 +21,7 @@ public static class ExpressionHostExtensions
         ArgumentNullException.ThrowIfNull(configure);
 
         AddExpressions(builder.Configuration, builder.Environment, configure);
-        AddCheck(builder.Services);
+        StartupCheckServices.PutFirst(builder.Services);
         return builder;
     }
 
@@ -40,7 +38,7 @@ public static class ExpressionHostExtensions
         return builder
             .ConfigureAppConfiguration((context, configuration) =>
                 AddExpressions(configuration, context.HostingEnvironment, configure))
-            .ConfigureServices((_, services) => AddCheck(services));
+            .ConfigureServices((_, services) => StartupCheckServices.PutFirst(services));
     }
 
     private static void AddExpressions(
@@ -57,12 +55,5 @@ public static class ExpressionHostExtensions
                 configure(options);
             },
             options => new(options.IsLocal(name) ? ExpressionMode.Expand : ExpressionMode.Verify, name));
-    }
-
-    // Hosted services are created and started in the order of their registration.
-    private static void AddCheck(IServiceCollection services)
-    {
-        services.Remove(Check);
-        services.Insert(0, Check);
     }
 }

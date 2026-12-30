@@ -146,17 +146,17 @@ internal static class CommandRunner
             int count;
             do
             {
-                count = stream.Read(bytes);
-                Append(characters.AsSpan(0, decoder.GetChars(bytes.AsSpan(0, count), characters, flush: count == 0)));
+                count = stream.Read(bytes, 0, bytes.Length);
+                Append(characters, decoder.GetChars(bytes, 0, count, characters, 0, flush: count == 0));
             }
             while (count > 0);
         }
 
         // Its own method: a local copy of the text in Read would keep it in memory while Read waits.
-        private void Append(ReadOnlySpan<char> characters)
+        private void Append(char[] characters, int count)
         {
             lock (_gate)
-                _text?.Append(characters);
+                _text?.Append(characters, 0, count);
         }
     }
 }

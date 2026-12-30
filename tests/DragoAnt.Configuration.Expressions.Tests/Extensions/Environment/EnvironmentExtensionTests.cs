@@ -209,7 +209,33 @@ public sealed class EnvironmentExtensionTests : IDisposable
         var fail = Task.Run(() => values.Fail($"~{{file('{pipe.File}') ?? dev}}"), cancellation);
 
         var message = await fail.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+#if NETFRAMEWORK
+        // It does not open a pipe as a file, so there is nothing to wait for.
+        message.Should().Contain("the file cannot be read");
+#else
         message.Should().Contain("took longer than 0.2 s");
+#endif
+    }
+
+    [Theory]
+    [InlineData("a|b")]
+    [InlineData("<a>")]
+    public void A_name_that_windows_does_not_allow_is_an_error(string name)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses these names.");
+
+        _values.Fail($"~{{file('{name}') ?? dev}}").Should().Contain("the file cannot be read");
+    }
+
+    [Fact]
+    public void A_named_stream_of_a_missing_file_is_a_missing_file_but_dotnet_framework_refuses_it()
+    {
+        const string text = "~{file('ab:c') ?? dev}";
+#if NETFRAMEWORK
+        _values.Fail(text).Should().Contain("the file cannot be read");
+#else
+        _values.Read(text).Should().Be("dev");
+#endif
     }
 
     [Fact]

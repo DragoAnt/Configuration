@@ -7,8 +7,21 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Configuration" Version="$(ExtensionsConfigurationVersion)" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="$(ExtensionsHostingVersion)" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="$(MicrosoftVersion)" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="$(MicrosoftVersion)" />
+  </ItemGroup>
+
+  <!-- .NET has both of them inside. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="Microsoft.Bcl.TimeProvider" Version="$(MicrosoftVersion)" />
+    <PackageReference Include="System.Text.Json" Version="$(MicrosoftVersion)" />
+  </ItemGroup>
+
+  <!-- All other files of Compatibility have what .NET has and .NET Standard does not. -->
+  <ItemGroup Condition="'$(TargetFramework)' != 'netstandard2.0'">
+    <Compile Remove="Compatibility/**" />
+    <Compile Include="Compatibility/StartupCheckServices.cs" />
+    <None Include="Compatibility/**" Exclude="Compatibility/StartupCheckServices.cs" />
   </ItemGroup>
 
   <ItemGroup>

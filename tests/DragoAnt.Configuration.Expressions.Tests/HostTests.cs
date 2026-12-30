@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace DragoAnt.Configuration.Expressions.Tests;
 
@@ -195,6 +196,25 @@ public abstract class HostTests : IAsyncDisposable
         AddStand();
 
         (await FailStart()).Keys.Should().Equal("Contoso:Db", "Other");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Options_are_still_validated_at_the_start(bool isAddedFirst)
+    {
+        var addOptions = () => AddServices(services => services
+            .AddOptions<ValidatedSettings>()
+            .Validate(settings => settings.Db is not null, "Db is missing")
+            .ValidateOnStart());
+        Create("Production", "{}");
+        if (isAddedFirst)
+            addOptions();
+        AddStand();
+        if (!isAddedFirst)
+            addOptions();
+
+        await FluentActions.Awaiting(Start).Should().ThrowAsync<OptionsValidationException>();
     }
 
     [Fact]

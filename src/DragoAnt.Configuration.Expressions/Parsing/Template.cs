@@ -36,7 +36,7 @@ internal sealed record ExpressionPart(
         : string.Concat(argument.Value.Parts.Select(part => part switch
         {
             // Bare text can only hold "~{" when it was written as an escape.
-            LiteralPart literal => literal.Text.Replace($"{prefix}{{", $"{prefix}{{{{", StringComparison.Ordinal),
+            LiteralPart literal => literal.Text.Replace($"{prefix}{{", $"{prefix}{{{{"),
             ExpressionPart expression => expression.ToMaskedText(prefix),
             _ => throw new UnreachableException(),
         }));

@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Http;
-
 namespace DragoAnt.Configuration.Expressions.Tests;
 
 public sealed class VaultTests : IDisposable
@@ -137,12 +135,7 @@ public sealed class VaultTests : IDisposable
     [Fact]
     public async Task A_slow_answer_ends_with_the_time_of_the_extension()
     {
-        await using var server = await FakeVault.Start(async context =>
-        {
-            await context.Response.WriteAsync("""{"data":"hunter2""", context.RequestAborted);
-            await context.Response.Body.FlushAsync(context.RequestAborted);
-            await Task.Delay(TimeSpan.FromMinutes(1), context.RequestAborted);
-        });
+        await using var server = await FakeVault.StartWithoutEnd("""{"data":"hunter2""");
 
         Reader(server.Address, vault => vault.CommandTimeout = TimeSpan.FromMilliseconds(500))
             .Fail("~{vault(app, password)}").Should().Contain("took longer than 0.5 s");

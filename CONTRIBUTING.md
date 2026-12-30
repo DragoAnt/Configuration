@@ -4,14 +4,14 @@ Questions, ideas and small examples are welcome in the [issues](https://github.c
 
 ## Build and test
 
-You need the .NET SDK that [global.json](global.json) names, and the runtimes of .NET 8 and .NET 10. The tests run on both.
+You need the .NET SDK that [global.json](global.json) names, and the runtimes of .NET 9 and .NET 10. The tests run on .NET 9, 10 and 11, and on Windows also on .NET Framework 4.8. .NET 9 and .NET Framework test the build for .NET Standard.
 
 ```sh
 dotnet build Configuration.slnx
 dotnet test --solution Configuration.slnx
 ```
 
-- Some tests start a container. Without Docker they are skipped.
+- Some tests start a container. Without Docker they are skipped. They run on .NET 11, and those of the engine also on .NET 9.
 - Some tests need `git`, and the tests of `kube` need `kubectl`.
 - The tests of a keyring run on their own system: Windows, macOS or Linux.
 - No test needs an account of 1Password, AWS or Azure.
@@ -33,6 +33,7 @@ The engine is in `src/DragoAnt.Configuration.Expressions`.
 | to see how the provider answers a read | `Provider/ExpressionConfigurationProvider.cs` |
 | to change the check at the start of the host | `Hosting/ExpressionVerifier.cs` |
 | to change an extension | `Extensions/<Name>/`, with its tests in the same folder of the test project |
+| to add something that .NET Standard does not have | `Compatibility/`, the only folder with code for one target |
 | to change AWS or Azure | `src/DragoAnt.Configuration.Expressions.Aws`, `src/DragoAnt.Configuration.Expressions.Azure` |
 | to change the documentation | `docs/`, and `mkdocs.yml` for the menu |
 
