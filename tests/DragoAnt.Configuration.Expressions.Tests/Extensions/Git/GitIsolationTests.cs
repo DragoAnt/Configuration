@@ -18,12 +18,20 @@ public sealed class GitIsolationTests : IDisposable
         Environment.GetEnvironmentVariable("GIT_CONFIG_NOSYSTEM").Should().Be("1");
     }
 
-    [Theory]
-    [InlineData("GIT_DIR")]
-    [InlineData("GIT_WORK_TREE")]
-    [InlineData("GIT_COMMON_DIR")]
-    [InlineData("GIT_INDEX_FILE")]
-    [InlineData("DA_EXPRESSIONS_GIT_BRANCH")]
-    public void Variables_of_the_developer_are_removed(string name) =>
-        Environment.GetEnvironmentVariable(name).Should().BeNull();
+    [Fact]
+    public void Git_finds_no_repository_above_the_temp_folder()
+    {
+        var context = new ExpressionContext(_temp.Path, TestContext.Current.CancellationToken);
+
+        context.RunCommand("git", "rev-parse", "--git-dir").Should().BeNull();
+    }
+
+    [Fact]
+    public void Variables_of_the_developer_are_removed()
+    {
+        Environment.GetEnvironmentVariables().Keys.Cast<string>()
+            .Where(name => name.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase))
+            .Should().BeEquivalentTo("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "GIT_CEILING_DIRECTORIES");
+        Environment.GetEnvironmentVariable("DA_EXPRESSIONS_GIT_BRANCH").Should().BeNull();
+    }
 }

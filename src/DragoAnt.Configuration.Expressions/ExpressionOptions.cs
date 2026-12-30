@@ -139,7 +139,10 @@ public sealed class ExpressionOptions
     }
 
     /// <summary>Adds a format that makes a value safe for the text around it.</summary>
-    /// <remarks><see href="https://dragoant.github.io/Configuration/formats/"/></remarks>
+    /// <remarks>
+    /// The format <c>conn</c> is right only when the expression is the whole value of a pair, as in <c>User ID=~{user | conn}</c>:
+    /// <see href="https://dragoant.github.io/Configuration/formats/"/>
+    /// </remarks>
     /// <example><code>o.AddFormat("xml", value => SecurityElement.Escape(value));</code></example>
     public ExpressionOptions AddFormat(string name, Func<string, string> format)
     {

@@ -51,7 +51,7 @@ internal static class WindowsKeyring
         if (Utf8.IsValid(blob))
         {
             var text = Encoding.UTF8.GetString(blob);
-            if (!text.Any(char.IsControl))
+            if (!text.Any(sign => char.IsControl(sign) && sign is not ('\t' or '\n' or '\r')))
                 return text;
         }
 

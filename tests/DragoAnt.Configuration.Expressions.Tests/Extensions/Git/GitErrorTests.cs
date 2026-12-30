@@ -45,6 +45,16 @@ public sealed class GitErrorTests : IDisposable
     }
 
     [Fact]
+    public void A_zero_character_in_commondir_is_an_error()
+    {
+        var main = _git.InitWithCommit();
+        var folder = _git.AddWorktree("abc-50", "one");
+        File.WriteAllText(Path.Combine(main, ".git", "worktrees", "abc-50", "commondir"), "../..\0");
+
+        _git.Open(folder).Fail("~{branch ?? dev}").Should().Contain("points to a folder that is not a repository");
+    }
+
+    [Fact]
     public void A_head_with_another_text_is_an_error()
     {
         var folder = _git.Init();

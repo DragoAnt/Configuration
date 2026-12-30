@@ -64,13 +64,14 @@ internal static class GitHeadReader
     }
 
     private static Repository? Open(string gitFolder) =>
-        ReadText(Path.Combine(gitFolder, "HEAD")) is { } head && FindCommonFolder(gitFolder) is not null
+        ReadText(HeadFile(gitFolder)) is { } head && FindCommonFolder(gitFolder) is not null
             ? new(gitFolder, head)
             : null;
 
     // Any folder can have a file "HEAD", so the folders that git needs are checked too.
     private static Repository? OpenBare(string folder) =>
-        FindCommonFolder(folder) is { } common
+        File.Exists(HeadFile(folder))
+        && FindCommonFolder(folder) is { } common
         && Directory.Exists(Path.Combine(common, "objects"))
         && Directory.Exists(Path.Combine(common, "refs"))
             ? Open(folder)
@@ -88,10 +89,15 @@ internal static class GitHeadReader
         return Directory.Exists(common) ? common : null;
     }
 
+    private static string HeadFile(string gitFolder) => Path.Combine(gitFolder, "HEAD");
+
     private static string CommonLink(string gitFolder) => Path.Combine(gitFolder, "commondir");
 
     private static string? ReadText(string file)
     {
+        if (Directory.Exists(file))
+            return null;
+
         try
         {
             return File.ReadAllText(file).TrimEnd();

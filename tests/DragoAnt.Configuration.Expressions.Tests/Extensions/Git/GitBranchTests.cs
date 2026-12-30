@@ -88,6 +88,38 @@ public sealed class GitBranchTests : IDisposable
         _git.ReadBranch(_git.Folder("main", "app")).Should().Be("main");
     }
 
+    [Theory]
+    [InlineData("commondir")]
+    [InlineData("CommonDir")]
+    public void A_folder_named_commondir_does_not_stop_the_search(string name)
+    {
+        _git.Init();
+        _git.AddFolder("main", "app", name);
+
+        _git.ReadBranch(_git.Folder("main", "app")).Should().Be("main");
+        _git.ReadBranch(_git.AddFolder("main", "app", "src")).Should().Be("main");
+    }
+
+    [Fact]
+    public void A_commondir_folder_inside_a_repository_is_ignored()
+    {
+        var folder = _git.Init();
+        _git.AddFolder("main", ".git", "commondir");
+
+        _git.Open(folder).Read("~{branch}").Should().Be("main");
+    }
+
+    [Fact]
+    public void A_commondir_file_without_a_head_is_not_read()
+    {
+        _git.Init();
+        var folder = _git.AddFolder("main", "app");
+        using var locked = new FileStream(
+            Path.Combine(folder, "commondir"), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+
+        _git.Open(folder).Read("~{branch}").Should().Be("main");
+    }
+
     [Fact]
     public void A_head_that_is_not_a_branch_has_no_value()
     {

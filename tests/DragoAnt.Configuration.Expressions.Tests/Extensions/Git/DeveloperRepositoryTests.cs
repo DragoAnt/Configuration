@@ -19,13 +19,13 @@ public sealed class DeveloperRepositoryTests : IDisposable
         var folder = Path.Combine(_git.InitWithCommit(), ".git");
         var before = Describe(folder);
 
-        var exitCode = await RunTests(folder);
+        var exitCode = await RunTests(folder, _git.AddFolder("main", "temp"));
 
         Describe(folder).Should().Equal(before);
         exitCode.Should().Be(0);
     }
 
-    private static async Task<int> RunTests(string gitFolder)
+    private static async Task<int> RunTests(string gitFolder, string temp)
     {
         var program = Path.ChangeExtension(
             typeof(DeveloperRepositoryTests).Assembly.Location,
@@ -41,7 +41,11 @@ public sealed class DeveloperRepositoryTests : IDisposable
                 ["GIT_COMMON_DIR"] = gitFolder,
                 ["GIT_WORK_TREE"] = Path.GetDirectoryName(gitFolder),
                 ["GIT_INDEX_FILE"] = Path.Combine(gitFolder, "index"),
+                ["GIT_OBJECT_DIRECTORY"] = Path.Combine(gitFolder, "objects"),
                 ["DA_EXPRESSIONS_GIT_BRANCH"] = "wrong",
+                ["TMP"] = temp,
+                ["TEMP"] = temp,
+                ["TMPDIR"] = temp,
             },
         };
 

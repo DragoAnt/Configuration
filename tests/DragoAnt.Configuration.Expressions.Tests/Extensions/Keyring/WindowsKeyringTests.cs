@@ -65,6 +65,9 @@ public sealed class WindowsKeyringTests : IDisposable
     [InlineData("密码")]
     [InlineData("8 signs.")]
     [InlineData("9 signs..")]
+    [InlineData("secret\n")]
+    [InlineData("secret\r\n")]
+    [InlineData("a\ttab")]
     public void An_entry_is_read_as_utf8_and_as_utf16(string password)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), OnlyWindows);
@@ -73,6 +76,15 @@ public sealed class WindowsKeyringTests : IDisposable
 
         _reader.Read(Text).Should().Be(password);
         _reader.Read($"~{{keyring({_service}-16, {User})}}").Should().Be(password);
+    }
+
+    [Fact]
+    public void Known_limit_utf16_text_that_is_also_valid_utf8_is_read_wrongly()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), OnlyWindows);
+        using var entry = new WindowsCredential(_service, User, Encoding.Unicode.GetBytes("你好"));
+
+        _reader.Read(Text).Should().Be("`O}Y");
     }
 
     [Theory]

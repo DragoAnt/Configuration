@@ -41,7 +41,7 @@ public sealed class EnvironmentExtension : ExpressionExtension<ExpressionContext
         /// <see href="https://dragoant.github.io/Configuration/environment/#user"/>,
         /// special characters: <see href="https://dragoant.github.io/Configuration/formats/"/>
         /// </remarks>
-        /// <example><code>"Main": "Server=db;Database=orders-~{user | conn}"</code></example>
+        /// <example><code>"Main": "Server=db;User ID=~{user | conn}"</code></example>
         public const string User = "user";
 
         /// <summary>Gives the name of the machine in lower case: <c>~{machine}</c>.</summary>
