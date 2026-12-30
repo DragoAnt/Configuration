@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Description>AWS for expressions in .NET configuration values: write ~{aws-secret(name)} or ~{aws-param(name)} in appsettings.json, and the value comes from AWS Secrets Manager or Parameter Store when it is read. It uses the login of the AWS CLI.</Description>
+    <PackageTags>$(PackageTags);configuration;appsettings;placeholder;expressions;secrets;aws;secrets-manager;parameter-store;ssm</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.SecretsManager" Version="4.1.100.1" />
+    <PackageReference Include="AWSSDK.SimpleSystemsManagement" Version="4.1.100.1" />
+    <!-- The SDK loads these two by name for a profile with SSO; no code here uses them. -->
+    <PackageReference Include="AWSSDK.SSO" Version="4.1.100.1" />
+    <PackageReference Include="AWSSDK.SSOOIDC" Version="4.1.100.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../DragoAnt.Configuration.Expressions/DragoAnt.Configuration.Expressions.csproj" />
+  </ItemGroup>
+
+</Project>

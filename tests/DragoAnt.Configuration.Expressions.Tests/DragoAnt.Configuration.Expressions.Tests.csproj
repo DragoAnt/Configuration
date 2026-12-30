@@ -18,6 +18,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../Shared/*.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+  <ItemGroup>
     <AssemblyMetadata Include="CommandProbeFolder" Value="$(MSBuildThisFileDirectory)../CommandProbe/bin/$(Configuration)/net10.0" />
   </ItemGroup>
 
