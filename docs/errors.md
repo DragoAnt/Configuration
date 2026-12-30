@@ -87,6 +87,14 @@ A name of a function, a format or a schema is empty or has a character that is n
 
 **Or:** on an extension, set `null` to use the time of the options.
 
+## Ticket settings
+
+`TicketPattern` of the Git extension is not a regular expression with a group `ticket`, or a text in `TicketProjects` is not the name of a project.
+
+**Fix:** put the id into the group, such as `task_(?<ticket>[0-9]+)`. For a project, write only the part before the `-`, such as `ABC`.
+
+**Or:** leave the setting out and use a [`TicketStyle`](git.md#ticket).
+
 ## Schema in schema
 
 `WithSchema` is called inside another `WithSchema`.
@@ -225,7 +233,7 @@ No function has the name at this position. The name is not shown.
 
 The name after the vertical bar is not a format.
 
-**Fix:** use `conn`, `json` or `url`.
+**Fix:** use `conn`, `json`, `url`, `lower` or `upper`.
 
 **Or:** add your own with [`o.AddFormat`](formats.md#your-own-format).
 

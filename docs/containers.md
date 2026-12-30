@@ -77,7 +77,7 @@ Keep `db-password.txt` out of git.
 
 A container has no repository, and CI often checks out a commit without a branch. Then `~{branch}` has no value. Set the variable `DA_EXPRESSIONS_GIT_BRANCH`. It wins over the repository, and it needs no repository and no content root. An empty variable is ignored.
 
-The variable is only for the branch. `~{worktree}` has no value without a repository, and `~{port(5000)}` gives `5000`.
+The variable is only for the branch and the [ticket](git.md#ticket) in it. `~{worktree}` has no value without a repository, and `~{port(5000)}` gives `5000`.
 
 **A mounted folder of a worktree is different.** Its `.git` is a file with a path on your machine, and the container does not have this path. So `~{branch}`, `~{worktree}` and `~{port(5000)}` are the error "the .git file points to a folder that is not a repository", and `git worktree repair` does not help. Do this:
 

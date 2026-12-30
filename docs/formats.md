@@ -36,12 +36,16 @@ Without the format the password was cut, and a part of it changed a setting of t
 | `conn` | a connection string |
 | `json` | JSON inside a value, between the quotes |
 | `url` | a part of an address |
+| `lower`, `upper` | a name that needs small or capital letters, such as a database name with a [ticket](git.md#ticket) |
 
 ```text
 Server=db;Password=~{env(DB_PWD) | conn}
 {"pwd":"~{env(DB_PWD) | json}"}
 amqp://app:~{env(DB_PWD) | url}@mq
+retail-~{ticket | lower}
 ```
+
+`lower` and `upper` give the same result on every machine. They do not make a value safe for the text around it.
 
 What happens to three passwords:
 
@@ -126,4 +130,4 @@ Console.WriteLine(configuration["Xml"]);
 // <name>retail &amp; food</name>
 ```
 
-A name of a format follows the same rules as a name of a function. The three built-in formats cannot be replaced.
+A name of a format follows the same rules as a name of a function. The built-in formats cannot be replaced.

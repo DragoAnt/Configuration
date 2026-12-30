@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-beta.2
+
+- `~{ticket}` in the Git extension gives the id of the task in the branch, and the formats `lower` and `upper` change its letters. Your own function `ticket` next to `GitExtension`, or your own format with one of these names, is now a name conflict: rename or remove it.
+
 ## 0.1.0-beta.1
 
 The first beta. The packages have builds for .NET Standard 2.0, .NET 10 and .NET 11, so they also work on .NET 8, .NET 9 and .NET Framework 4.8.

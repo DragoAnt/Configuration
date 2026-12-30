@@ -244,11 +244,14 @@ No setup. The repository is found from the content root upwards.
 ```jsonc
 {
   "Main": "Server=db;Database=~{branch ?? main | conn}",
+  "Stand": "retail-~{ticket ?? dev | lower}",
   "Queue": "orders-~{worktree ?? main}",
   "Url": "http://localhost:~{port(5000)}"
 }
 ```
 
+- `~{ticket}` is the id of the task in the branch: `feature/ABC-50-login` gives `ABC-50`. Set the projects of the team, `git.TicketProjects = ["ABC"]`, or a branch like `fix/utf-8` gives `utf-8`. For `123-login` or `#123` set `git.TicketStyle = TicketStyle.Number`, for `feat(ABC-50)` `TicketStyle.Scope`, for anything else `git.TicketPattern = "task_(?<ticket>[0-9]+)"`.
+- Do not set `git.TicketFromCommit = true` without being asked: after a merge or on a shared branch the last commit can belong to another ticket.
 - `~{worktree}` has no value in the main checkout. `~{port(5000)}` gives 5000 there, and another port in each worktree, always the same one for the same name.
 - The variable `DA_EXPRESSIONS_GIT_BRANCH` wins over the repository. Use it in a container or in CI, where there is no branch.
 - The branch is read once. After a change of the branch, restart the application.

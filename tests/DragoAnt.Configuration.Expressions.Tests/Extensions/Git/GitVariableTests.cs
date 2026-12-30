@@ -35,6 +35,24 @@ public sealed class GitVariableTests : IDisposable
     }
 
     [Fact]
+    public void The_variable_gives_the_ticket_too()
+    {
+        using var variable = new ProcessVariable(Variable, "feature/ABC-50");
+        using var values = new LocalValues<GitExtension>(null);
+
+        values.Read("~{ticket}").Should().Be("ABC-50");
+    }
+
+    [Fact]
+    public void The_last_commit_needs_a_content_root()
+    {
+        using var variable = new ProcessVariable(Variable, "main");
+        using var values = new LocalValues<GitExtension>(null, git => git.TicketFromCommit = true);
+
+        values.Fail("~{ticket ?? dev}").Should().Contain("the content root is not set");
+    }
+
+    [Fact]
     public void An_empty_variable_is_ignored()
     {
         using var variable = new ProcessVariable(Variable, "");
