@@ -33,17 +33,24 @@ internal sealed class ExpressionVerifier
 
     public static void VerifyAtStart(IConfiguration configuration, Func<ILoggerFactory> loggerFactory)
     {
-        var verifier = new ExpressionVerifier(configuration);
-        var log = verifier._expressions.Log;
+        // A configuration without expressions has no log, and its error must be in one too.
+        var log = new ResolutionLog(new());
         try
         {
+            var verifier = new ExpressionVerifier(configuration);
+            log = verifier._expressions.Log;
             verifier.Check();
             log.AddSummary();
         }
-        finally
+        catch (Exception error)
         {
+            if (error is ExpressionException failure)
+                log.AddFailure(failure);
             UseHost(log, loggerFactory);
+            throw;
         }
+
+        UseHost(log, loggerFactory);
     }
 
     private static void UseHost(ResolutionLog log, Func<ILoggerFactory> loggerFactory)
@@ -61,10 +68,25 @@ internal sealed class ExpressionVerifier
     private void Check()
     {
         _expressions.CheckIsLast();
+        CheckNames();
         CheckPreset();
         CheckValues();
         CheckReferencedKeys();
         ThrowErrors();
+    }
+
+    // The settings of another environment can have the expressions, so only a mode that replaces them tells which variables are unused.
+    private void CheckNames()
+    {
+        var names = new NameCheck(_expressions.Options, _root.Providers);
+        _errors.AddRange(names.FindUnknownSettings());
+        if (!_expressions.ReplacesValues || _expressions.Options.AllowUnusedVars)
+            return;
+
+        if (names.KeyWithComputedName is { } key)
+            _expressions.TellUncheckedVariables(key);
+        else
+            _errors.AddRange(names.FindUnusedVariables());
     }
 
     // Without a preset no value can be read, so a wrong choice ends the check.
@@ -106,7 +128,7 @@ internal sealed class ExpressionVerifier
             }
             catch (ExpressionException error)
             {
-                _errors.Add(error.Keys.Count > 0 ? error : new(error.Message, key));
+                _errors.Add(new([.. error.Details.Select(mistake => mistake.For(key))]));
             }
         }
     }
@@ -147,8 +169,11 @@ internal sealed class ExpressionVerifier
             return;
 
         throw new ExpressionException(
-            string.Join(Environment.NewLine, _errors.Select(error => error.Message).Distinct(StringComparer.Ordinal)),
-            [.. _errors.SelectMany(error => error.Keys).Distinct(StringComparer.OrdinalIgnoreCase)]);
+        [
+            .. _errors.SelectMany(error => error.Details)
+                .GroupBy(mistake => mistake.Message, StringComparer.Ordinal)
+                .Select(same => same.First()),
+        ]);
     }
 
     private bool TryGetLater(string key, out RawValue value)

@@ -195,9 +195,12 @@ internal sealed class TemplateEvaluator(
         if (result.Failure is { } failure)
             throw failure.Error(place);
 
-        throw Names.ReadsKey(part.Name) && !HidesArguments(part)
-            ? Errors.KeyNotSet(place, KeyOf(part.Name, Replace(part.Arguments[0].Value, origin)))
-            : Errors.NoValue(place);
+        if (!Names.ReadsKey(part.Name) || HidesArguments(part))
+            throw Errors.NoValue(place);
+
+        var key = KeyOf(part.Name, Replace(part.Arguments[0].Value, origin));
+        var variable = options.Section.FindVariable(key) is { } name ? registry.FindVariable(name) : null;
+        throw Errors.KeyNotSet(place, key, variable?.Description);
     }
 
     private void Log(ExpressionPart part, FunctionEntry? function, Result result, TimeSpan? time, Origin origin)
@@ -293,7 +296,7 @@ internal sealed class TemplateEvaluator(
         {
             return format!(value);
         }
-        catch (ExpressionException error) when (error.Detail is { Anchor: Errors.FormatAnchor } detail)
+        catch (ExpressionException error) when (error.Detail is { Code: Errors.FormatCode } detail)
         {
             throw Errors.FailedInContext(PlaceOf(part, origin), $" in its format '{name}'", detail);
         }

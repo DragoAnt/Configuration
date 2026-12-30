@@ -83,16 +83,11 @@ public sealed class VerifyTests
             new ConfigurationBuilder(),
             ("ConfigurationExpressions:Presets:A", "~{none}"),
             ("CONFIGURATIONEXPRESSIONS:PRESETS:B:C", "~{none}"),
-            ("ConfigurationExpressions:Presets2", "~{none}"),
             ("ConfigurationExpressions:Vars:A", "~{none}"),
             ("A:ConfigurationExpressions:Presets", "~{none}"),
-            ("Presets:A", "~{none}")).Build();
+            ("Presets:A", "~{var(A) ?? ~{none}}")).Build();
 
-        Fail(root).Keys.Should().Equal(
-            "A:ConfigurationExpressions:Presets",
-            "ConfigurationExpressions:Presets2",
-            "ConfigurationExpressions:Vars:A",
-            "Presets:A");
+        Fail(root).Keys.Should().Equal("A:ConfigurationExpressions:Presets", "ConfigurationExpressions:Vars:A");
     }
 
     [Fact]

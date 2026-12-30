@@ -137,12 +137,12 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
 
     private static Failure Rethrow(ExpressionException error) => new(
         $"failed with {nameof(ExpressionException)}",
-        _ => new(error.Message, error.Keys) { IsMistake = error.IsMistake })
+        place => new([.. error.Details.Select(mistake => mistake.For(place.Key))]) { IsMistake = error.IsMistake })
     {
         IsMistake = error.IsMistake,
     };
 
     private static string ReasonOf(ErrorDetail detail) => detail.IsByAuthor
         ? $": {detail.Problem.TrimEnd().TrimEnd('.')}"
-        : $", see {Errors.LinkTo(detail.Anchor)}";
+        : $", see {Errors.LinkTo(detail.Code)}";
 }

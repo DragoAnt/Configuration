@@ -428,7 +428,7 @@ public sealed class LoggingTests : IDisposable
         var start = () => host.StartAsync(TestContext.Current.CancellationToken);
 
         await start.Should().ThrowAsync<ExpressionException>();
-        Texts.Should().ContainSingle().Which.Should().StartWith("A: replaced ");
+        _log.Entries.Select(entry => entry.Id).Should().Equal(1, 6);
     }
 
     [Fact]

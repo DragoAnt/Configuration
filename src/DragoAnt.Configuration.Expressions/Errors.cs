@@ -3,154 +3,37 @@ using DragoAnt.Configuration.Expressions.Parsing;
 
 namespace DragoAnt.Configuration.Expressions;
 
-internal sealed record ErrorDetail(string Problem, string Fix, string Anchor)
+internal sealed record ErrorDetail(string Problem, string Fix, string Code)
 {
     public bool IsByAuthor { get; init; }
 }
 
 internal readonly record struct ErrorPlace(string Key, string Source, string Expression);
 
-internal static class Errors
+/// <summary>Every error text of the package, in one format: key, problem, source, fix, link.</summary>
+internal static partial class Errors
 {
-    public const string FormatAnchor = "format-failed";
+    public const string FormatCode = "format-failed";
+
+    private const string CommandNotFoundCode = "command-not-found";
 
     private const string Page = "https://dragoant.github.io/Configuration/errors/#";
 
     private const string LiteralFix = "or double the '{' when the text is not an expression.";
 
-    public static ExpressionException NameConflicts(IReadOnlyList<string> conflicts, IReadOnlyList<string> switches) => new(Text(
-        $"These names are already used: {string.Join("; ", conflicts)}.",
-        """put the second registration inside o.WithSchema("co", x => x.AddContoso()) to call its functions as co:name, """
-        + """or inside o.Rename("name", "new-name", x => x.AddContoso()) to change one name; give a format another name"""
-        + string.Concat(switches.Select(name => $", or remove the standard formats of its group with {SwitchOff(name)}"))
-        + "; keep one fallback for each function.",
-        "name-conflict"));
-
-    public static ExpressionException FallbackUnknown(string name, string owner) => new(Text(
-        $"The fallback '{name}' of {owner} has no function with this name.",
-        "correct the name, and add the fallback inside the same WithSchema or AddExtension as its function.",
-        "fallback-unknown"));
-
-    public static ExpressionException FallbackOwner(string name, string functionOwner, string fallbackOwner) => new(Text(
-        $"The function '{name}' comes from {functionOwner}, but its fallback comes from {fallbackOwner}.",
-        "add the fallback for a function of an extension in the callback of AddExtension, and for any other function on the options.",
-        "fallback-owner"));
-
-    public static ExpressionException FallbackArguments(string name, int? expected, int actual) => new(Text(
-        $"The fallback '{name}' takes {actual} arguments, but its function takes {expected?.ToString(CultureInfo.InvariantCulture) ?? "any number"}.",
-        "give both the same number of arguments, or use AddFallbackAny.",
-        "fallback-arguments"));
-
-    public static ExpressionException ReservedName(string name) => new(Text(
-        $"The function name '{name}' is reserved for the package.",
-        "use another name.",
-        "reserved-name"));
-
-    public static ArgumentException BadName(string name) => new(Text(
-        $"'{name}' is not a valid name. {Names.Rule}",
-        Names.Correct(name) is { } correct ? $"use '{correct}'." : "use a name such as 'short-name'.",
-        "bad-name"));
-
-    public static ArgumentOutOfRangeException BadTimeout() => new(null, Text(
-        "CommandTimeout must be more than zero and at most 24 days.",
-        "set a time like TimeSpan.FromSeconds(30).",
-        "command-timeout"));
-
-    public static ExpressionException BadTicketPattern(string pattern) => new(Text(
-        $"The TicketPattern '{pattern}' is not a regular expression with a group named ticket.",
-        "correct it, and put the id into the group, like task_(?<ticket>[0-9]+).",
-        "ticket-settings"));
-
-    public static ExpressionException BadTicketProject(string project) => new(Text(
-        $"'{project}' in TicketProjects is not the name of a project.",
-        "write only the part before the '-', like ABC: a letter, then letters or digits.",
-        "ticket-settings"));
-
-    public static ExpressionException SchemaInSchema(string outer, string inner) => new(Text(
-        $"The schema '{inner}' is inside the schema '{outer}'.",
-        "call WithSchema outside of the other one.",
-        "schema-in-schema"));
-
-    public static ExpressionException RenameUnknown(string name, IReadOnlyList<string> inside) => new(Text(
-        $"Rename cannot find '{name}'. Names added inside: {(inside.Count == 0 ? "none" : string.Join(", ", inside))}.",
-        "use one of these names; an extension adds its built-in functions only the first time it is added.",
-        "rename"));
-
-    public static ExpressionException ExtensionNotAdded(string type) => new(Text(
-        $"{type} is not added to the options yet.",
-        "add functions in AddBuiltInFunctions or in the callback of AddExtension.",
-        "extension-not-added"));
-
-    public static ExpressionException SourceAddedLater(string type) => new(Text(
-        $"A source of the type {type} was put before the expressions after the call of AddExpressions.",
-        "add the source before this call, or call AddExpressions again after it.",
-        "source-added-later"));
-
-    public static ExpressionException NotLast(IReadOnlyList<string> sources) => new(Text(
-        $"These sources were added after the expressions: {string.Join("; ", sources)}. With MustBeLast this is an error.",
-        "move the call to the end, after the last source, or call it again there.",
-        "must-be-last")) { IsMistake = true };
-
-    public static ExpressionException ExpressionsMissing() => new(Text(
-        "This configuration cannot replace expressions: AddExpressions is missing.",
-        "call AddConfigurationExpressions on the host builder or AddExpressions on the configuration builder.",
-        "expressions-missing"));
-
-    public static ExpressionException NotTheRoot() => new(Text(
-        "VerifyExpressions got a part of a configuration.",
-        "call it on the root.",
-        "not-the-root"));
-
-    public static ExpressionException ExpressionInLaterSource(string key, string source) => InValue(
+    public static ExpressionException UnknownVariable(string key, string source, string? near, IReadOnlyList<string> known) => InValue(
         key,
         source,
-        "the value has an expression, but its source is added after the expressions, so it is not replaced.",
-        "add the source before the call of AddConfigurationExpressions, or call it again after the source.",
-        "later-source");
+        $"no expression uses this variable.{DidYouMean(near)} Known: {ListOf(known)}.",
+        "correct the name or remove the line.",
+        "unknown-variable");
 
-    public static ExpressionException LaterOverride(string key, string source) => InValue(
+    public static ExpressionException UnknownSetting(string key, string source, string? near, IReadOnlyList<string> known) => InValue(
         key,
         source,
-        "an expression reads this key, for example with config() or var(), "
-        + "but a source added after the expressions also has a value for it.",
-        "add the source before the call of AddConfigurationExpressions, or call it again after the source.",
-        "later-override");
-
-    public static ExpressionException ComputedLaterOverride(ErrorPlace place) => InExpression(
-        place,
-        "reads a key, but a source added after the expressions also has a value for that key.",
-        "add the source before the call of AddConfigurationExpressions, or call it again after the source.",
-        "later-override");
-
-    public static ExpressionException LaterPresetChoice(string key, string source) => InValue(
-        key,
-        source,
-        "this value chooses the preset, but a source added after the expressions also has a value for it.",
-        "add the source before the call of AddConfigurationExpressions, or call it again after the source.",
-        "later-override");
-
-    public static ExpressionException LaterPreset(string key, string source) => InValue(
-        key,
-        source,
-        "the chosen preset has values in a source that is added after the expressions, so they are not used.",
-        "add the source before the call of AddConfigurationExpressions, or call it again after the source; "
-        + "a later source can have the same keys outside of the presets.",
-        "later-source");
-
-    public static ArgumentException BadPresetKey(string key, string presets) => new(Text(
-        $"'{key}' cannot be the key that chooses the preset.",
-        $"use a key outside of the section {presets}, or call o.UsePresets() without a key.",
-        "preset-key"));
-
-    public static ArgumentException BadSectionName(string name) => new(Text(
-        $"'{name}' cannot be the section of the package, because it is empty or has an empty part.",
-        "use a name such as ContosoExpressions, or Contoso:Expressions for a section inside of another one.",
-        "section-name"));
-
-    public static ExpressionException SectionConflict(IReadOnlyList<string> names) => new(Text(
-        $"The extensions choose different sections for the package: {string.Join(", ", names)}.",
-        "set o.SectionName in the application; it wins over the extensions.",
-        "section-name"));
+        $"the package has no setting with this name.{DidYouMean(near)} Known: {ListOf(known)}.",
+        "correct the name or remove the line.",
+        "unknown-variable");
 
     public static ExpressionException PresetReadsItself(string key, string source) => InValue(
         key,
@@ -160,11 +43,10 @@ internal static class Errors
         "preset-key",
         isMistake: true);
 
-    public static ExpressionException UnknownPreset(string key, string source, string? name, IReadOnlyCollection<string> names) => InValue(
+    public static ExpressionException UnknownPreset(string key, string source, string? near, IReadOnlyList<string> names) => InValue(
         key,
         source,
-        $"{(name is null ? "the expression gives a name that no preset has" : $"there is no preset '{name}'")}. "
-        + $"Presets: {(names.Count == 0 ? "none" : string.Join(", ", names))}.",
+        $"no preset has the name in this value.{DidYouMean(near)} Presets: {ListOf(names)}.",
         "use one of these names, or add the preset to a source before the expressions; an empty value chooses none.",
         "unknown-preset",
         isMistake: true);
@@ -173,7 +55,7 @@ internal static class Errors
         key,
         source,
         $"the list of the preset is shorter ({length}) than the list below it ({lengthBelow}), and .NET would keep the rest.",
-        "write a list that is as long, or keep the list only in presets.",
+        $"write a list with {lengthBelow} values, or keep the list only in presets.",
         "preset-list");
 
     public static ExpressionException PresetEmpty(string key, string source) => InValue(
@@ -218,14 +100,14 @@ internal static class Errors
     public static ExpressionException CommandNotFound(string command) => InContext(new(
         $"the command '{command}' is not found.",
         "install it and add its folder to PATH, or use its absolute path; a .cmd or .bat file is not started.",
-        "command-not-found"));
+        CommandNotFoundCode));
 
     public static ExpressionException PermissionsUnknown(string command) => InContext(new(
         $"the command '{command}' was not started, because this version of .NET cannot read who may execute it.",
         "run the application on a supported version of .NET, or use the absolute path of the command.",
         "permissions-unknown"));
 
-    public static bool IsCommandNotFound(ExpressionException error) => error.Detail?.Anchor == "command-not-found";
+    public static bool IsCommandNotFound(ExpressionException error) => error.Detail?.Code == CommandNotFoundCode;
 
     public static ExpressionException Syntax(string key, string source, SyntaxError error) => InValue(
         key,
@@ -297,7 +179,7 @@ internal static class Errors
     public static ExpressionException ArgumentCount(ErrorPlace place, int expected, int actual) => InExpression(
         place,
         $"has the wrong number of arguments: {actual}. The function takes {expected}.",
-        "change the arguments; quote one that has a comma.",
+        $"write {expected}; quote an argument that has a comma, like 'a, b'.",
         "argument-count");
 
     public static ExpressionException NoValue(ErrorPlace place) => InExpression(
@@ -306,9 +188,9 @@ internal static class Errors
         "set the value where the function reads it, or add a fallback with ??.",
         "no-value");
 
-    public static ExpressionException KeyNotSet(ErrorPlace place, string key) => InExpression(
+    public static ExpressionException KeyNotSet(ErrorPlace place, string key, string? description) => InExpression(
         place,
-        $"has no value: the key {key} is not set.",
+        $"has no value: the key {key} is not set.{(description is null ? "" : $" It is: {description.TrimEnd().TrimEnd('.')}.")}",
         $"add {key} to a configuration source, or add a fallback with ??.",
         "no-value");
 
@@ -328,7 +210,7 @@ internal static class Errors
         place,
         $"failed in its format '{format}' with {exceptionType}.",
         "debug the format; the message of the exception is not shown, because it can contain a secret.",
-        FormatAnchor);
+        FormatCode);
 
     public static ExpressionException EmptySlug() => InFormat(
         "the value has no ASCII letter or digit.",
@@ -343,7 +225,7 @@ internal static class Errors
         "correct the value where the function reads it, or remove the format when the value is plain text.");
 
     public static ExpressionException FailedInContext(ErrorPlace place, string part, ErrorDetail detail) =>
-        InExpression(place, $"failed{part}: {detail.Problem}", detail.Fix, detail.Anchor);
+        InExpression(place, $"failed{part}: {detail.Problem}", detail.Fix, detail.Code);
 
     public static ExpressionException TookTooLong(ErrorPlace place, string part, TimeSpan limit) => InExpression(
         place,
@@ -366,34 +248,41 @@ internal static class Errors
         "reads-itself",
         isMistake: true);
 
-    public static string LinkTo(string anchor) => Page + anchor;
+    public static string LinkTo(string code) => Page + code;
+
+    public static string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
 
     private static ExpressionException InContext(ErrorDetail detail) =>
-        new(Text($"The function failed: {detail.Problem}", detail.Fix, detail.Anchor)) { Detail = detail };
+        new(new Mistake(detail.Code, null, null, Text($"The function failed: {detail.Problem}", detail.Fix, detail.Code))) { Detail = detail };
 
     private static ExpressionException InFormat(string problem, string fix) =>
-        new(Text($"The format failed: {problem}", fix, FormatAnchor)) { Detail = new(problem, fix, FormatAnchor) };
+        new(new Mistake(FormatCode, null, null, Text($"The format failed: {problem}", fix, FormatCode)))
+        {
+            Detail = new(problem, fix, FormatCode),
+        };
 
     private static ExpressionException InExpression(
         ErrorPlace place,
         string problem,
         string fix,
-        string anchor,
+        string code,
         bool isMistake = false) =>
-        InValue(place.Key, place.Source, $"{place.Expression} {problem}", fix, anchor, isMistake);
+        InValue(place.Key, place.Source, $"{place.Expression} {problem}", fix, code, isMistake);
 
     private static ExpressionException InValue(
         string key,
         string source,
         string problem,
         string fix,
-        string anchor,
+        string code,
         bool isMistake = false) =>
-        new(Text($"{key}: {problem} Source: {source}.", fix, anchor), key) { IsMistake = isMistake };
+        new(new Mistake(code, key, source, Text($"{key}: {problem} Source: {source}.", fix, code))) { IsMistake = isMistake };
 
-    public static string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
+    private static string DidYouMean(string? near) => near is null ? "" : $" Did you mean {near}?";
 
-    private static string SwitchOff(string switchName) => $"o.{switchName} = false";
+    private static string ListOf(IReadOnlyList<string> names) => names.Count == 0 ? "none" : string.Join(", ", names);
 
-    private static string Text(string problem, string fix, string anchor) => $"{problem} Fix: {fix} Docs: {LinkTo(anchor)}";
+    // One mistake is one line, also when an author or an argument has a line break.
+    private static string Text(string problem, string fix, string code) =>
+        string.Join(" ", $"{problem} Fix: {fix} Docs: {LinkTo(code)}".Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
 }

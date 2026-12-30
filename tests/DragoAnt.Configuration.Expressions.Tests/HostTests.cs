@@ -93,6 +93,21 @@ public abstract class HostTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_typo_stops_the_start_and_is_one_critical_entry_in_the_log_of_the_host()
+    {
+        var log = new RecordingLoggerProvider();
+        Create("Development", """{"Db":"~{var(Server)}","ConfigurationExpressions":{"Vars":{"Server":"db1","Srver":"db2"}}}""");
+        AddStand();
+        AddServices(services => services.AddLogging(logging => logging.AddProvider(log)));
+
+        var error = await FailStart();
+
+        error.Keys.Should().Equal("ConfigurationExpressions:Vars:Srver");
+        error.Message.Should().Contain("Did you mean Server?").And.Contain("appsettings.json").And.NotContain("db2");
+        log.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Critical).Which.Text.Should().Be(error.Message);
+    }
+
+    [Fact]
     public async Task In_production_an_environment_variable_can_replace_an_expression()
     {
         var key = $"Contoso{Guid.NewGuid():N}";

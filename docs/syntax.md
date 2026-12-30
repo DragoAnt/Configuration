@@ -152,9 +152,77 @@ Console.WriteLine(configuration["Main"]);
 
 - All rules of `config` count for `var` too.
 - An empty name is an [error](errors.md#empty-variable-name).
-- A variable is a normal key. The start of the host checks it, also when nobody uses it.
+- A variable is a normal key, so the start of the host checks its value too.
+- A variable that nobody uses is an error, see [Check of the names](#check-of-the-names).
 
 [Write a value once](quickstart.md#write-a-value-once) shows it with a password and a change for one machine.
+
+## Declare a variable
+
+When your code reads a variable, or when it needs a default, declare it with `AddVar`:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Main", "Server=~{var(Db:Host)};Database=retail")])
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .AddVar("Db:Host", "the server of the database", "localhost")
+        .AddVar("Region", "the region of the reports"))
+    .Build();
+
+Console.WriteLine(configuration["Main"]);
+// Server=localhost;Database=retail
+Console.WriteLine(configuration["ConfigurationExpressions:Vars:Db:Host"]);
+// localhost
+```
+
+- The default counts when no source has the variable. Every source and every chosen preset wins over it. A default can have an expression.
+- Without a default the variable has no value until a source sets it. This is an error only when an expression uses it, and the error shows the description.
+- The name is a configuration key without the section, so `Db:Host` is allowed. `WithSchema` and `Rename` do not change it.
+- Two declarations of the same name are a [name conflict](errors.md#name-conflict).
+- An [extension](extensions.md#declare-a-variable) can declare variables too.
+
+## Check of the names
+
+.NET ignores a key with a typo. So the start of a host and `VerifyExpressions()` compare the names in the [section of the package](#the-section-of-the-package) with the known ones:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection(
+    [
+        new("Api", "https://api.~{var(Domain)}"),
+        new("ConfigurationExpressions:Vars:Domain", "contoso.example"),
+        new("ConfigurationExpressions:Vars:Domian", "localhost"),
+    ])
+    .AddExpressions(ExpressionMode.Expand, _ => { })
+    .Build();
+
+try
+{
+    configuration.VerifyExpressions();
+}
+catch (ExpressionException error)
+{
+    Console.WriteLine(error.Message);
+    // ConfigurationExpressions:Vars:Domian: no expression uses this variable. Did you mean Domain? Known: Domain. Source: MemoryConfigurationProvider. Fix: correct the name or remove the line. Docs: https://dragoant.github.io/Configuration/errors/#unknown-variable
+}
+```
+
+| Name | Error |
+| --- | --- |
+| a variable that an expression uses, but nobody sets | [No value](errors.md#no-value) |
+| a variable that is set, but no expression uses it and nobody declared it | [Unknown variable](errors.md#unknown-variable) |
+| a key directly in the section that the package does not know, such as `Var` | [Unknown variable](errors.md#unknown-variable) |
+
+- **What counts as used:** every expression in every source, on both sides of `??`, and in all presets, also in those that are not chosen.
+- **A computed name,** such as `~{var(~{branch})}`, can be any variable. Then unused variables are not looked for, and the [log](logging.md#entries) says so once. The keys directly in the section are still checked.
+- **In an environment that is not local** unused variables are not looked for, because the files with the expressions are often not there. The keys directly in the section are checked everywhere.
+- **For applications that share one `secrets.json`,** set `o.AllowUnusedVars = true`. Then a variable of another application is no error, but a typo is not found either.
 
 ## The section of the package
 

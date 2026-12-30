@@ -27,21 +27,27 @@ internal sealed record FormatEntry(string Name, string Owner, ExpressionExtensio
     public string? SwitchedOffBy => Extension is BuiltInFormats { IsOn: false } group ? group.Switch : null;
 }
 
-internal readonly record struct StagedStart(int Functions, int Fallbacks, int Formats);
+internal readonly record struct StagedStart(int Functions, int Fallbacks, int Formats, int Variables);
 
 internal sealed class FunctionRegistry
 {
     private readonly Dictionary<string, FunctionEntry> _functions = new(StringComparer.Ordinal);
     private readonly List<FormatEntry> _formats = [];
+    private readonly Dictionary<string, VariableEntry> _variables = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(Type, string?), ExpressionExtension> _extensions = [];
 
     private readonly List<FunctionEntry> _stagedFunctions = [];
     private readonly List<FallbackEntry> _stagedFallbacks = [];
     private readonly List<FormatEntry> _stagedFormats = [];
+    private readonly List<VariableEntry> _stagedVariables = [];
     private readonly List<(Type, string?)> _stagedExtensions = [];
     private int _depth;
 
     public IReadOnlyCollection<ExpressionExtension> Extensions => _extensions.Values;
+
+    public IReadOnlyCollection<VariableEntry> Variables => _variables.Values;
+
+    public VariableEntry? FindVariable(string name) => _variables.GetValueOrDefault(name);
 
     public bool TryGet(string name, [MaybeNullWhen(false)] out FunctionEntry entry) =>
         _functions.TryGetValue(name, out entry);
@@ -61,7 +67,7 @@ internal sealed class FunctionRegistry
     // Names are added only when the outermost scope ends, so one error has all conflicts and nothing is half done.
     public void Scope(Action<StagedStart> register)
     {
-        var start = new StagedStart(_stagedFunctions.Count, _stagedFallbacks.Count, _stagedFormats.Count);
+        var start = new StagedStart(_stagedFunctions.Count, _stagedFallbacks.Count, _stagedFormats.Count, _stagedVariables.Count);
         var extensions = _stagedExtensions.Count;
         _depth++;
         try
@@ -78,6 +84,7 @@ internal sealed class FunctionRegistry
             Truncate(_stagedFunctions, start.Functions);
             Truncate(_stagedFallbacks, start.Fallbacks);
             Truncate(_stagedFormats, start.Formats);
+            Truncate(_stagedVariables, start.Variables);
             throw;
         }
         finally
@@ -92,6 +99,8 @@ internal sealed class FunctionRegistry
     public void AddFallback(FallbackEntry entry) => _stagedFallbacks.Add(entry);
 
     public void AddFormat(FormatEntry entry) => _stagedFormats.Add(entry);
+
+    public void AddVariable(VariableEntry entry) => _stagedVariables.Add(entry);
 
     public void AddSchema(StagedStart start, string schema) => ChangeFunctionNames(start, name => $"{schema}:{name}");
 
@@ -135,15 +144,7 @@ internal sealed class FunctionRegistry
 
     private void Commit()
     {
-        var formats = FormatConflicts();
-        List<string> conflicts =
-        [
-            .. FunctionConflicts(),
-            .. FallbackConflicts(),
-            .. formats.Select(same => $"format '{same.Key}' is used by {string.Join(" and ", same.Select(format => format.Owner))}"),
-        ];
-        if (conflicts.Count > 0)
-            throw Errors.NameConflicts(conflicts, SwitchesOf(formats));
+        ThrowConflicts();
         foreach (var fallback in _stagedFallbacks)
             CheckFallback(fallback);
 
@@ -152,9 +153,29 @@ internal sealed class FunctionRegistry
         foreach (var fallback in _stagedFallbacks)
             _functions[fallback.Name] = _functions[fallback.Name] with { Fallback = fallback };
         _formats.AddRange(_stagedFormats);
+        foreach (var variable in _stagedVariables)
+            _variables.Add(variable.Name, variable);
         _stagedFunctions.Clear();
         _stagedFallbacks.Clear();
         _stagedFormats.Clear();
+        _stagedVariables.Clear();
+    }
+
+    private void ThrowConflicts()
+    {
+        var formats = FormatConflicts();
+        List<string> functions = [.. FunctionConflicts()];
+        List<string> fallbacks = [.. FallbackConflicts()];
+        List<string> variables = [.. VariableConflicts()];
+        if (formats.Count + functions.Count + fallbacks.Count + variables.Count == 0)
+            return;
+
+        throw Errors.NameConflicts(
+            functions,
+            fallbacks,
+            [.. formats.Select(same => $"format '{same.Key}' is used by {string.Join(" and ", same.Select(format => format.Owner))}")],
+            variables,
+            SwitchesOf(formats));
     }
 
     private void CheckFallback(FallbackEntry fallback)
@@ -180,6 +201,12 @@ internal sealed class FunctionRegistry
         let all = _functions.GetValueOrDefault(staged.Key)?.Fallback is { } added ? owners.Prepend(added.Owner) : owners
         where all.Skip(1).Any()
         select $"fallback '{staged.Key}' is used by {string.Join(" and ", all)}";
+
+    private IEnumerable<string> VariableConflicts() =>
+        from staged in _stagedVariables.GroupBy(variable => variable.Name, StringComparer.OrdinalIgnoreCase)
+        let all = FindVariable(staged.Key) is { } added ? staged.Prepend(added) : staged
+        where all.Skip(1).Any()
+        select $"variable '{all.First().Name}' is declared by {string.Join(" and ", all.Select(variable => variable.Owner))}";
 
     // All formats and not only the new ones: a second call can switch a group on again.
     private List<IGrouping<string, FormatEntry>> FormatConflicts() =>

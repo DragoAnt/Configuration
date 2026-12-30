@@ -29,12 +29,30 @@ Expressions were replaced in 2 values. Functions ran 2 times and took 813 ms.
 | Warning | 3 | a fallback replaced a failure | key, expression, which fallback, why |
 | Warning | 4 | the log has too many entries | which entries are not written any more |
 | Error | 5 | a source was added after the expressions, with [`o.MustBeLast`](builder.md#must-be-last) | each later source, and how to fix it |
+| Critical | 6 | a mistake stops the start of the host | all mistakes, with the text of the exception |
+| Information | 7 | an expression computes the name of a variable, so [unused variables](syntax.md#check-of-the-names) are not looked for | the key of the first such expression |
 
 - Each expression is logged once for each key.
 - An entry without a time used a result that was already there.
 - At most 10,000 replaced expressions and 1,000 fallback warnings are written.
-- A mistake is an exception, and the library does not log it. The only one with a line in the log is the entry 5. With `ConfigurationBuilder` its error comes from `Build`, before the host has a log, so there you see the line only with `o.LoggerFactory`.
 - Configuration is read before logging exists. The entries wait in memory and are written when the host starts. Later entries are written at once.
+
+## A failed start
+
+When the check at the start finds mistakes, it writes one entry with the level `Critical` and then throws. The text is the text of the exception, one line for each mistake. A structured log also gets the parts:
+
+| Property | What it has |
+| --- | --- |
+| `Count` | the number of mistakes |
+| `Code1`, `Code2`, ... | the [id of the mistake](errors.md#read-an-error), such as `no-value` |
+| `Key1`, `Key2`, ... | the configuration key; null when the mistake is not in a value |
+| `Source1`, `Source2`, ... | the source with the text; null when there is none |
+| `Docs1`, `Docs2`, ... | the link to the section of the error |
+
+- The entry has no value, no result and no quoted argument.
+- An error in the registration, or one that comes from `Build` of the host, comes before there is a log. Then only the exception has the text. This is often so with `o.MustBeLast`. With `ConfigurationBuilder` you see its entry 5 only with `o.LoggerFactory`.
+- An error at a later read is only an exception.
+- `VerifyExpressions()` only throws. It does not write the entry 6.
 
 ## Results
 

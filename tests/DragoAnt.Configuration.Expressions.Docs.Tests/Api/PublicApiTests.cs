@@ -78,4 +78,10 @@ public sealed class PublicApiTests
         ErrorTexts.ByMethod.Should().NotBeEmpty().And.OnlyContain(error => ErrorTexts.HasFixAndLink(error.Value));
         ErrorTexts.Anchors.Should().Contain(["syntax", "no-value", "later-source"]);
     }
+
+    [Fact]
+    public void Every_error_has_a_code_that_is_the_anchor_of_its_link() => ErrorTexts.WithWrongCode.Should().BeEmpty();
+
+    [Fact]
+    public void Every_error_is_one_line() => ErrorTexts.ByMethod.Values.Should().NotContain(text => text.Contains('\n'));
 }

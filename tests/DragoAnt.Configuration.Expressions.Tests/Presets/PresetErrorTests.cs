@@ -35,7 +35,7 @@ public sealed class ManagerPresetErrorTests() : PresetErrorTests(new Configurati
 public abstract class PresetErrorTests(IConfigurationBuilder builder) : PresetTestBase(builder)
 {
     [Fact]
-    public void An_unknown_name_is_one_error_that_lists_the_names()
+    public void An_unknown_name_is_one_error_that_lists_the_names_and_does_not_show_the_value()
     {
         Builder.AddJsonFile(WriteJson("""{"A":"a","B":"b","Preset":"stgae","ConfigurationExpressions:Presets":{"stage":{},"feature":{"A":"f"}}}"""));
         AddJson("""{"ConfigurationExpressions:Presets":{"mine":{"A":"m"}}}""");
@@ -44,7 +44,8 @@ public abstract class PresetErrorTests(IConfigurationBuilder builder) : PresetTe
         foreach (var error in new[] { FailVerify(root), Fail(root, "A"), Fail(root, "Missing"), Fail(() => root.GetChildren().ToList()) })
         {
             error.Keys.Should().Equal("Preset");
-            error.Message.Should().StartWith("Preset: ").And.Contain("'stgae'").And.Contain("feature, mine, stage").And
+            error.Message.Should().StartWith("Preset: no preset has the name in this value. Did you mean stage? Presets: feature, mine, stage.").And
+                .NotContain("stgae").And
                 .Contain("appsettings.json").And.EndWith("#unknown-preset").And.NotContain(Environment.NewLine);
         }
 

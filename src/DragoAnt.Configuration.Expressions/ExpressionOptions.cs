@@ -11,7 +11,7 @@ namespace DragoAnt.Configuration.Expressions;
 /// <see href="https://dragoant.github.io/Configuration/functions/#add-a-function"/>
 /// </remarks>
 /// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
-public sealed class ExpressionOptions
+public sealed partial class ExpressionOptions
 {
     private string? _schema;
     private string? _sectionName;
@@ -98,6 +98,14 @@ public sealed class ExpressionOptions
     /// <example><code>o.MustBeLast = true;</code></example>
     public bool MustBeLast { get; set; }
 
+    /// <summary>Allows variables that no expression uses and nobody declared; false by default, so each of them is an error.</summary>
+    /// <remarks>
+    /// Set it when several applications share one <c>secrets.json</c>. An unknown key directly in the section of the package stays an error:
+    /// <see href="https://dragoant.github.io/Configuration/syntax/#check-of-the-names"/>
+    /// </remarks>
+    /// <example><code>o.AllowUnusedVars = true;</code></example>
+    public bool AllowUnusedVars { get; set; }
+
     /// <summary>The section with everything that the package reads: <c>ConfigurationExpressions</c> by default.</summary>
     /// <remarks>
     /// It has the variables, the presets, the choice of a preset and the branch. A name with <c>:</c> is a section inside of another one.
@@ -120,6 +128,9 @@ public sealed class ExpressionOptions
 
     /// <summary>The section that counts since the last call that added expressions.</summary>
     internal PackageSection Section { get; private set; } = new(PackageSection.DefaultName);
+
+    /// <summary>The defaults of the variables since the last call that added expressions.</summary>
+    internal VariableDefaults Defaults { get; private set; } = new(new(PackageSection.DefaultName), []);
 
     internal FunctionRegistry Registry { get; } = new();
 
@@ -381,111 +392,17 @@ public sealed class ExpressionOptions
         return this;
     }
 
-    internal bool IsLocal(string environmentName) =>
-        ExpandsEverywhere || LocalEnvironments.Contains(environmentName);
-
-    internal void Apply(Action<ExpressionOptions> configure)
+    /// <summary>Declares a variable that code reads, so that the check of the names knows it.</summary>
+    /// <remarks>
+    /// The value is in the section <c>Vars</c> of the package. The default counts when no source has the variable, also for <c>~{var(...)}</c>.
+    /// The description is shown when the value is missing. A name with <c>:</c> is allowed, <see cref="WithSchema"/> does not change it,
+    /// and a second declaration of the same name is an error:
+    /// <see href="https://dragoant.github.io/Configuration/syntax/#declare-a-variable"/>
+    /// </remarks>
+    /// <example><code>o.AddVar("Db:Host", "the server of the database", "localhost");</code></example>
+    public ExpressionOptions AddVar(string name, string description, string? defaultValue = null)
     {
-        var (contentRoot, commandTimeout, expandsEverywhere) = (ContentRoot, CommandTimeout, ExpandsEverywhere);
-        var (loggerFactory, sectionName) = (LoggerFactory, _sectionName);
-        var (usesPresets, presetKey) = (_usesPresets, _presetKey);
-        var (textFormats, escapeFormats, mustBeLast) = (TextFormats, EscapeFormats, MustBeLast);
-        string[] localEnvironments = [.. LocalEnvironments];
-        var extensions = Registry.Extensions
-            .Select(extension => (extension, extension.CommandTimeout, extension.FallbackOnFailure))
-            .ToList();
-        _isApplying = true;
-        try
-        {
-            PackageSection? section = null;
-            Registry.Scope(_ =>
-            {
-                configure(this);
-                section = SectionChoice.Choose(_sectionName, Registry, _presetKey);
-            });
-            Section = section!;
-        }
-        catch
-        {
-            (ContentRoot, CommandTimeout, ExpandsEverywhere) = (contentRoot, commandTimeout, expandsEverywhere);
-            (LoggerFactory, _sectionName) = (loggerFactory, sectionName);
-            (_usesPresets, _presetKey) = (usesPresets, presetKey);
-            (TextFormats, EscapeFormats, MustBeLast) = (textFormats, escapeFormats, mustBeLast);
-            LocalEnvironments.Clear();
-            LocalEnvironments.UnionWith(localEnvironments);
-            foreach (var (extension, timeout, fallbackOnFailure) in extensions)
-                (extension.CommandTimeout, extension.FallbackOnFailure) = (timeout, fallbackOnFailure);
-            throw;
-        }
-        finally
-        {
-            _isApplying = false;
-        }
-    }
-
-    internal static TimeSpan CheckTimeout(TimeSpan time) =>
-        time > TimeSpan.Zero && time.TotalMilliseconds <= int.MaxValue ? time : throw Errors.BadTimeout();
-
-    internal void Add(
-        string name,
-        int? argumentCount,
-        string owner,
-        object extensionKey,
-        Func<ExpressionContext, IReadOnlyList<string>, string?> invoke)
-    {
-        RequireFunctionName(name);
-        Registry.Scope(_ => Registry.Add(new(name, owner, argumentCount, extensionKey, invoke)));
-    }
-
-    internal void AddFallback(FallbackEntry entry)
-    {
-        RequireFunctionName(entry.Name);
-        Registry.Scope(_ => Registry.AddFallback(entry));
-    }
-
-    internal void AddFormat(FormatEntry entry)
-    {
-        RequireWord(entry.Name);
-        Registry.Scope(_ => Registry.AddFormat(entry));
-    }
-
-    private T Group<T>()
-        where T : BuiltInFormats => (T)Registry.FindExtension(typeof(T), null)!;
-
-    private ExpressionOptions AddDirect(
-        Delegate func,
-        string name,
-        int? argumentCount,
-        Func<ExpressionContext, IReadOnlyList<string>, string?> invoke)
-    {
-        Add(name, argumentCount, Owner(nameof(AddFunc), func), new object(), invoke);
+        AddVariable(new(name, description, defaultValue, nameof(AddVar)));
         return this;
-    }
-
-    private ExpressionOptions AddDirectFallback(
-        Delegate fallback,
-        string name,
-        int? argumentCount,
-        Func<ExpressionContext, IReadOnlyList<string>, string?> invoke)
-    {
-        AddFallback(new FallbackEntry(name, Owner(nameof(AddFallback), fallback), argumentCount, null, invoke));
-        return this;
-    }
-
-    private static string Owner(string method, Delegate added) =>
-        $"{method} in {added.Method.Module.Assembly.GetName().Name}";
-
-    private static void RequireWord(string name)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-        if (!Names.IsValid(name))
-            throw Errors.BadName(name);
-    }
-
-    private static void RequireFunctionName(string name)
-    {
-        RequireWord(name);
-        if (Names.IsReserved(name))
-            throw Errors.ReservedName(name);
     }
 }

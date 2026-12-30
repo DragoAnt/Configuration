@@ -6,7 +6,14 @@ Every error ends with `Fix:` and `Docs:`. The last part of the `Docs:` link is a
 Main: ~{stand} has no value. Source: MemoryConfigurationProvider. Fix: set the value where the function reads it, or add a fallback with ??. Docs: https://dragoant.github.io/Configuration/errors/#no-value
 ```
 
-An error in a value starts with the key and names the source. `ExpressionException.Keys` has the keys. At the start of a host all errors come in one exception, one line for each.
+An error in a value starts with the key and names the source. At the start of a host all errors come in one exception, one line for each, and in one entry of the log with the level `Critical` and the id 6.
+
+In code, do not parse the text:
+
+- `ExpressionException.Code` is the heading here, such as `no-value`. With several mistakes it is the one of the first.
+- `ExpressionException.Mistakes` has `Code`, `Key` and `Message` of each mistake, and `Keys` has the keys.
+- The entry of the log has the properties `Count`, `Code1`, `Key1`, `Source1`, `Docs1`, then `Code2` and so on.
+- `bad-name`, `command-timeout`, `section-name` and `preset-key` can be an `ArgumentException`, with the same id in `error.Data["Code"]`.
 
 An error never shows a result, a quoted argument, a fallback, or the message of an exception from a function: it shows `***` or only the type. For a text that is wrong or unknown it shows only the position, counted from 0, because that text can be a part of a password. Open the file at the key to see it.
 
@@ -31,6 +38,12 @@ The function takes another number of arguments. **Fix:** change them. An argumen
 ### no-value
 
 The function ran and there is nothing: a missing variable, file or entry, or no branch. **Fix:** add the value where the function reads it, or write `??` with a fallback. A missing value inside an argument needs its own `??` there. For `config` and `var` the error names the key to add: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`.
+
+### unknown-variable
+
+A variable in `ConfigurationExpressions:Vars` is set, but no expression in any source or preset uses it, and no code declares it. **Fix:** when the error says `Did you mean`, correct the name in the file after `Source:`. When code reads the variable, declare it with `o.AddVar(name, description)`. When nothing uses it, remove the line. Ask before you set `o.AllowUnusedVars = true`: it is for applications that share one `secrets.json`.
+
+`the package has no setting with this name` is about a key directly in the section, such as `Var`. **Fix:** write `Vars`, `Presets`, `Preset` or `GitBranch`, or move the setting out of the section. The switch does not allow it.
 
 ### empty-variable-name
 
@@ -90,7 +103,7 @@ A relative path, the git repository or a started command needs the folder of the
 
 ### unknown-preset
 
-The key that chooses the preset, `ConfigurationExpressions:Preset` or the one in `UsePresets(key)`, has a name that is not in `ConfigurationExpressions:Presets`. The error lists the names. **Fix:** use one of them, or leave the value empty for no preset.
+The key that chooses the preset, `ConfigurationExpressions:Preset` or the one in `UsePresets(key)`, has a name that is not in `ConfigurationExpressions:Presets`. The error lists the names, but does not show the wrong one. **Fix:** use one of them, or leave the value empty for no preset.
 
 ### preset-key
 
@@ -136,7 +149,7 @@ These errors come from the call that adds the functions. That call then changes 
 
 ### name-conflict
 
-A name is already used. The error lists every conflict and who has each name. **Fix:** put the second registration inside `o.WithSchema("co", x => ...)` or `o.Rename("name", "new-name", x => ...)`. A schema does not change a format, but `Rename` does. For a standard format such as `slug` the error names the switch of its group, `o.TextFormats = false` or `o.EscapeFormats = false`: prefer another name for your format. Keep one fallback for each function. When the same company method is called twice, delete one call.
+A name is already used. The error lists every conflict and who has each name. **Fix:** put the second registration inside `o.WithSchema("co", x => ...)` or `o.Rename("name", "new-name", x => ...)`. A schema does not change a format, but `Rename` does. For a standard format such as `slug` the error names the switch of its group, `o.TextFormats = false` or `o.EscapeFormats = false`: prefer another name for your format. Keep one fallback for each function. When the same company method is called twice, delete one call. For a variable keep one `o.AddVar`: a schema and `Rename` do not change its name.
 
 ### reserved-name
 
@@ -144,7 +157,7 @@ A name is already used. The error lists every conflict and who has each name. **
 
 ### bad-name
 
-A name of a function, a format or a schema has something else than the letters `a` to `z`, digits and single `-` between them. **Fix:** take the name that the error suggests, `short-name` for `short_name`, and change it in the values too. Do not write a schema into the name, use `WithSchema`.
+A name of a function, a format or a schema has something else than the letters `a` to `z`, digits and single `-` between them. **Fix:** take the name that the error suggests, `short-name` for `short_name`, and change it in the values too. Do not write a schema into the name, use `WithSchema`. The name in `o.AddVar` is a configuration key, so `Db:Host` is allowed, but not an empty name or `Db::Host`.
 
 ### schema-in-schema
 

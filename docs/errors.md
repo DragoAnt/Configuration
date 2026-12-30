@@ -21,13 +21,24 @@ catch (ExpressionException error)
 {
     Console.WriteLine(error.Message);
     // Database: ~{stand} has no value. Source: MemoryConfigurationProvider. Fix: set the value where the function reads it, or add a fallback with ??. Docs: https://dragoant.github.io/Configuration/errors/#no-value
+    Console.WriteLine(error.Code);
+    // no-value
 }
 ```
 
-- The error starts with the key. **Source** is the configuration source that has the text.
-- The type is `ExpressionException`. `error.Keys` has the keys; it is empty when the registration is wrong. A few mistakes in the arguments of a call have another type: [Bad name](#bad-name), [Command timeout](#command-timeout), [Section name](#section-name) and [Preset key](#preset-key).
-- On a host, one exception has all mistakes, one in each line.
-- An error cannot be switched off.
+- The error starts with the key. **Source** is the configuration source that has the text. The text after **Fix** can be done as it is written.
+- On a host, one exception has all mistakes, one in each line. The [log](logging.md#entries) has the same text in one entry with the level `Critical`.
+- An error cannot be switched off. Only for [unused variables](#unknown-variable) there is a switch.
+
+**For a program or an agent**, the type `ExpressionException` has the same without the text around it:
+
+| Member | What it has |
+| --- | --- |
+| `Code` | the id of the mistake, which is also the last part of the link, such as `no-value`. It stays the same when the text changes. With several mistakes it is the id of the first one. |
+| `Mistakes` | every mistake with `Code`, `Key` and `Message`. `Key` is null when the mistake is in a call and not in a value. |
+| `Keys` | the keys with a mistake. It is empty when the registration is wrong. |
+
+A few mistakes in the arguments of a call are an `ArgumentException` of .NET: [Bad name](#bad-name), [Command timeout](#command-timeout), [Section name](#section-name) and [Preset key](#preset-key). They have the id in `error.Data["Code"]`.
 
 **What an error hides.** A quoted argument and a fallback are shown as `***`. For a wrong text or an unknown name you see only the position, because the text can be a part of a real password. The position counts from 0. A result and the message of another exception are never shown.
 
@@ -42,6 +53,8 @@ Two functions, two formats or two fallbacks have the same name. The error lists 
 **Or:** change one name with `o.Rename("stand", "co-stand", x => x.AddContoso())`. This also works for a format, and a schema does not. Keep one fallback for each function. See [Schemas](functions.md#schemas).
 
 **For a standard format,** such as `slug`, the error says `'slug' is used by TextFormats`. Give your format another name, or remove the group with the switch in the error: `o.TextFormats = false` or `o.EscapeFormats = false`. See [Switch the standard formats off](formats.md#switch-the-standard-formats-off).
+
+**For a variable,** keep one `o.AddVar`. A schema and `Rename` do not change the name of a variable. See [Declare a variable](syntax.md#declare-a-variable).
 
 ## Fallback unknown
 
@@ -84,6 +97,8 @@ A name of a function, a format or a schema breaks this rule, for example with a 
 **Fix:** use the name that the error suggests, and write it in the values too.
 
 **Or:** for a name with `:`, use [`WithSchema`](functions.md#schemas).
+
+The name of a variable in `o.AddVar` is a configuration key, so `Db:Host` and `DB_NAME` are allowed there. It is wrong only when it is empty or has an empty part, such as `Db::Host`.
 
 ## Command timeout
 
@@ -191,9 +206,9 @@ The key that chooses the [preset](presets.md) has the same error.
 
 ## Unknown preset
 
-`ConfigurationExpressions:Preset: there is no preset 'stgae'. Presets: feature, stage.`
+`ConfigurationExpressions:Preset: no preset has the name in this value. Did you mean stage? Presets: feature, stage.`
 
-The key that chooses the preset has a name that is not in the section `ConfigurationExpressions:Presets`. Every read is then an error. When an expression gave the name, the name is not shown.
+The key that chooses the preset has a name that is not in the section `ConfigurationExpressions:Presets`. Every read is then an error. The wrong name is not shown, because an error never shows a value.
 
 **Fix:** use one of the names in the error. An empty value chooses no preset.
 
@@ -355,7 +370,19 @@ The function has nothing for these arguments. For example, the environment varia
 
 An error for an inner expression names the inner one. Give it its own `??`.
 
-For `config` and `var` the error names the missing key: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`. Add this key to a configuration source. With another [section name](syntax.md#the-section-of-the-package) the error shows that one.
+For `config` and `var` the error names the missing key: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`. Add this key to a configuration source. With another [section name](syntax.md#the-section-of-the-package) the error shows that one. When the code [declares the variable](syntax.md#declare-a-variable), the error also shows its description.
+
+## Unknown variable
+
+`ConfigurationExpressions:Vars:local-postgre-server: no expression uses this variable. Did you mean local-postgres-server? Known: local-mssql-server, local-postgres-server.`
+
+The file sets a variable, but no expression uses it and no code declares it. Often it is a typo: the real variable then keeps its old value, and nobody sees why. The start of the host and `VerifyExpressions()` find it, also inside of a preset.
+
+**Fix:** correct the name, or remove the line. **Source** has the file.
+
+**Or:** when your code reads the variable, declare it with [`o.AddVar`](syntax.md#declare-a-variable). When several applications share one `secrets.json`, set [`o.AllowUnusedVars = true`](syntax.md#check-of-the-names).
+
+A second text is `the package has no setting with this name`: a key directly in the section is wrong, such as `ConfigurationExpressions:Var`. The package knows `Vars`, `Presets`, `Preset` and `GitBranch`. `AllowUnusedVars` does not allow this one. Move your own settings to another section.
 
 ## Empty variable name
 

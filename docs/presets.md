@@ -49,7 +49,7 @@ On a host, write `builder.AddConfigurationExpressions(o => o.UsePresets())`.
 - A key that exists only in the preset appears too, also in a section and in options.
 - An empty value or `null` in a preset replaces the value below it.
 - Presets with plain values work in every environment. An expression in a preset is replaced only in a [local environment](environments.md).
-- The other presets are not checked, and their functions do not run. A read of `ConfigurationExpressions:Presets:...` gives the raw text.
+- The values of the other presets are not checked, and their functions do not run. Only the [names of their variables](syntax.md#check-of-the-names) are compared with the known ones. A read of `ConfigurationExpressions:Presets:...` gives the raw text.
 - With another [section name](syntax.md#the-section-of-the-package), all these keys are in that section.
 
 ## Who wins
@@ -125,6 +125,7 @@ A new preset in `secrets.json` works too.
 | Mistake | Error |
 | --- | --- |
 | the name does not exist | [Unknown preset](errors.md#unknown-preset), with all names |
+| a variable in a preset has a typo in its name | [Unknown variable](errors.md#unknown-variable), also when the preset is not chosen |
 | a list over a longer list, or `null` over a section | [Preset list](errors.md#preset-list) |
 | the key that chooses reads the preset | [Preset key](errors.md#preset-key) |
 | `config(...)` reads an expression inside a preset | [Preset text](errors.md#preset-text) |

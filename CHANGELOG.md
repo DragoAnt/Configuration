@@ -29,6 +29,11 @@ New and fixed:
 - `~{ticket}` in the Git extension gives the id of the task in the branch, and the formats `lower` and `upper` change its letters. Your own function `ticket` next to `GitExtension` is now a name conflict: rename or remove it.
 - An expression can have up to 8 formats, such as `~{ticket | lower | conn}`, and the new formats are `slug`, `base64`, `unbase64` and `trim`. Your own format with the name of one of these six new formats is now a name conflict: rename it, or set `o.TextFormats = false`.
 - `UsePresets()` lays one named section of `ConfigurationExpressions:Presets` over the other values, and `~{preset}` gives its name. The key `ConfigurationExpressions:Preset` chooses it, or another key with `UsePresets(key)`.
+- A variable that no expression uses, and an unknown key in the section `ConfigurationExpressions`, are errors at the start. The error shows the source, the nearest name and all known names. `o.AllowUnusedVars = true` allows unused variables.
+- `o.AddVar(name, description, defaultValue)` declares a variable that code reads, also in an extension.
+- `ExpressionException.Code` has a stable id, which is the last part of the link in the error, and `Mistakes` lists every mistake with its id, key and text.
+- A failed start of the host writes one entry with the level `Critical` to the log, with the id, the key, the source and the link of each mistake.
+- An error is always one line for each mistake, and more fixes name the exact line to write.
 
 ## 0.1.0-beta.1
 

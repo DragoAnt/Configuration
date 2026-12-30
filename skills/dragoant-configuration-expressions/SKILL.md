@@ -165,6 +165,13 @@ A value of a preset has the place of its source: in one file the preset wins, an
 
 Everything that the package reads for itself is in the section `ConfigurationExpressions`: `Vars`, `Presets`, `Preset` and `GitBranch`. Search the code for `SectionName` before you write one of these keys: `o.SectionName = "ContosoExpressions"` in the application, or `SectionName` in an extension of the company, gives the section another name. Do not change the name without being asked, because all keys move.
 
+The start of the host checks the names in this section:
+
+- **A variable in `Vars` needs an expression that uses it.** Without one it is the error `unknown-variable`, also inside of a preset. So write the value and `~{var(Name)}` in the same change, and remove the variable with its last use.
+- **A variable that only code reads** needs `o.AddVar("Db:Host", "the server of the database", "localhost")`. The default is optional, and a value in a settings file wins over it. An extension has `AddVar` too.
+- **No other key directly in the section.** Put settings of the application into their own section.
+- `o.AllowUnusedVars = true` is for applications that share one `secrets.json`. Do not set it only to make an error go away: it also hides a typo.
+
 ## Rules that matter
 
 1. **Call it last.** Expressions in a source that is added later are an error. Plain values in a later source are allowed, unless the code has `o.MustBeLast = true`.
@@ -188,7 +195,11 @@ The category is `DragoAnt.Configuration.Expressions`, the level is `Information`
 
 A configuration without a host has no check at the start. Call `configuration.VerifyExpressions()`.
 
-When it fails, read the text after `Fix:`. The last part of the `Docs:` link is a heading in `errors.md`.
+When it fails, there is one line for each mistake. A failed start of a host also writes these lines to the log, in one entry with the level `Critical`. For each line:
+
+1. Take the key at its start and the file after `Source:`. Open a `secrets.json` only after `check-secrets.cs`.
+2. Do what the text after `Fix:` says.
+3. When this is not enough, take the last part of the `Docs:` link. It is a heading in `errors.md`, and also `ExpressionException.Code`.
 
 ## Do not do this without being asked
 

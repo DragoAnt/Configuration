@@ -53,6 +53,7 @@ You do not need an extension for one function: [`o.AddFunc`](functions.md) is en
 | `AddFunc`, `AddFuncAny` | adds a function, inside the extension or in the callback of `AddExtension` |
 | `AddFallback`, `AddFallbackAny` | adds a [fallback in code](functions.md#fallbacks) |
 | `AddFormat` | adds a [format](formats.md#formats-of-an-extension), which works for all values |
+| `AddVar` | [declares a variable](#declare-a-variable), with a description and a default |
 | `CommandTimeout` | the [timeout](functions.md#timeout) of its functions |
 | `FallbackOnFailure` | lets `??` replace a failure |
 | `ShowsResults` | `true` says that no result is a secret, so [the log shows the results](logging.md#results) |
@@ -87,6 +88,34 @@ public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
 - An application that sets `o.SectionName` itself wins, in any order of the lines.
 - Two extensions with different names are an [error](errors.md#section-name) that names both, when the application sets none.
 - A method such as `AddContoso()` that sets `o.SectionName` counts as the application. Use the member of the extension, so that a conflict is found.
+
+## Declare a variable
+
+An extension can declare the [variables](syntax.md#declare-a-variable) that its applications have. An application that sets one of them gets no error, also when no expression uses it:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Api", "https://api.~{var(Domain)}")])
+    .AddExpressions(ExpressionMode.Expand, o => o.AddExtension<ContosoExtension>())
+    .Build();
+
+Console.WriteLine(configuration["Api"]);
+// https://api.contoso.example
+
+public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
+{
+    protected override ExpressionContext CreateContext(ExpressionContext context) => context;
+
+    protected override void AddBuiltInFunctions() =>
+        AddVar("Domain", "the domain of all services", "contoso.example")
+            .AddVar("Region", "the region of the reports");
+}
+```
+
+An application that declares the same name gets a [name conflict](errors.md#name-conflict). To change the value, it sets the key in a settings file.
 
 ## Add functions to an extension
 

@@ -1,6 +1,7 @@
 using DragoAnt.Configuration.Expressions.Evaluation;
 using DragoAnt.Configuration.Expressions.Parsing;
 using DragoAnt.Configuration.Expressions.Provider;
+using DragoAnt.Configuration.Expressions.Registration;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Primitives;
 
@@ -43,11 +44,7 @@ internal sealed class PresetChooser(ExpressionOptions options, SourceValues plai
             return null;
 
         IConfigurationProvider[] providers = [.. plain.ProvidersBefore];
-        var preset = Find(name, providers) ?? throw Errors.UnknownPreset(
-            presetKey,
-            raw.Source,
-            TemplateParser.NeedsParsing(raw.Text!) ? null : name,
-            NamesIn(providers));
+        var preset = Find(name, providers) ?? throw UnknownPreset(presetKey, raw, name, NamesIn(providers));
 
         foreach (var key in values.ReadKeys)
         {
@@ -62,6 +59,10 @@ internal sealed class PresetChooser(ExpressionOptions options, SourceValues plai
     /// <summary>The value of the key that chooses, as the choice itself reads it.</summary>
     public string ReadChoice(string presetKey, RawValue raw) =>
         evaluator.Evaluate(presetKey, raw, new ChoiceValues(plain, presetKey, raw));
+
+    // A name that is near to a result would tell something about the result.
+    private static ExpressionException UnknownPreset(string presetKey, RawValue raw, string name, IReadOnlyList<string> names) =>
+        Errors.UnknownPreset(presetKey, raw.Source, TemplateParser.NeedsParsing(raw.Text!) ? null : NearName.Find(name, names), names);
 
     private ChosenPreset? Find(string name, IConfigurationProvider[] providers)
     {

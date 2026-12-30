@@ -100,6 +100,9 @@ public abstract class ExpressionExtension
 
     internal void RegisterFormat(string name, Func<string, string> format) =>
         Options.AddFormat(new FormatEntry(name, _owner, this, format));
+
+    internal void RegisterVariable(string name, string description, string? defaultValue) =>
+        Options.AddVariable(new(name, description, defaultValue, _owner));
 }
 
 /// <summary>A set of functions that get their own context, and of formats.</summary>
@@ -260,6 +263,18 @@ public abstract class ExpressionExtension<TContext> : ExpressionExtension
     {
         ArgumentNullException.ThrowIfNull(format);
         RegisterFormat(name, format);
+        return this;
+    }
+
+    /// <summary>Declares a variable that code of this extension reads, so that the check of the names knows it.</summary>
+    /// <remarks>
+    /// It is the same as <see cref="ExpressionOptions.AddVar"/>. A second declaration of the same name is an error, also in another extension:
+    /// <see href="https://dragoant.github.io/Configuration/extensions/#declare-a-variable"/>
+    /// </remarks>
+    /// <example><code>contoso.AddVar("Region", "the region of the stand", "eu");</code></example>
+    public ExpressionExtension<TContext> AddVar(string name, string description, string? defaultValue = null)
+    {
+        RegisterVariable(name, description, defaultValue);
         return this;
     }
 

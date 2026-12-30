@@ -58,7 +58,8 @@ catch (ExpressionException error)
 - Without this call, a mistake is an error only when its key is read.
 - Call it on the root, not on a section.
 - It runs the functions of all values.
-- The section `ConfigurationExpressions:Presets` is not checked. The values of a chosen [preset](presets.md) are.
+- A variable that nobody uses and an unknown key in the section `ConfigurationExpressions` are errors too. See [Check of the names](syntax.md#check-of-the-names).
+- Of the [presets](presets.md), only the values of the chosen one are checked. The names of the variables are checked in all of them.
 
 ## Call it once and last
 

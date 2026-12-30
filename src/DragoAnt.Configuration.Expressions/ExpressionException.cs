@@ -9,13 +9,33 @@ namespace DragoAnt.Configuration.Expressions;
 /// <example><code>try { host.Run(); } catch (ExpressionException error) { Console.Error.WriteLine(error.Message); }</code></example>
 public sealed class ExpressionException : InvalidOperationException
 {
-    internal ExpressionException(string message, params IReadOnlyList<string> keys)
-        : base(message) => Keys = keys;
+    internal ExpressionException(params IReadOnlyList<Mistake> mistakes)
+        : base(string.Join(Environment.NewLine, mistakes.Select(mistake => mistake.Message)))
+    {
+        Details = mistakes;
+        Mistakes = [.. mistakes.Select(mistake => (mistake.Code, mistake.Key, mistake.Message))];
+        Keys = [.. mistakes.Select(mistake => mistake.Key).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>The stable id of the mistake, such as <c>no-value</c>; it is also the last part of the link in the message.</summary>
+    /// <remarks>
+    /// With several mistakes it is the id of the first one, and <see cref="Mistakes"/> has all:
+    /// <see href="https://dragoant.github.io/Configuration/errors/#read-an-error"/>
+    /// </remarks>
+    /// <example><code>if (error.Code == "no-value") Console.Error.WriteLine(error.Keys[0]);</code></example>
+    public string Code => Details[0].Code;
+
+    /// <summary>Every mistake with its id, its key and its line of the message; the key is null when the mistake is in the code.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/errors/#read-an-error"/></remarks>
+    /// <example><code>foreach (var (code, key, message) in error.Mistakes) Console.Error.WriteLine($"{code} {key}");</code></example>
+    public IReadOnlyList<(string Code, string? Key, string Message)> Mistakes { get; }
 
     /// <summary>The configuration keys with an error, each one once; empty when the mistake is in the code and not in a value.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/errors/#read-an-error"/></remarks>
     /// <example><code>foreach (var key in error.Keys) Console.Error.WriteLine(key);</code></example>
     public IReadOnlyList<string> Keys { get; }
+
+    internal IReadOnlyList<Mistake> Details { get; }
 
     // Set when the context of a function made the error: it does not know the key, so the evaluator adds it.
     internal ErrorDetail? Detail { get; init; }

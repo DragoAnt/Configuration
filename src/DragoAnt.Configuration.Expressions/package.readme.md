@@ -54,7 +54,8 @@ AWS and Azure are in their own packages: [DragoAnt.Configuration.Expressions.Aws
 ## Good to know
 
 - **Environments.** On a host, expressions are replaced only in `Development`. Everywhere else no function runs, and an expression in a value stops the start. [Environments](https://dragoant.github.io/Configuration/environments/)
-- **Errors.** The start of the host reads every value once and shows all wrong keys in one error. [Errors](https://dragoant.github.io/Configuration/errors/)
+- **Errors.** The start of the host reads every value once and shows all mistakes in one error and in one entry of the log. Each one has the key, the file, a fix and a link. `ExpressionException.Code` has a stable id, such as `no-value`, for a program or an agent. [Errors](https://dragoant.github.io/Configuration/errors/)
+- **Typos.** A variable in `ConfigurationExpressions:Vars` that no expression uses is an error that shows the nearest name. Declare a variable that your code reads with `o.AddVar(name, description, defaultValue)`, or set `o.AllowUnusedVars = true`. [Check of the names](https://dragoant.github.io/Configuration/syntax/#check-of-the-names)
 - **Passwords.** Use a format, such as `| conn` in a connection string, for a value with special characters. [Formats](https://dragoant.github.io/Configuration/formats/)
 - **Limits.** The files have no plain secret, but a program that runs as you can still ask the stores. [Security](https://dragoant.github.io/Configuration/concepts/security/)
 

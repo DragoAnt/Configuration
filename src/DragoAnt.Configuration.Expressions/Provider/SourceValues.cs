@@ -20,7 +20,7 @@ internal sealed class SourceValues(
 
     // After a second call of AddExpressions the chain can have two of our providers: a result must not be read as raw text.
     public IEnumerable<IConfigurationProvider> ProvidersBefore =>
-        providers().TakeWhile(provider => provider != owner).Where(IsSource);
+        providers().TakeWhile(provider => provider != owner).Where(IsSource).Prepend(options.Defaults);
 
     private IEnumerable<IConfigurationProvider> ProvidersAfter =>
         providers().SkipWhile(provider => provider != owner).Where(IsSource);

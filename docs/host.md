@@ -55,13 +55,14 @@ Console.WriteLine(builder.Configuration["Database"]);
 
 ## The check at the start
 
-When the host starts, all values are read once, before any hosted service starts. All mistakes come in one `ExpressionException`, one line for each. `error.Keys` has the keys.
+When the host starts, all values are read once, before any hosted service starts. All mistakes come in one `ExpressionException`, one line for each. The log gets the same text in [one entry](logging.md#a-failed-start) with the level `Critical`. [Read an error](errors.md#read-an-error) shows what a program can read from the exception.
 
 - The functions for all values run at this moment. So 1Password asks at the start, not later.
 - In `Development`, an unknown function, a missing value or a store that does not answer stops the start.
 - In every other environment, an expression in a value that counts stops the start.
 - The check runs before the validation of options and before the constructors of your hosted services, so they do not hide other mistakes.
-- The section `ConfigurationExpressions:Presets` is not checked. The values of a chosen [preset](presets.md) are.
+- A variable that nobody uses and an unknown key in the section `ConfigurationExpressions` stop the start, because they are often a typo. See [Check of the names](syntax.md#check-of-the-names).
+- Of the [presets](presets.md), only the values of the chosen one are checked. The names of the variables are checked in all of them.
 
 A host that is built but never started has no check.
 
