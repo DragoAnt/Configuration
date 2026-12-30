@@ -75,6 +75,14 @@ The function or its fallback threw an exception. Only the type is shown. **Fix:*
 
 An extension says what is wrong and how to correct it. **Fix:** do what the text after `Fix:` says. The errors of each store are in `stores.md`. When the fix is a command that prints a secret, ask the user to run it.
 
+### no-login
+
+`~{keyring-user(name)}` found no entry with this name, or the entry has no login. `??` does not replace it, unless the extension has `FallbackOnFailure = true`. **Fix:** give the user the command in the error. It asks for the password, so the user runs it, not you. When it first removes the old entry, tell the user to have the password ready.
+
+### several-logins
+
+On Linux several entries have the same service and different logins, or one of them has no login. **Fix:** the user removes the entries that are not used. Or write the login as plain text and read its password with `~{keyring(service, user)}`.
+
 ### format-failed
 
 The format that the error names cannot use the value: `slug` found no ASCII letter or digit, `unbase64` got no correct base64 of a UTF-8 text, `base64` got half of a character, or a format of your own threw an exception. `??` does not help, because formats run after it. **Fix:** correct the value where the function reads it, or debug your own format.

@@ -90,7 +90,7 @@ For exit code 1:
     "Smtp:Password": "~{keyring(contoso-smtp)}"
     ```
 
-    In a connection string only the password changes: `Password=~{keyring(contoso) | conn}`. The commands of macOS, Linux and the other stores are in `stores.md`.
+    In a connection string the login and the password come from one entry, which `cmdkey /generic:my-db /user:<login> /pass` stores: `User Id=~{keyring-user(my-db) | conn}; Password=~{keyring(my-db) | conn}`. The commands of macOS, Linux and the other stores are in `stores.md`.
 3. When a key is `secret?` but harmless, the user moves it to `appsettings.Development.json` or tells you what to do. Do not decide it yourself.
 4. Check that the extension is added in the code.
 5. Run the check again, and go on when it says 0.
@@ -106,6 +106,7 @@ For exit code 1:
 | --- | --- | --- |
 | a password from 1Password | `~{1pass(op://vault/item/field)}` | `OnePasswordExtension` |
 | a password from the keyring of the system | `~{keyring(name)}`, `~{keyring(service, user)}` | `KeyringExtension` |
+| the login of the same keyring entry | `~{keyring-user(name)}` | `KeyringExtension` |
 | a field from Vault or OpenBao | `~{vault(path, field)}` | `VaultExtension` |
 | a secret from AWS | `~{aws-secret(name)}`, `~{aws-secret(name, field)}`, `~{aws-param(name)}` | `AwsExtension`, its own package |
 | a secret from Azure Key Vault | `~{azure-secret(vault, name)}` | `AzureExtension`, its own package |
@@ -204,7 +205,7 @@ When it fails, there is one line for each mistake. A failed start of a host also
 ## Do not do this without being asked
 
 - **Do not print a secret.** Do not write a resolved value to the console, a log, a test output or your answer. `GetDebugView()`, `AsEnumerable()` and a dump of the options show resolved values too. To prove a value, print only that it is not empty.
-- **Do not call `op read`**, `vault kv get`, `bao kv get`, `secret-tool lookup`, `security find-generic-password -w`, `aws secretsmanager get-secret-value`, `aws ssm get-parameter --with-decryption` or `az keyvault secret show`. They print the secret. When the fix of an error tells you to run one, ask the user to do it.
+- **Do not call `op read`**, `vault kv get`, `bao kv get`, `secret-tool lookup`, `secret-tool search`, `security find-generic-password -w`, `aws secretsmanager get-secret-value`, `aws ssm get-parameter --with-decryption` or `az keyvault secret show`. They print the secret. When the fix of an error tells you to run one, ask the user to do it.
 - **Do not change a shared store.** Do not create, edit or delete an entry in 1Password, Vault, AWS or Azure. Tell the user which entry is missing.
 - **Do not turn on `ExpandEverywhere()`**, and do not add `Production` to `LocalEnvironments`. Then everybody who can write to a configuration source can run the functions there.
 - **Do not hide a failure.** Do not set `FallbackOnFailure = true` and do not add a fallback only to make an error go away: the application then uses another value, for example another database.

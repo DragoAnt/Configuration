@@ -16,18 +16,18 @@ When every secret in it is an expression, the file holds no secret. Then it is t
 
 The example uses the keyring of the system. The other stores work the same way.
 
-**1. Store the secret.** The command asks for it, so it is in no file and not in the history of the shell:
+**1. Store the login and the password** in one entry. `app` is the login. The command asks for the password, so it is in no file and not in the history of the shell:
 
 ```powershell
-cmdkey /generic:contoso-orders /user:app /pass
+cmdkey /generic:my-db /user:app /pass
 ```
 
 ```sh
 # macOS
-security add-generic-password -s contoso-orders -a app -w
+security add-generic-password -s my-db -a app -w
 
 # Linux
-secret-tool store --label=contoso-orders service contoso-orders
+secret-tool store --label=my-db service my-db username app
 ```
 
 **2. Give the project a user secrets file**, when it has none. This writes a `UserSecretsId` into the project file:
@@ -48,7 +48,7 @@ The file is here. Create it, when it does not exist:
 ```jsonc
 {
   "ConnectionStrings": {
-    "Main": "Server=localhost;Database=~{branch ?? main | conn};User ID=app;Password=~{keyring(contoso-orders) | conn}"
+    "Main": "Server=localhost;Database=~{branch ?? main | conn};User Id=~{keyring-user(my-db) | conn}; Password=~{keyring(my-db) | conn}"
   },
   // the service that runs on this machine
   "Payments": {

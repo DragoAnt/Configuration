@@ -50,6 +50,8 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
         var values = new Dictionary<string, string>
         {
             ["ConnectionStrings:Main"] = "Server=localhost;Database=retail-~{branch ?? main | conn};User ID=app;Password=~{keyring(contoso) | conn}",
+            ["ConnectionStrings:Login"] = "Server=localhost;User Id=~{keyring-user(my-db) | conn}; Password=~{keyring(my-db) | conn}",
+            ["Smtp:User"] = "~{keyring-user(smtp) ?? app}",
             ["ConnectionStrings:NoLogin"] = "Server=localhost;Database=~{branch | conn};Integrated Security=true",
             ["ConnectionStrings:Redis"] = "localhost:6379,password=~{env(REDIS_PWD)},ssl=true",
             ["ConnectionStrings:Libpq"] = "host=localhost password=~{keyring(contoso)} user=app",

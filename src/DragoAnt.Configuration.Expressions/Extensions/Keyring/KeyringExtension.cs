@@ -10,11 +10,15 @@ public sealed class KeyringExtension : ExpressionExtension<ExpressionContext>
     /// <summary>Reads an entry by its service and user; without a user the service is the name of the entry.</summary>
     internal Func<ExpressionContext, string, string?, string?> Store { get; set; } = ReadFromSystem;
 
+    /// <summary>Reads the login of an entry by its service.</summary>
+    internal Func<ExpressionContext, string, string> UserStore { get; set; } = ReadUserFromSystem;
+
     /// <inheritdoc/>
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
     /// <inheritdoc/>
-    protected internal override void AddBuiltInFunctions() => AddFuncAny(Names.Keyring, Read);
+    protected internal override void AddBuiltInFunctions() =>
+        AddFuncAny(Names.Keyring, Read).AddFunc(Names.KeyringUser, ReadUser);
 
     private string? Read(ExpressionContext context, IReadOnlyList<string> arguments)
     {
@@ -38,6 +42,10 @@ public sealed class KeyringExtension : ExpressionExtension<ExpressionContext>
         return Store(context, arguments[0], arguments.ElementAtOrDefault(1));
     }
 
+    private string ReadUser(ExpressionContext context, string service) => service.Length > 0
+        ? UserStore(context, service)
+        : throw context.Fail("the name is empty.", $"write it, like ~{{keyring-user(contoso)}}, see {Page}.");
+
     private static string? ReadFromSystem(ExpressionContext context, string service, string? user)
     {
         if (OperatingSystem.IsWindows())
@@ -47,10 +55,24 @@ public sealed class KeyringExtension : ExpressionExtension<ExpressionContext>
         if (OperatingSystem.IsLinux())
             return LinuxKeyring.Read(context, LinuxKeyring.Command, service, user);
 
-        throw context.Fail(
-            "this system has no keyring that can be read.",
-            $"use another function here, see {Page}.");
+        throw NoKeyring(context);
     }
+
+    private static string ReadUserFromSystem(ExpressionContext context, string service)
+    {
+        if (OperatingSystem.IsWindows())
+            return WindowsKeyring.ReadUser(context, service);
+        if (OperatingSystem.IsMacOS())
+            return MacKeyring.ReadUser(context, MacKeyring.Command, service);
+        if (OperatingSystem.IsLinux())
+            return LinuxKeyring.ReadUser(context, LinuxKeyring.Command, service);
+
+        throw NoKeyring(context);
+    }
+
+    private static Exception NoKeyring(ExpressionContext context) => context.Fail(
+        "this system has no keyring that can be read.",
+        $"use another function here, see {Page}.");
 
     /// <summary>The names of the functions of this extension, for a fallback or a test.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/keyring/#the-first-value"/></remarks>
@@ -66,5 +88,13 @@ public sealed class KeyringExtension : ExpressionExtension<ExpressionContext>
         /// </remarks>
         /// <example><code>"Db": "Server=db;Password=~{keyring(contoso) | conn}"</code></example>
         public const string Keyring = "keyring";
+
+        /// <summary><c>~{keyring-user(name)}</c> is the login of the same entry.</summary>
+        /// <remarks>
+        /// An entry that does not exist or has no login is an error, also with <c>??</c>:
+        /// <see href="https://dragoant.github.io/Configuration/keyring/#the-login"/>
+        /// </remarks>
+        /// <example><code>"Db": "User Id=~{keyring-user(my-db) | conn}; Password=~{keyring(my-db) | conn}"</code></example>
+        public const string KeyringUser = "keyring-user";
     }
 }

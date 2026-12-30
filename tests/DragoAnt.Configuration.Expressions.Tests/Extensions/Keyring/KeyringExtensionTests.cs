@@ -46,4 +46,54 @@ public sealed class KeyringExtensionTests : IDisposable
 
         value.Should().Be(expected);
     }
+
+    [Fact]
+    public void The_login_and_the_password_come_from_the_same_name()
+    {
+        var value = _reader.Read("User Id=~{keyring-user(my-db) | conn}; Password=~{keyring(my-db) | conn}", keyring =>
+        {
+            keyring.Store = (_, service, user) => $"password-of-{service}{user}";
+            keyring.UserStore = (_, service) => $"login;of-{service}";
+        });
+
+        value.Should().Be("User Id=\"login;of-my-db\"; Password=password-of-my-db");
+    }
+
+    [Fact]
+    public void The_login_is_read_once_and_is_not_in_the_log()
+    {
+        var calls = 0;
+
+        var value = _reader.Read("~{keyring-user(contoso)} ~{keyring-user(contoso)}", keyring => keyring.UserStore = (_, _) =>
+        {
+            calls++;
+            return ExtensionReader<KeyringExtension>.Secret;
+        });
+
+        value.Should().Be("hunter2 hunter2");
+        calls.Should().Be(1);
+        _reader.Entries.Should().Contain(entry => entry.Text.Contains("replaced ~{keyring-user(contoso)}"));
+    }
+
+    [Fact]
+    public void The_login_has_the_timeout_of_the_extension() =>
+        _reader.Fail("~{keyring-user(contoso)}", keyring =>
+        {
+            keyring.CommandTimeout = TimeSpan.FromMilliseconds(100);
+            keyring.UserStore = (context, _) =>
+            {
+                context.CancellationToken.WaitHandle.WaitOne();
+                throw new OperationCanceledException();
+            };
+        }).Should().Contain("took longer than 0.1 s");
+
+    [Fact]
+    public void The_login_needs_a_name() =>
+        _reader.Fail("~{keyring-user('') ?? dev}", keyring => keyring.UserStore = (_, _) => "never").Should()
+            .Contain("the name is empty.").And.Contain("~{keyring-user(contoso)}");
+
+    [Fact]
+    public void The_login_takes_one_argument() =>
+        _reader.Fail("~{keyring-user(contoso, Robin Poe)}", keyring => keyring.UserStore = (_, _) => "never").Should()
+            .Contain("The function takes 1.");
 }

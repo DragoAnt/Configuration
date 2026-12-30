@@ -61,23 +61,25 @@ More: [Secrets from 1Password](https://dragoant.github.io/Configuration/1passwor
 
 It reads the Windows Credential Manager, the macOS Keychain or the Linux Secret Service.
 
-**Setup.** The user stores the password one time. Each command asks for it:
+**Setup.** The user stores the login and the password one time. Each command asks for the password:
 
 | System | Store it |
 | --- | --- |
-| Windows | `cmdkey /generic:contoso /user:app /pass` |
-| macOS | `security add-generic-password -s contoso -a app -w` |
-| Linux | `secret-tool store --label=contoso service contoso` |
+| Windows | `cmdkey /generic:my-db /user:app /pass` |
+| macOS | `security add-generic-password -s my-db -a app -w` |
+| Linux | `secret-tool store --label=my-db service my-db username app` |
 
-The user, here `app`, can be any text: one argument finds the entry whatever its user is.
+`app` is the login, which `~{keyring-user(my-db)}` reads. When only the password is read, it can be any text.
 
 Linux needs the command `secret-tool`: the package `libsecret-tools` on Debian and Ubuntu, `libsecret` on Fedora and Alpine.
 
 **First value.** The argument is the name of the entry.
 
 ```jsonc
-{ "Main": "Server=db;Password=~{keyring(contoso) | conn}" }
+{ "Main": "Server=db;User Id=~{keyring-user(my-db) | conn}; Password=~{keyring(my-db) | conn}" }
 ```
+
+A missing entry is no value for `keyring`, but an error for `keyring-user`, also with `??`.
 
 **Two arguments**, `~{keyring(contoso, Robin Poe)}`, are the service and the user. Use them when one service has several users, or when the Python tool keyring made the entry: `keyring set contoso "Robin Poe"`. With one argument and several users, Linux gives any one of the entries.
 
@@ -85,6 +87,8 @@ Linux needs the command `secret-tool`: the package `libsecret-tools` on Debian a
 | --- | --- |
 | has no value | the name, or the service or the user, is different: look at the entry, or add it |
 | it has 3 arguments | write one or two; quote a name that has a comma |
+| the entry does not exist, or has no login | the user runs the command in the error, see `no-login` in `errors.md` |
+| entries with different logins (Linux) | the user removes the ones that are not used, see `several-logins` in `errors.md` |
 | the keyring is locked (Linux) | the user unlocks it, for example with Passwords and Keys |
 | the keychain did not give the entry (macOS) | the user runs `security unlock-keychain` and allows the access |
 | the command 'secret-tool' is not found | install its package |

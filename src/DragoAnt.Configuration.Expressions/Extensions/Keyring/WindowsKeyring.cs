@@ -20,6 +20,15 @@ internal static class WindowsKeyring
         return entry is null ? null : Decode(context, entry.Blob);
     }
 
+    public static string ReadUser(ExpressionContext context, string service)
+    {
+        var entry = Find(context, service);
+        return entry?.User is { Length: > 0 } user ? user : throw Errors.NoLogin(
+            service,
+            exists: entry is not null,
+            $"run cmdkey /generic:\"{service}\" /user:<login> /pass in a terminal; it asks for the password.");
+    }
+
     private static Entry? Find(ExpressionContext context, string target)
     {
         if (!CredRead(target, Generic, 0, out var memory))

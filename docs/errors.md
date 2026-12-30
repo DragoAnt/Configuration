@@ -258,6 +258,26 @@ The function stopped with a text of its author. All built-in extensions use this
 
 The error is kept for the [timeout](functions.md#timeout), 30 seconds by default. Then the next read tries again.
 
+## No login
+
+`Main: ~{keyring-user(my-db)} failed: the entry 'my-db' of the keyring does not exist.`
+
+`keyring-user` found no entry with this name, or the entry has no login. `??` replaces this error only with `FallbackOnFailure`. The error always shows the name of the entry, never its login or its password.
+
+**Fix:** run the command in the error. It stores the login and asks for the password. When the entry has no login, the command for macOS and Linux removes it first, so have its password ready.
+
+**Or:** write the login as plain text, and read only the password with `~{keyring(my-db)}`. See [The login](keyring.md#the-login).
+
+## Several logins
+
+`Main: ~{keyring-user(my-db)} failed: the keyring has entries with different logins for the service 'my-db'.`
+
+On Linux several entries have the same service, but not the same login, or one of them has no login. Nobody can say which password belongs to which login.
+
+**Fix:** remove the entries that you do not use, for example with Passwords and Keys (seahorse).
+
+**Or:** write the login as plain text, and read its password with [two arguments](keyring.md#two-arguments): `~{keyring(my-db, app)}`.
+
 ## Content root
 
 A function needs the folder of the application, and it is not known, is not an absolute path or does not exist. Git and a relative path in `file` need it, and a started command runs in it.

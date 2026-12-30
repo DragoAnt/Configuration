@@ -11,6 +11,7 @@ internal static partial class MacKeyring
     private const int NotFound = 44;
     private const string HexadecimalPattern = "^password: 0x((?:[0-9A-Fa-f]{2})+)";
     private const RegexOptions HexadecimalOptions = RegexOptions.Multiline | RegexOptions.CultureInvariant;
+    private const string AccountPattern = """^[ \t]*"acct"<blob>=(?:0x(?<hexadecimal>(?:[0-9A-Fa-f]{2})+)|"(?<text>.*)"$)""";
 
     public static string? Read(ExpressionContext context, string command, string service, string? user)
     {
@@ -29,13 +30,35 @@ internal static partial class MacKeyring
         var details = CommandRunner.RunWithExitCode(context, command, [.. entry, "-g"]);
         RequireSuccess(context, details);
         var hexadecimal = HexadecimalPassword().Match(details.Error);
-        if (!hexadecimal.Success)
-            return output;
+        return hexadecimal.Success ? DecodeHexadecimal(context, hexadecimal.Groups[1].Value) : output;
+    }
 
-        var bytes = Convert.FromHexString(hexadecimal.Groups[1].Value);
+    public static string ReadUser(ExpressionContext context, string command, string service)
+    {
+        // Neither -w nor -g: they read the password.
+        var result = CommandRunner.RunWithExitCode(context, command, ["find-generic-password", "-s", service]);
+        if (result.ExitCode == NotFound)
+            throw Errors.NoLogin(service, exists: false, StoreFix(service, exists: false));
+
+        RequireSuccess(context, result);
+        var account = Account().Match(result.Output);
+        var login = account.Groups["hexadecimal"] is { Success: true } hexadecimal
+            ? DecodeHexadecimal(context, hexadecimal.Value)
+            : account.Groups["text"].Value;
+        return login.Length > 0 ? login : throw Errors.NoLogin(service, exists: true, StoreFix(service, exists: true));
+    }
+
+    // A new entry does not replace one without a login.
+    private static string StoreFix(string service, bool exists) =>
+        $"run {(exists ? $"security delete-generic-password -s '{service}', then " : "")}"
+        + $"security add-generic-password -s '{service}' -a <login> -w in a terminal; it asks for the password.";
+
+    private static string DecodeHexadecimal(ExpressionContext context, string hexadecimal)
+    {
+        var bytes = Convert.FromHexString(hexadecimal);
         return Utf8.IsValid(bytes) ? Encoding.UTF8.GetString(bytes) : throw context.Fail(
             "the entry is not text in UTF-8.",
-            "store the password again as text, for example with security add-generic-password.");
+            "store the entry again as text, for example with security add-generic-password.");
     }
 
     private static void RequireSuccess(ExpressionContext context, CommandResult result)
@@ -57,4 +80,7 @@ internal static partial class MacKeyring
 
     [GeneratedRegex(HexadecimalPattern, HexadecimalOptions)]
     private static partial Regex HexadecimalPassword();
+
+    [GeneratedRegex(AccountPattern, HexadecimalOptions)]
+    private static partial Regex Account();
 }

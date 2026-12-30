@@ -82,6 +82,16 @@ internal static partial class Errors
     public static ExpressionException FailedByAuthor(string problem, string fix) =>
         InContext(new(problem, fix, "failed-by-author") { IsByAuthor = true });
 
+    public static ExpressionException NoLogin(string entry, bool exists, string fix) => InContext(new(
+        $"the entry '{entry}' of the keyring {(exists ? "has no login" : "does not exist")}.",
+        fix,
+        "no-login"));
+
+    public static ExpressionException SeveralLogins(string service) => InContext(new(
+        $"the keyring has entries with different logins for the service '{service}'.",
+        "remove the entries that you do not use, or write the user in the value and read its password with ~{keyring(service, user)}.",
+        "several-logins"));
+
     public static ExpressionException ContentRootNotSet() => InContext(new(
         "the content root is not set.",
         "set o.ContentRoot to the folder of the project, or add the expressions on the host builder.",

@@ -4,6 +4,9 @@ internal static class LinuxKeyring
 {
     public const string Command = "secret-tool";
 
+    private const string ServiceAttribute = "attribute.service = ";
+    private const string UserAttribute = "attribute.username = ";
+
     public static string? Read(ExpressionContext context, string command, string service, string? user)
     {
         string[] account = user is null ? [] : ["username", user];
@@ -23,6 +26,37 @@ internal static class LinuxKeyring
             "the keyring is locked.",
             "unlock it, for example with Passwords and Keys (seahorse) or a new login to the desktop.");
     }
+
+    public static string ReadUser(ExpressionContext context, string command, string service)
+    {
+        // Without --all the tool gives only the first entry. The output has the passwords, so nothing else may get it.
+        var search = Run(context, command, ["search", "--all", "--", "service", service]);
+        if (search.ExitCode != 0)
+            throw Failed(context, search, user: null);
+
+        // In the error stream no line can be a part of a password.
+        var inError = ValuesOf(ServiceAttribute, search.Error);
+        var (text, services) = inError.Count > 0 ? (search.Error, inError) : (search.Output, ValuesOf(ServiceAttribute, search.Output));
+        var logins = ValuesOf(UserAttribute, text).FindAll(login => login.Length > 0);
+        if (logins.Count == 0)
+            throw Errors.NoLogin(service, services.Count > 0, StoreFix(service, services.Count > 0));
+
+        return logins.Count == services.Count && logins.TrueForAll(login => login == logins[0])
+            ? logins[0]
+            : throw Errors.SeveralLogins(service);
+    }
+
+    private static List<string> ValuesOf(string attribute, string text) =>
+    [
+        .. text.Split('\n')
+            .Where(line => line.StartsWith(attribute, StringComparison.Ordinal))
+            .Select(line => line[attribute.Length..]),
+    ];
+
+    // A new entry does not replace one without a login.
+    private static string StoreFix(string service, bool exists) =>
+        $"run {(exists ? $"secret-tool clear service '{service}', then " : "")}"
+        + $"secret-tool store --label='{service}' service '{service}' username <login> in a terminal; it asks for the password.";
 
     private static CommandResult Run(ExpressionContext context, string command, string[] arguments)
     {

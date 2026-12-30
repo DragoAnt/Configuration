@@ -7,7 +7,11 @@ namespace DragoAnt.Configuration.Expressions
     {
         private static readonly Regex Hexadecimal = new(HexadecimalPattern, HexadecimalOptions);
 
+        private static readonly Regex AccountLine = new(AccountPattern, HexadecimalOptions);
+
         private static partial Regex HexadecimalPassword() => Hexadecimal;
+
+        private static partial Regex Account() => AccountLine;
     }
 }
 

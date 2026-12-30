@@ -19,6 +19,7 @@ New and fixed:
 - The doc comment of every public member says what happens in the special cases, and links to its section of the documentation.
 - The page [Local settings in secrets.json](https://dragoant.github.io/Configuration/secrets-json/): how the user secrets file holds the settings of one machine without a plain secret, so that an agent may read and edit it.
 - The skill has `check-secrets.cs`. It says which keys of a `secrets.json` can have a plain secret, and never shows a value. The skill tells an agent to run it first and to put local settings into this file.
+- `~{keyring-user(my-db)}` gives the login of a keyring entry, so a connection string needs neither the login nor the password as plain text.
 - A timeout while the Vault server sends its answer is always shown as a timeout.
 - A command that writes more than 16 MB is always the same error, also when its exit code is not 0.
 - Arguments that are too long for the system have their own error text.
