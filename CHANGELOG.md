@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta.1
 
-The first version, for .NET Standard 2.0, .NET 10 and .NET 11.
+The first beta. The packages have builds for .NET Standard 2.0, .NET 10 and .NET 11, so they also work on .NET 8, .NET 9 and .NET Framework 4.8.
 
 ### DragoAnt.Configuration.Expressions
 

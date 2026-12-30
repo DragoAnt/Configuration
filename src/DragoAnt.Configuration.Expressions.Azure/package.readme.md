@@ -7,7 +7,7 @@ Write `~{azure-secret(vault, name)}` in a value of `appsettings.json`, and .NET 
 ## Use it
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions.Azure
+dotnet add package DragoAnt.Configuration.Expressions.Azure --prerelease
 az login
 ```
 

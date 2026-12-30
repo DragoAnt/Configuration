@@ -105,11 +105,11 @@ It reads the key-value engine of version 2.
 
 | Error | Do |
 | --- | --- |
-| has no value | the secret or the field does not exist, or its newest version is deleted |
-| there is no Vault token | the user runs `vault login` |
+| has no value | the secret or the field does not exist, the field is `null`, or the newest version is deleted; or the mount has version 1, which looks the same: `vault secrets list -detailed` shows the version |
+| there is no Vault token | the user runs `vault login`, or `bao login` for OpenBao |
 | refused the token with the status 403 | an old `VAULT_TOKEN` wins over a new login: remove it; or the login may not read the path |
 | status 404, but not that the secret is missing | correct `Address`, `Mount` or `Namespace` |
-| not from a key-value engine of version 2 | the mount has version 1: use another mount |
+| not from a key-value engine of version 2 | correct `Address` or `Mount`: something else answers there |
 | the Vault server cannot be reached | check the address, the network and the certificate |
 
 More: [Vault](https://dragoant.github.io/Configuration/vault/).
@@ -178,7 +178,7 @@ builder.Build().Run();
 
 | Error | Do |
 | --- | --- |
-| has no value | the secret, the field or the parameter does not exist in this account and region |
+| has no value | the secret, the field or the parameter does not exist in this account and region, or the field is `null` |
 | the call of AWS failed with ... | the user logs in again; check `Profile` and `Region` |
 | the secret is not a JSON object | write `~{aws-secret(name)}` for the whole secret |
 | the secret is binary | store it as a text |

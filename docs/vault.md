@@ -17,16 +17,27 @@ The path has no mount and no `/` at the start or the end.
 - A Vault or OpenBao server with a key-value engine of **version 2**.
 - A token that may read the secret.
 
-The library calls the server itself. You need the command `vault` only to log in.
+The library calls the server itself. You need the command, `vault` or `bao`, only to log in.
 
 ## Install
 
 Install the command for [Vault](https://developer.hashicorp.com/vault/install) or [OpenBao](https://openbao.org/docs/install/). The library was tested with a server of OpenBao 2.7.4, not with a server of Vault.
 
+**The command of OpenBao is `bao`.** Write `bao` in place of `vault` in every command on this page, for example `bao login`. The names `VAULT_ADDR`, `VAULT_TOKEN` and `.vault-token` stay. The library does not read `BAO_ADDR` and `BAO_TOKEN`.
+
 ## Log in
+
+In bash or zsh:
 
 ```sh
 export VAULT_ADDR=https://vault.contoso.example:8200
+vault login
+```
+
+In PowerShell:
+
+```powershell
+$env:VAULT_ADDR = 'https://vault.contoso.example:8200'
 vault login
 ```
 
@@ -68,7 +79,7 @@ app.Run();
 
 - The newest version of the secret is read.
 - A field that is not a text comes as JSON: `5432`, `true`.
-- A secret, a deleted version or a field that does not exist has no value, so `??` works.
+- A secret, a deleted version or a field that does not exist has no value, so `??` works. A field that is `null` has no value too.
 - Every other problem is an error, and `??` does not hide it.
 
 ## Errors

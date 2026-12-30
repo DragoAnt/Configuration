@@ -160,6 +160,8 @@ Console.WriteLine(configuration["None"]);
 
 `throw ctx.NoValue()` does the same as `return null`. Use it deep inside a function.
 
+In `vault` and `aws-secret`, a JSON field that is `null` is no value too. It does not become the text `null`.
+
 Without a fallback, no value is an [error](errors.md#no-value).
 
 ## Fail
@@ -237,7 +239,7 @@ Console.WriteLine(configuration["Author"]);
 - It runs in the [content root](environments.md#content-root). Without one, it runs in its own folder.
 - Only absolute folders in `PATH` are searched, not the current folder and not the folder of the application. You can also give an absolute path.
 - A `.cmd` or `.bat` file is not started. On Windows, use the `.exe` or `.com` file.
-- The output is read as UTF-8.
+- The output is read as UTF-8. A command whose output is not UTF-8 is an error.
 
 `null` for a failed command can hide a problem behind `??`. To make it an error, write `ctx.RunCommand(...) ?? throw ctx.Fail(...)`.
 
