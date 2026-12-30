@@ -64,7 +64,7 @@ The same call works on `WebApplication.CreateBuilder(args)` and on `Host.CreateD
 | You want | Write | Add |
 | --- | --- | --- |
 | a password from 1Password | `~{1pass(op://vault/item/field)}` | `OnePasswordExtension` |
-| a password from the keyring of the system | `~{keyring(service, user)}` | `KeyringExtension` |
+| a password from the keyring of the system | `~{keyring(name)}`, `~{keyring(service, user)}` | `KeyringExtension` |
 | a field from Vault or OpenBao | `~{vault(path, field)}` | `VaultExtension` |
 | a secret from AWS | `~{aws-secret(name)}`, `~{aws-secret(name, field)}`, `~{aws-param(name)}` | `AwsExtension`, its own package |
 | a secret from Azure Key Vault | `~{azure-secret(vault, name)}` | `AzureExtension`, its own package |

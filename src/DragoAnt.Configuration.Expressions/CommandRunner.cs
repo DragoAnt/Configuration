@@ -9,6 +9,7 @@ internal sealed record CommandResult(int ExitCode, string Output, string Error);
 internal static class CommandRunner
 {
     private static readonly TimeSpan PipeLimit = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan CancellationCheck = TimeSpan.FromMilliseconds(50);
 
     public static string? Run(ExpressionContext context, string fileName, IEnumerable<string> arguments) =>
         Run(context, fileName, arguments, readsFailure: false) is { ExitCode: 0 } result
@@ -64,29 +65,25 @@ internal static class CommandRunner
         }
     }
 
+    // Not WaitForExitAsync: it needs a free thread of the pool to end.
     private static void WaitForExit(Process process, CancellationToken cancellationToken)
     {
-        try
+        while (!process.WaitForExit(CancellationCheck))
         {
-            process.WaitForExitAsync(cancellationToken).GetAwaiter().GetResult();
-        }
-        catch (OperationCanceledException)
-        {
+            if (!cancellationToken.IsCancellationRequested)
+                continue;
+
             Stop(process);
-            throw;
+            throw new OperationCanceledException(cancellationToken);
         }
     }
 
     private static void WaitForPipes(PipeReader output, PipeReader error)
     {
-        try
-        {
-            Task.WhenAll(output.End, error.End).WaitAsync(PipeLimit, CancellationToken.None).GetAwaiter().GetResult();
-        }
-        catch (TimeoutException)
-        {
-            // A child that still runs holds the pipes open; the output of the command itself is complete.
-        }
+        // A child that still runs holds the pipes open; the output of the command itself is complete.
+        var end = Task.WhenAll(output.End, error.End);
+        if (Task.WaitAny([end], PipeLimit) == 0)
+            end.GetAwaiter().GetResult();
     }
 
     private static void Stop(Process process)

@@ -35,6 +35,27 @@ public sealed class LinuxKeyringTests : IDisposable
     }
 
     [Fact]
+    public void One_argument_asks_for_the_name_without_a_user()
+    {
+        _answer = arguments => arguments[0] == "lookup" ? new(1) : new(0, "[/1]\nlabel = contoso\n");
+
+        _reader.Fail("~{keyring(contoso)}", UseFake).Should().Contain("the keyring is locked.");
+
+        _secretTool.Calls.Should().HaveCount(2);
+        _secretTool.Calls[0].Should().Equal("lookup", "--", "service", "contoso");
+        _secretTool.Calls[1].Should().Equal("search", "--", "service", "contoso");
+    }
+
+    [Fact]
+    public void The_command_in_an_error_has_no_user_for_one_argument()
+    {
+        _answer = _ => new(2);
+
+        _reader.Fail("~{keyring(contoso)}", UseFake).Should()
+            .Contain("run secret-tool lookup service <name> in a terminal").And.NotContain("username");
+    }
+
+    [Fact]
     public void Exit_code_1_without_an_error_text_is_no_value()
     {
         _answer = arguments => new(arguments[0] == "lookup" ? 1 : 0);
@@ -110,6 +131,15 @@ public sealed class LinuxKeyringTests : IDisposable
             await container.Store(service, user, "hunter2", cancellation);
             _reader.Read($"~{{keyring({service}, {user})}}", UseFake).Should().Be("hunter2");
         }
+
+        await container.Store("no-user", user: null, "hunter2", cancellation);
+        _reader.Read("~{keyring(no-user)}", UseFake).Should().Be("hunter2");
+        _reader.Read("~{keyring(missing) ?? dev}", UseFake).Should().Be("dev");
+
+        string[] users = ["a", "b", "c"];
+        foreach (var user in users)
+            await container.Store("many", user, $"password of {user}", cancellation);
+        users.Select(user => $"password of {user}").Should().Contain(_reader.Read("~{keyring(many)}", UseFake));
     }
 
     private void UseFake(KeyringExtension keyring) =>

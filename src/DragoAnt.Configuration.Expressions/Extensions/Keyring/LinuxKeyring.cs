@@ -4,20 +4,21 @@ internal static class LinuxKeyring
 {
     public const string Command = "secret-tool";
 
-    public static string? Read(ExpressionContext context, string command, string service, string user)
+    public static string? Read(ExpressionContext context, string command, string service, string? user)
     {
+        string[] account = user is null ? [] : ["username", user];
         // Without "--" a user like -h is an option, and the help text would be the value.
-        string[] attributes = ["--", "service", service, "username", user];
+        string[] attributes = ["--", "service", service, .. account];
         var result = Run(context, command, ["lookup", .. attributes]);
         if (result.ExitCode == 0)
             return result.Output;
         if (result.ExitCode != 1 || result.Error.Length > 0)
-            throw Failed(context, result);
+            throw Failed(context, result, user);
 
         // A locked keyring gives the same answer as a missing entry, but a search still finds the entry.
         var search = Run(context, command, ["search", .. attributes]);
         if (search.ExitCode != 0)
-            throw Failed(context, search);
+            throw Failed(context, search, user);
         return search.Output.Length == 0 ? null : throw context.Fail(
             "the keyring is locked.",
             "unlock it, for example with Passwords and Keys (seahorse) or a new login to the desktop.");
@@ -37,8 +38,12 @@ internal static class LinuxKeyring
         }
     }
 
-    private static Exception Failed(ExpressionContext context, CommandResult result) => context.Fail(
-        $"the keyring did not give the entry (exit code {result.ExitCode}).",
-        "unlock the keyring, then run secret-tool lookup service <service> username <user> in a terminal: "
-        + "it prints the reason, or the value when it works.");
+    private static Exception Failed(ExpressionContext context, CommandResult result, string? user)
+    {
+        var attributes = user is null ? "service <name>" : "service <service> username <user>";
+        return context.Fail(
+            $"the keyring did not give the entry (exit code {result.ExitCode}).",
+            $"unlock the keyring, then run secret-tool lookup {attributes} in a terminal: "
+            + "it prints the reason, or the value when it works.");
+    }
 }

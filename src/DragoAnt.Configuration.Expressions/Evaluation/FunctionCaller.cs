@@ -53,8 +53,8 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
         var token = CancellationToken.None;
         try
         {
-            using var timeout = new CancellationTokenSource(limit);
-            token = timeout.Token;
+            using var deadline = new Deadline(limit);
+            token = deadline.Token;
             return (invoke(new(options.ContentRoot, token), arguments), null);
         }
         catch (NoValueException)

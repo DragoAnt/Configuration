@@ -41,7 +41,7 @@ In a web application or a worker, call `builder.AddConfigurationExpressions(o =>
 | --- | --- | --- |
 | `~{branch}`, `~{worktree}`, `~{port(5000)}` | from git | `GitExtension` |
 | `~{env(DB_PWD)}`, `~{file(keys/db.txt)}`, `~{user}`, `~{machine}` | from the system | `EnvironmentExtension` |
-| `~{keyring(contoso, Robin Poe)}` | Windows Credential Manager, macOS Keychain, Linux Secret Service | `KeyringExtension` |
+| `~{keyring(contoso)}` | Windows Credential Manager, macOS Keychain, Linux Secret Service | `KeyringExtension` |
 | `~{1pass(op://dev/retail/password)}` | 1Password | `OnePasswordExtension` |
 | `~{vault(app/db, password)}` | Vault or OpenBao | `VaultExtension` |
 | `~{docker(contoso-db, 5432)}` | the host port of a container | `DockerExtension` |

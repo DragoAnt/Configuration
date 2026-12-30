@@ -84,24 +84,34 @@ public sealed class AwsLoginTests
     }
 
     [Fact]
-    public async Task A_login_that_hangs_ends_at_the_timeout()
+    public void A_login_that_hangs_ends_at_the_timeout()
     {
         using var aws = Text();
+        using var container = FakeAws.NeverAnswers();
+        using var noKey = new AwsVariable("AWS_ACCESS_KEY_ID", null);
+        using var address = new AwsVariable("AWS_CONTAINER_CREDENTIALS_FULL_URI", container.Url);
         var time = Stopwatch.StartNew();
-        try
-        {
-            AwsReader.Fail("aws-secret(contoso)", x =>
-            {
-                (x.ServiceUrl, x.Profile) = (aws.Url, AwsEnvironment.SlowProfile);
-                x.CommandTimeout = TimeSpan.FromSeconds(10);
-            }).Should().Contain("took longer than 10 s");
 
-            time.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(40), "the login takes a minute");
-        }
-        finally
-        {
-            await Probe.StopIfStarted(AwsEnvironment.SlowProcessIdFile, TestContext.Current.CancellationToken);
-        }
+        AwsReader.Fail("aws-secret(contoso)", x =>
+            (x.ServiceUrl, x.Region, x.CommandTimeout) = (aws.Url, "eu-west-1", TimeSpan.FromSeconds(3))).Should()
+            .Contain("took longer than 3 s");
+
+        time.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "the SDK itself waits longer for a login");
+        container.Requests.Should().NotBeEmpty();
+        aws.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_busy_thread_pool_does_not_delay_the_timeout()
+    {
+        using var aws = FakeAws.NeverAnswers();
+        using var pool = new BusyThreadPool();
+        var time = Stopwatch.StartNew();
+
+        AwsReader.Fail("aws-secret(contoso)", x => (x.ServiceUrl, x.CommandTimeout) = (aws.Url, TimeSpan.FromSeconds(1))).Should()
+            .Contain("took longer than 1 s");
+
+        time.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10), "the pool is busy for longer");
     }
 
     [Theory]

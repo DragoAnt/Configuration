@@ -54,6 +54,19 @@ public sealed class MacKeyringTests : IDisposable
     }
 
     [Fact]
+    public void One_argument_asks_for_the_name_without_a_user()
+    {
+        _password = new(0, "c3bc\n");
+        _details = new(0, "keychain: \"login\"\n", "password: 0xC3BC  \"\\303\\274\"\n");
+
+        _reader.Read("~{keyring(contoso)}", UseFake).Should().Be("ü");
+
+        _security.Calls.Should().HaveCount(2);
+        _security.Calls[0].Should().Equal("find-generic-password", "-s", "contoso", "-w");
+        _security.Calls[1].Should().Equal("find-generic-password", "-s", "contoso", "-g");
+    }
+
+    [Fact]
     public void Exit_code_44_is_no_value()
     {
         _password = new(44, "", "The specified item could not be found in the keychain.");
@@ -102,6 +115,7 @@ public sealed class MacKeyringTests : IDisposable
         try
         {
             _reader.Read(text).Should().Be(password);
+            _reader.Read($"~{{keyring({service})}}").Should().Be(password);
             _reader.Read($"~{{keyring({service}, other) ?? dev}}").Should().Be("dev");
         }
         finally

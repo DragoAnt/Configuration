@@ -30,6 +30,22 @@ bare text = not empty, without , ( ) { } ' | and ??
 - `~{f}` and `~{f()}` are the same: no arguments. An empty text is `''`.
 - Every text that starts with `~{` must be a correct expression, or it is an [error](errors.md#syntax). You never get the raw text instead, with one exception: [a source that is added later](builder.md#sources-that-come-later).
 
+The part before `:` in `~{co:stand}` is a [schema](functions.md#schemas). The code gives it to the functions of a package:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Schema", "~{co:stand}")])
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .WithSchema("co", x => x.AddFunc("stand", _ => "abc-50")))
+    .Build();
+
+Console.WriteLine(configuration["Schema"]);
+// abc-50
+```
+
 ## Quotes
 
 Put an argument in single quotes when it has a comma, a bracket, a quote, `|` or `??`:

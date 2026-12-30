@@ -6,7 +6,7 @@ public sealed class LinkTests : IDisposable
 
     private static readonly Dictionary<string, MarkdownPage> Docs = new()
     {
-        ["index.md"] = MarkdownPage.Parse("docs/index.md", "# Home"),
+        ["README.md"] = MarkdownPage.Parse("docs/README.md", "# Home"),
         ["functions.md"] = MarkdownPage.Parse("docs/functions.md", "# Functions\n\n## No value"),
         ["concepts/compare.md"] = MarkdownPage.Parse("docs/concepts/compare.md", "# Compare"),
     };

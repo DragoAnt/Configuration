@@ -9,9 +9,10 @@ internal static partial class MacKeyring
 
     private const int NotFound = 44;
 
-    public static string? Read(ExpressionContext context, string command, string service, string user)
+    public static string? Read(ExpressionContext context, string command, string service, string? user)
     {
-        string[] entry = ["find-generic-password", "-s", service, "-a", user];
+        string[] account = user is null ? [] : ["-a", user];
+        string[] entry = ["find-generic-password", "-s", service, .. account];
         var result = CommandRunner.RunWithExitCode(context, command, [.. entry, "-w"]);
         if (result.ExitCode == NotFound)
             return null;

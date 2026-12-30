@@ -32,7 +32,7 @@ public sealed class DocumentationTests(SnippetRunner runner)
     public void Every_relative_link_has_its_file_and_heading() => ShouldBeEmpty(Repository.Pages
         .SelectMany(page => RelativeLinks.FindProblems(Repository.Root, page, Repository.IsReadAlone(page))));
 
-    [Fact(Skip = PagesState.NotMerged)]
+    [Fact]
     public void Every_link_to_the_site_has_its_page_and_heading()
     {
         var links = new SiteLinks(Repository.SitePages);
@@ -41,7 +41,7 @@ public sealed class DocumentationTests(SnippetRunner runner)
             .SelectMany(file => links.FindProblems(file.Path, file.Text)));
     }
 
-    [Fact(Skip = PagesState.NotMerged)]
+    [Fact]
     public void Every_error_has_a_section_in_the_documentation() =>
         Repository.SitePages["errors.md"].Anchors.Should().Contain(ErrorTexts.Anchors);
 

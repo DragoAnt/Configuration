@@ -38,7 +38,16 @@ internal static class VaultClient
     {
         try
         {
-            return Http.Send(request, context.CancellationToken);
+            // An own thread: Send can wait for a free thread of the pool, also after the token is cancelled.
+            return Task.Factory
+                .StartNew(
+                    () => Http.Send(request, context.CancellationToken),
+                    CancellationToken.None,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default)
+                .WaitAsync(context.CancellationToken)
+                .GetAwaiter()
+                .GetResult();
         }
         catch (HttpRequestException) when (!context.CancellationToken.IsCancellationRequested)
         {

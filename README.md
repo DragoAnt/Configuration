@@ -76,7 +76,7 @@ Console.WriteLine(configuration["Database"]);
 | another port in each worktree | `~{port(5000)}` | `GitExtension` |
 | an environment variable | `~{env(DB_PWD)}` | `EnvironmentExtension` |
 | a file, such as a container secret | `~{file(/run/secrets/db)}` | `EnvironmentExtension` |
-| a password from the keyring of the system | `~{keyring(contoso, Robin Poe)}` | `KeyringExtension` |
+| a password from the keyring of the system | `~{keyring(contoso)}` | `KeyringExtension` |
 | a password from 1Password | `~{1pass(op://dev/retail/password)}` | `OnePasswordExtension` |
 | a secret from Vault or OpenBao | `~{vault(app/db, password)}` | `VaultExtension` |
 | the host port of a container | `~{docker(contoso-db, 5432)}` | `DockerExtension` |
@@ -96,7 +96,7 @@ Console.WriteLine(configuration["Database"]);
 
 ## Documentation
 
-**https://dragoant.github.io/Configuration/**
+Everything is on [dragoant.github.io/Configuration](https://dragoant.github.io/Configuration/).
 
 | Page | What is in it |
 | --- | --- |

@@ -31,15 +31,27 @@ public sealed class PackageTests(PackedPackages packages) : IClassFixture<Packed
         "AWSSDK.SSO",
         "AWSSDK.SSOOIDC",
         "AWSSDK.SecretsManager",
+        "AWSSDK.SecurityToken",
         "AWSSDK.SimpleSystemsManagement",
         Engine)]
-    [InlineData(Azure, "Azure.Identity", "Azure.Security.KeyVault.Secrets", Engine)]
     public void A_package_needs_only_the_packages_of_the_design(string id, params string[] expected)
     {
         var dependencies = packages.Open(id).Dependencies;
 
         dependencies.Keys.Should().BeEquivalentTo("net8.0", "net10.0");
         dependencies.Values.Should().AllSatisfy(group => group.Should().BeEquivalentTo(expected));
+    }
+
+    [Fact]
+    public void Azure_needs_a_safe_json_package_only_for_net8()
+    {
+        string[] both = ["Azure.Identity", "Azure.Security.KeyVault.Secrets", Engine];
+
+        var dependencies = packages.Open(Azure).Dependencies;
+
+        dependencies.Keys.Should().BeEquivalentTo("net8.0", "net10.0");
+        dependencies["net8.0"].Should().BeEquivalentTo([.. both, "System.Text.Json"]);
+        dependencies["net10.0"].Should().BeEquivalentTo(both);
     }
 
     // The build SDK gives package.readme.md the name readme.md in the package.

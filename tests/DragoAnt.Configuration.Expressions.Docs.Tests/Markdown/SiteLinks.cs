@@ -36,8 +36,9 @@ internal sealed partial class SiteLinks(IReadOnlyDictionary<string, MarkdownPage
             : $"{page.Path} has no heading for this anchor.";
     }
 
+    // MkDocs makes the home page from README.md.
     private MarkdownPage? FindPage(string address) => address.Length == 0
-        ? pages.GetValueOrDefault("index.md")
+        ? pages.GetValueOrDefault("README.md")
         : pages.GetValueOrDefault($"{address}.md") ?? pages.GetValueOrDefault($"{address}/index.md");
 
     [GeneratedRegex(@"https://dragoant\.github\.io/Configuration/[^\s""'`<>(){}|\\\]]*")]

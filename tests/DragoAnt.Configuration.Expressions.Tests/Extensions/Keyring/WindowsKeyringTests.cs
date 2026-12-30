@@ -49,6 +49,28 @@ public sealed class WindowsKeyringTests : IDisposable
         _reader.Fail(Text).Should().Contain("has no value.");
     }
 
+    [Theory]
+    [InlineData("Robin Poe")]
+    [InlineData("other")]
+    [InlineData("")]
+    public void One_argument_finds_the_entry_by_its_name_whatever_its_user_is(string user)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), OnlyWindows);
+        using var entry = new WindowsCredential(_service, user, Encoding.Unicode.GetBytes("hunter2"));
+
+        _reader.Read($"~{{keyring({_service})}}").Should().Be("hunter2");
+    }
+
+    [Fact]
+    public void One_argument_does_not_look_for_a_name_with_a_user()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), OnlyWindows);
+        using var entry = new WindowsCredential($"{User}@{_service}", User, Encoding.Unicode.GetBytes("right"));
+
+        _reader.Fail($"~{{keyring({_service})}}").Should().Contain("has no value.");
+        _reader.Read($"~{{keyring({User}@{_service})}}").Should().Be("right");
+    }
+
     [Fact]
     public void A_missing_entry_is_no_value()
     {
@@ -56,6 +78,7 @@ public sealed class WindowsKeyringTests : IDisposable
 
         _reader.Fail(Text).Should().Contain("has no value.");
         _reader.Read($"~{{keyring({_service}, {User}) ?? dev}}").Should().Be("dev");
+        _reader.Read($"~{{keyring({_service}) ?? dev}}").Should().Be("dev");
     }
 
     [Theory]

@@ -12,10 +12,10 @@ internal static class WindowsKeyring
     private const int Generic = 1;
     private const int NotFound = 1168;
 
-    public static string? Read(ExpressionContext context, string service, string user)
+    public static string? Read(ExpressionContext context, string service, string? user)
     {
         var entry = Find(context, service);
-        if (entry?.User != user)
+        if (user is not null && entry?.User != user)
             entry = Find(context, $"{user}@{service}");
         return entry is null ? null : Decode(context, entry.Blob);
     }

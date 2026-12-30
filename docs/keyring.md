@@ -5,12 +5,12 @@ The keyring of your system has the password, and the settings file has only the 
 ```jsonc
 {
   "ConnectionStrings": {
-    "Main": "Server=db;User ID=app;Password=~{keyring(contoso, Robin Poe) | conn}"
+    "Main": "Server=db;User ID=app;Password=~{keyring(contoso) | conn}"
   }
 }
 ```
 
-The first argument is the service, the second is the user. Both are names that you choose when you store the password.
+The argument is the name that you choose when you store the password. The user of the entry does not matter. For an entry of one user, see [Two arguments](#two-arguments).
 
 | System | Keyring |
 | --- | --- |
@@ -44,18 +44,18 @@ macOS can ask if the application may read the entry. Allow it.
 With the command of the system. Each one asks for the password, so it does not stay in the history of the shell:
 
 ```powershell
-cmdkey /generic:contoso /user:"Robin Poe" /pass
+cmdkey /generic:contoso /user:app /pass
 ```
 
 ```sh
 # macOS
-security add-generic-password -s contoso -a "Robin Poe" -w
+security add-generic-password -s contoso -a app -w
 
 # Linux
-secret-tool store --label=contoso service contoso username "Robin Poe"
+secret-tool store --label=contoso service contoso
 ```
 
-The Python tool [keyring](https://pypi.org/project/keyring/) works too, with the same command on every system: `keyring set contoso "Robin Poe"`.
+`cmdkey` and `security` want a user. Any text is right, `app` is only an example.
 
 The tests of this library write entries with the interface of Windows, with `security` and with `secret-tool`. `cmdkey` and the Python tool were not tested.
 
@@ -73,7 +73,28 @@ app.MapGet("/", () => "ok");
 app.Run();
 ```
 
-An entry that does not exist has no value, so `??` works: `~{keyring(contoso, Robin Poe) ?? dev}`. A locked keyring is an error, and `??` does not hide it.
+An entry that does not exist has no value, so `??` works: `~{keyring(contoso) ?? dev}`. A locked keyring is an error, and `??` does not hide it.
+
+## Two arguments
+
+`~{keyring(contoso, Robin Poe)}` reads the entry of the service `contoso` for the user `Robin Poe`. Use it in two cases:
+
+- **One service has several users.** With one argument, Linux gives one of the entries, and no rule says which one: not always the first, and not always the newest. macOS with several entries was not tested.
+- **The entry was made by the Python tool [keyring](https://pypi.org/project/keyring/).** It always stores a service and a user, with the same command on every system: `keyring set contoso "Robin Poe"`.
+
+Store an entry with a user in this way:
+
+```powershell
+cmdkey /generic:contoso /user:"Robin Poe" /pass
+```
+
+```sh
+# macOS
+security add-generic-password -s contoso -a "Robin Poe" -w
+
+# Linux
+secret-tool store --label=contoso service contoso username "Robin Poe"
+```
 
 On Windows an entry is found by its name, `contoso`. When that entry has another user, the entry `Robin Poe@contoso` is tried. The Python tool stores a second user in this way.
 
@@ -81,10 +102,11 @@ On Windows an entry is found by its name, `contoso`. When that entry has another
 
 | You see | Do |
 | --- | --- |
-| has no value | check the service and the user; upper and lower case can matter |
-| the service or the user is empty | write both arguments |
+| has no value | check the name, or the service and the user; upper and lower case can matter |
+| it has 3 arguments | write `~{keyring(name)}` or `~{keyring(service, user)}`; quote a name that has a comma |
+| the name is empty, the service or the user is empty | write the missing text |
 | the keyring is locked (Linux) | unlock it with Passwords and Keys (seahorse), or log in to the desktop again |
-| the keyring did not give the entry (Linux) | run `secret-tool lookup service <service> username <user>` in a terminal: it prints the reason, or the password |
+| the keyring did not give the entry (Linux) | run `secret-tool lookup service <name>` in a terminal, for two arguments with `username <user>` after it: it prints the reason, or the password |
 | the command 'secret-tool' is not found (Linux) | install the package from the table above |
 | the keychain did not give the entry (macOS) | run `security unlock-keychain`, and allow the access |
 | Windows did not give the entry | look for it under Windows Credentials, Generic Credentials, as the user who runs the application |

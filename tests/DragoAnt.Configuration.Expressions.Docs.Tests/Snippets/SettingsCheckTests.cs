@@ -21,7 +21,7 @@ public sealed class SettingsCheckTests
     [InlineData("~{env(~{stand})}", "no package has the function 'stand'")]
     [InlineData("~{env(X) ?? ~{stand}}", "no package has the function 'stand'")]
     [InlineData("~{branch | xml}", "the package has no format 'xml'")]
-    [InlineData("~{keyring(contoso)}", "the function 'keyring' takes 2 arguments, not 1.")]
+    [InlineData("~{vault(app/db)}", "the function 'vault' takes 2 arguments, not 1.")]
     [InlineData("~{branch", "the expression is wrong at position 0.")]
     public void A_wrong_expression_is_a_problem_at_its_line(string text, string problem) =>
         FindProblems($$"""

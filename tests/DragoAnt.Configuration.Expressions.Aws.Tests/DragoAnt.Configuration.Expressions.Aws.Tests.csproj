@@ -8,21 +8,11 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/DragoAnt.Configuration.Expressions.Aws/DragoAnt.Configuration.Expressions.Aws.csproj" />
-    <!-- The probe has only net10.0, so the target framework of the tests is not passed on. -->
-    <ProjectReference Include="../CommandProbe/CommandProbe.csproj"
-                      ReferenceOutputAssembly="false"
-                      SkipGetTargetFrameworkProperties="true"
-                      UndefineProperties="TargetFramework" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <AssemblyMetadata Include="CommandProbeFolder" Value="$(MSBuildThisFileDirectory)../CommandProbe/bin/$(Configuration)/net10.0" />
   </ItemGroup>
 
   <ItemGroup>
     <Compile Include="../Shared/*.cs" LinkBase="Shared" />
     <Compile Include="../DragoAnt.Configuration.Expressions.Tests/RecordingLoggerProvider.cs" LinkBase="Shared" />
-    <Compile Include="../DragoAnt.Configuration.Expressions.Tests/Probe.cs" LinkBase="Shared" />
     <None Update="aws/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

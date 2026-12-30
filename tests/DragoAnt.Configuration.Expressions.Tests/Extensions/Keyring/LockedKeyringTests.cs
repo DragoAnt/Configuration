@@ -19,6 +19,7 @@ public sealed class LockedKeyringTests
         await container.Lock(cancellation);
 
         reader.Fail(text, UseContainer).Should().Contain("the keyring is locked.");
+        reader.Fail("~{keyring(contoso) ?? dev}", UseContainer).Should().Contain("the keyring is locked.");
 
         void UseContainer(KeyringExtension keyring) =>
             keyring.Store = (context, service, user) => LinuxKeyring.Read(context, secretTool.File, service, user);

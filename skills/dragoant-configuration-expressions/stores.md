@@ -65,21 +65,26 @@ It reads the Windows Credential Manager, the macOS Keychain or the Linux Secret 
 
 | System | Store it |
 | --- | --- |
-| Windows | Credential Manager > Windows Credentials > Add a generic credential: address `contoso`, user name `Robin Poe` |
-| macOS | `security add-generic-password -s contoso -a "Robin Poe" -w` |
-| Linux | `secret-tool store --label=contoso service contoso username "Robin Poe"` |
+| Windows | `cmdkey /generic:contoso /user:app /pass` |
+| macOS | `security add-generic-password -s contoso -a app -w` |
+| Linux | `secret-tool store --label=contoso service contoso` |
+
+The user, here `app`, can be any text: one argument finds the entry whatever its user is.
 
 Linux needs the command `secret-tool`: the package `libsecret-tools` on Debian and Ubuntu, `libsecret` on Fedora and Alpine.
 
-**First value.** The first argument is the service, the second one is the user.
+**First value.** The argument is the name of the entry.
 
 ```jsonc
-{ "Main": "Server=db;Password=~{keyring(contoso, Robin Poe) | conn}" }
+{ "Main": "Server=db;Password=~{keyring(contoso) | conn}" }
 ```
+
+**Two arguments**, `~{keyring(contoso, Robin Poe)}`, are the service and the user. Use them when one service has several users, or when the Python tool keyring made the entry: `keyring set contoso "Robin Poe"`. With one argument and several users, Linux gives any one of the entries.
 
 | Error | Do |
 | --- | --- |
-| has no value | the service or the user is different: look at the entry, or add it |
+| has no value | the name, or the service or the user, is different: look at the entry, or add it |
+| it has 3 arguments | write one or two; quote a name that has a comma |
 | the keyring is locked (Linux) | the user unlocks it, for example with Passwords and Keys |
 | the keychain did not give the entry (macOS) | the user runs `security unlock-keychain` and allows the access |
 | the command 'secret-tool' is not found | install its package |

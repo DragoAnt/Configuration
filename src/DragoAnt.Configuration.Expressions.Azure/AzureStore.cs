@@ -65,7 +65,8 @@ internal sealed class AzureStore(AzureExtension settings)
     {
         try
         {
-            return call().GetAwaiter().GetResult().Value;
+            // The SDK needs a free thread of the pool to see the token, so the wait ends here and not in the SDK.
+            return Task.Run(call, ctx.CancellationToken).WaitAsync(ctx.CancellationToken).GetAwaiter().GetResult().Value;
         }
         catch (RequestFailedException error) when (isNothing(error))
         {
