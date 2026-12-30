@@ -73,6 +73,10 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
     }
 
     private static Failure Describe(ExpressionException error, string part) => error.Detail is { } detail
-        ? new($"failed, see {Errors.LinkTo(detail.Anchor)}", place => Errors.FailedInContext(place, part, detail))
+        ? new(ReasonOf(detail), place => Errors.FailedInContext(place, part, detail))
         : new($"failed with {nameof(ExpressionException)}", _ => new(error.Message, error.Keys));
+
+    private static string ReasonOf(ErrorDetail detail) => detail.IsByAuthor
+        ? $"failed: {detail.Problem.TrimEnd().TrimEnd('.')}"
+        : $"failed, see {Errors.LinkTo(detail.Anchor)}";
 }

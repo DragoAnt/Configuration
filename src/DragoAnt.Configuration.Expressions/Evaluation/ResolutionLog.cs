@@ -13,16 +13,14 @@ internal enum FallbackKind
 internal sealed partial class ResolutionLog(ExpressionOptions options)
 {
     private const string Category = "DragoAnt.Configuration.Expressions";
-    private const int Limit = 10_000;
 
     private readonly object _gate = new();
-    private readonly HashSet<(string Key, string Expression, bool AfterFailure)> _seen = [];
+    private readonly SeenEntries _replaced = new("entries", 10_000);
+    private readonly SeenEntries _fallbacks = new("fallback warnings", 1_000);
     private readonly HashSet<string> _values = new(StringComparer.OrdinalIgnoreCase);
     private readonly Queue<Action<ILogger>> _waiting = new();
     private ILoggerFactory? _hostFactory;
     private bool _isWriting;
-    private bool _toldMissing;
-    private int _missing;
     private int _calls;
     private TimeSpan _callTime;
 
@@ -49,7 +47,9 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
     }
 
     public void AddReplaced(string key, string expression, RawValue raw, string? result, TimeSpan? time) => Add(
-        (key.ToUpperInvariant(), expression, false),
+        _replaced,
+        key,
+        expression,
         logger =>
         {
             // The source is named by code of others, so it is asked only for an entry that is written.
@@ -58,7 +58,9 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
         });
 
     public void AddFallback(string key, string expression, FallbackKind kind, string reason) => Add(
-        (key.ToUpperInvariant(), expression, true),
+        _fallbacks,
+        key,
+        expression,
         logger => LogFallback(logger, key, expression, kind == FallbackKind.InCode ? "in code" : "in the text (??)", reason));
 
     public void AddSummary()
@@ -72,13 +74,11 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
         Write();
     }
 
-    private void Add((string Key, string Expression, bool AfterFailure) entry, Action<ILogger> write)
+    private void Add(SeenEntries seen, string key, string expression, Action<ILogger> write)
     {
         lock (_gate)
         {
-            if (_seen.Count == Limit)
-                _missing += _seen.Contains(entry) ? 0 : 1;
-            else if (_seen.Add(entry))
+            if (seen.TryAdd(key, expression))
                 _waiting.Enqueue(write);
         }
 
@@ -114,13 +114,9 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
                 return null;
 
             if (!_waiting.TryDequeue(out var entry))
-            {
-                if (_missing == 0 || _toldMissing)
-                    return null;
-                var missing = _missing;
-                entry = logger => LogMissing(logger, missing, Limit);
-                _toldMissing = true;
-            }
+                entry = _replaced.TakeMissing() ?? _fallbacks.TakeMissing();
+            if (entry is null)
+                return null;
 
             _isWriting = true;
             return (entry, factory);
@@ -149,6 +145,34 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
     [LoggerMessage(3, LogLevel.Warning, "{Key}: {Expression} uses its fallback {Fallback}, because the function {Reason}. The value stays until the application ends.")]
     private static partial void LogFallback(ILogger logger, string key, string expression, string fallback, string reason);
 
-    [LoggerMessage(4, LogLevel.Warning, "{Missing} entries are missing in this log: only the first {Limit} are written.")]
-    private static partial void LogMissing(ILogger logger, int missing, int limit);
+    [LoggerMessage(4, LogLevel.Warning, "{Missing} {Kind} are missing in this log: only the first {Limit} are written.")]
+    private static partial void LogMissing(ILogger logger, int missing, string kind, int limit);
+
+    private sealed class SeenEntries(string kind, int limit)
+    {
+        private readonly HashSet<(string Key, string Expression)> _seen = [];
+        private int _missing;
+        private bool _isTold;
+
+        public bool TryAdd(string key, string expression)
+        {
+            var entry = (key.ToUpperInvariant(), expression);
+            if (_seen.Count < limit)
+                return _seen.Add(entry);
+
+            if (!_seen.Contains(entry))
+                _missing++;
+            return false;
+        }
+
+        public Action<ILogger>? TakeMissing()
+        {
+            if (_missing == 0 || _isTold)
+                return null;
+
+            _isTold = true;
+            var missing = _missing;
+            return logger => LogMissing(logger, missing, kind, limit);
+        }
+    }
 }

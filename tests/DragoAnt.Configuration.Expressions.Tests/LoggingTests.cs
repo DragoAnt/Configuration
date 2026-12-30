@@ -49,7 +49,7 @@ public sealed class LoggingTests : IDisposable
         {
             x.FallbackOnFailure = true;
             x.CommandTimeout = TimeSpan.FromMilliseconds(50);
-            x.AddFunc("author", ctx => throw ctx.Fail(Secret, "unlock it."));
+            x.AddFunc("author", ctx => throw ctx.Fail("the contoso store is locked.", Secret));
             x.AddFunc("slow", ctx =>
             {
                 ctx.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
@@ -70,7 +70,7 @@ public sealed class LoggingTests : IDisposable
         Texts.Should().Equal(
             $"A: ~{{fail}} uses its fallback in code, because the function failed with InvalidDataException. {end}",
             $"B: ~{{fail ?? ***}} uses its fallback in code, because the function failed with InvalidDataException. {end}",
-            $"C: ~{{author ?? ***}} {text} failed, see https://dragoant.github.io/Configuration/errors/#failed-by-author. {end}",
+            $"C: ~{{author ?? ***}} {text} failed: the contoso store is locked. {end}",
             $"D: ~{{slow ?? ***}} {text} took longer than 0.05 s. {end}",
             $"E: ~{{next ?? ***}} {text} was skipped after a timeout of its extension. {end}");
     }
@@ -95,7 +95,7 @@ public sealed class LoggingTests : IDisposable
             .AddFunc("echo", (_, text) => text)
             .AddFunc("fail", _ => throw new InvalidDataException(Secret)).AddFallback("fail", _ => Secret)
             .AddFunc("none", _ => null)
-            .AddFunc("author", ctx => throw ctx.Fail(Secret, Secret)).AddFallback("author", _ => Secret)
+            .AddFunc("author", ctx => throw ctx.Fail("it is locked", Secret)).AddFallback("author", _ => Secret)
             .AddExtension<OpenExtension>(x =>
             {
                 x.FallbackOnFailure = true;
@@ -193,6 +193,43 @@ public sealed class LoggingTests : IDisposable
             LogLevel.Warning,
             4,
             "5 entries are missing in this log: only the first 10000 are written."));
+    }
+
+    [Fact]
+    public void A_fallback_warning_is_written_after_the_limit_of_the_other_entries()
+    {
+        const int limit = 10_000;
+        AddStandAndFail();
+        for (var index = 0; index <= limit; index++)
+            _host.Evaluate("~{stand}", $"Key{index}");
+
+        _host.Evaluate("~{fail}", "Db");
+
+        _log.Entries.Skip(limit).Select(entry => entry.Id).Should().Equal(4, 3);
+        Texts.Last().Should().StartWith("Db: ~{fail} uses its fallback in code");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void At_most_a_thousand_fallback_warnings_are_written_and_other_entries_go_on(bool waits)
+    {
+        const int limit = 1_000;
+        AddStandAndFail();
+        _host.Options.LoggerFactory = waits ? null : _factory;
+        for (var index = 0; index < limit + 5; index++)
+            _host.Evaluate("~{fail}", $"Key{index}");
+
+        _host.Options.LoggerFactory = _factory;
+        _host.Evaluate("~{fail}", "Key0");
+        _host.Evaluate("~{stand}", "Db");
+
+        var entries = _log.Entries;
+        entries.Take(limit).Should().OnlyContain(entry => entry.Id == 3);
+        entries.Skip(limit).Select(entry => entry.Id).Should().Equal(4, 1);
+        entries[limit].Level.Should().Be(LogLevel.Warning);
+        entries[limit].Text.Should().Be(
+            $"{(waits ? 5 : 1)} fallback warnings are missing in this log: only the first 1000 are written.");
     }
 
     [Fact]
@@ -330,6 +367,10 @@ public sealed class LoggingTests : IDisposable
 
     private static LogEntry Replaced(string text) =>
         new(RecordingLoggerProvider.ExpressionsCategory, LogLevel.Debug, 1, text);
+
+    private void AddStandAndFail() => _host.Options
+        .AddFunc("stand", _ => "")
+        .AddFunc("fail", _ => throw new InvalidDataException()).AddFallback("fail", _ => "");
 
     private static HostApplicationBuilder CreateBuilder(params (string Key, string Value)[] values)
     {

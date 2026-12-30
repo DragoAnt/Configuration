@@ -3,7 +3,10 @@ using DragoAnt.Configuration.Expressions.Parsing;
 
 namespace DragoAnt.Configuration.Expressions;
 
-internal sealed record ErrorDetail(string Problem, string Fix, string Anchor);
+internal sealed record ErrorDetail(string Problem, string Fix, string Anchor)
+{
+    public bool IsByAuthor { get; init; }
+}
 
 internal readonly record struct ErrorPlace(string Key, string Source, string Expression);
 
@@ -113,7 +116,7 @@ internal static class Errors
         "computed-key");
 
     public static ExpressionException FailedByAuthor(string problem, string fix) =>
-        InContext(new(problem, fix, "failed-by-author"));
+        InContext(new(problem, fix, "failed-by-author") { IsByAuthor = true });
 
     public static ExpressionException ContentRootNotSet() => InContext(new(
         "the content root is not set.",
