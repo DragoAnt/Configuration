@@ -67,7 +67,7 @@ A host that is built but never started has no check.
 
 ## Call it a second time
 
-A second call adds functions, and the expressions then also work for the sources that were added in between. The environment and the mode are decided again.
+A second call adds functions and formats, and the expressions then also work for the sources that were added in between. The environment and the mode are decided again. A setting keeps its value until a call changes it, and then it counts for all values: `o.TextFormats = false` in the second call also removes these [formats](formats.md#switch-the-standard-formats-off) from the values of the first.
 
 No source is loaded again. Values that you set in code, for example with `builder.Configuration["key"]` or `UseUrls`, stay.
 
@@ -76,6 +76,8 @@ No source is loaded again. Values that you set in code, for example with `builde
 A source that is added after the call is fine when it has plain values. The later value wins, and the function for the earlier one does not run. Tests use this, see [Testing](testing.md).
 
 A later source with an expression is an [error at the start](errors.md#later-source). Add it before the call, or call `AddConfigurationExpressions` again after it.
+
+With [`o.MustBeLast = true`](builder.md#must-be-last), every later source is an error, also one with plain values.
 
 ## A loaded file
 

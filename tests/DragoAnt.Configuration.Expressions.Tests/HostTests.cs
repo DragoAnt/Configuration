@@ -149,6 +149,27 @@ public abstract class HostTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task The_host_itself_adds_no_source_after_the_expressions()
+    {
+        Create("Development", """{"Db":"~{stand}"}""");
+        AddStand(o => o.MustBeLast = true);
+
+        (await Start())["Db"].Should().Be(Result);
+    }
+
+    [Fact]
+    public async Task A_later_source_with_plain_values_stops_the_start_when_the_expressions_must_be_last()
+    {
+        Create("Production", """{"P":"x"}""");
+        AddStand(o => o.MustBeLast = true);
+        AddLater("Plain", "x");
+
+        var error = await FailStart();
+
+        error.Message.Should().Contain($"after the expressions: {LaterSource}.").And.EndWith("#must-be-last");
+    }
+
+    [Fact]
     public async Task A_hosted_service_registered_before_is_not_started_when_the_check_fails()
     {
         var service = new RecordingService();

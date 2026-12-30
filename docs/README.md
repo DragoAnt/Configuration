@@ -25,7 +25,7 @@ The library is for local development. It has two uses:
 | to keep the settings of your own machine, also for an agent | [Local settings in secrets.json](secrets-json.md) |
 | to add your own function | [Functions](functions.md) |
 | to share functions in a company | [Your own extension](extensions.md) |
-| to use a password in a connection string or an address | [Special characters](formats.md) |
+| to use a password in a connection string or an address | [Formats](formats.md) |
 | to choose one of several environments by name | [Presets](presets.md) |
 | to use it in a container or in CI | [Containers and CI](containers.md) |
 | to write tests | [Testing](testing.md) |

@@ -60,6 +60,7 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
             ["Queue"] = "amqp://app:~{keyring(mq) | url}@localhost:5672",
             ["Orders"] = "http://localhost:~{port(5000)}/orders",
             ["Database"] = "retail-~{branch ?? main}",
+            ["ConnectionStrings:Chain"] = "Server=localhost;Password=~{file(keys/db.txt) | trim | conn}",
             ["Name"] = "~{prefix($)}retail-${user}",
         };
 
@@ -101,6 +102,8 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
             ["FallbackInside"] = "~{keyring(a) ?? ~{env(B) ?? 'abc'}}",
             ["Argument"] = "~{read(https://app:abc@contoso.com)}",
             ["Broken"] = "~{keyring(contoso",
+            ["BadName"] = "~{Branch}",
+            ["BadFormat"] = "~{branch | to_slug}",
             ["Escaped"] = "~{{keyring(contoso)}",
         };
 
@@ -123,6 +126,37 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
         var result = await check.RunOnText("{\n  \"Db\": \"dev\",\n  // \"Password\": \"abc\"\n}");
 
         ShouldBe(result, 1, ("Db", Plain), ("comment in line 3", Secret));
+    }
+
+    [Fact]
+    public async Task A_comment_that_only_names_a_password_has_no_secret()
+    {
+        var result = await check.RunOnText("""
+            {
+              // No password here: write ~{keyring(name)}.
+              // The token comes from ~{1pass(op://dev/retail/token) ?? '' | trim}, see the wiki
+              // "Password": "~{keyring(name)}"
+              // password
+              /* The connection string of the local database. */
+              "Db": "dev"
+            }
+            """);
+
+        ShouldBe(result, 0, ("Db", Plain));
+    }
+
+    [Fact]
+    public async Task A_comment_with_a_value_behind_such_a_word_is_found()
+    {
+        string[] comments =
+        [
+            "password: abc", "Password = abc", "\"Password\": \"abc\",", "password abc", "the old password is abc", "it was the password abc1",
+            "password: ~{env(A) ?? abc}", "ConnectionString: Server=db;Password=abc", "the token k8Jw2nQx7LpR4tVz", "password: ~{keyring(a)}abc",
+        ];
+
+        var result = await check.RunOnText($"{{\n{string.Join('\n', comments.Select(comment => $"// {comment}"))}\n}}");
+
+        ShouldBe(result, 1, [.. comments.Select((_, index) => ($"comment in line {index + 2}", Secret))]);
     }
 
     [Fact]

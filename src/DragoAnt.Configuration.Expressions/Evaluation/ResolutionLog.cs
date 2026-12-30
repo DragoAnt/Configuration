@@ -21,6 +21,7 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
     private readonly SeenEntries _replaced = new("replaced expressions", 10_000);
     private readonly SeenEntries _fallbacks = new("fallback warnings", 1_000);
     private readonly HashSet<string> _values = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _laterSources = new(StringComparer.Ordinal);
     private readonly Queue<Action<ILogger>> _waiting = new();
     private ILoggerFactory? _hostFactory;
     private bool _isWriting;
@@ -68,6 +69,15 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
             expression.MaskedText,
             kind == FallbackKind.InCode ? "in code" : "in the text (??)",
             reason));
+
+    public void AddLaterSources(string sources)
+    {
+        lock (_gate)
+        {
+            if (_laterSources.Add(sources))
+                _waiting.Enqueue(logger => LogLaterSources(logger, sources));
+        }
+    }
 
     public void AddSummary()
     {
@@ -150,6 +160,9 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
 
     [LoggerMessage(4, LogLevel.Warning, "This log has too many {Kind}: further entries are not written.")]
     private static partial void LogLimit(ILogger logger, string kind);
+
+    [LoggerMessage(5, LogLevel.Error, "These sources were added after the expressions: {Sources}. Move the call to the end, or call it again there.")]
+    private static partial void LogLaterSources(ILogger logger, string sources);
 
     private sealed class SeenEntries(string kind, int limit)
     {

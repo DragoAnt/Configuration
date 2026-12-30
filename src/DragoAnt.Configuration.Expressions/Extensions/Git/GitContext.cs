@@ -15,7 +15,7 @@ public sealed class GitContext
         _tickets = tickets;
     }
 
-    /// <summary>The current branch; without one the function ends without a value.</summary>
+    /// <summary>The current branch, never null: without a branch the function ends without a value.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/git/#branch"/></remarks>
     /// <example><code>git.AddFunc("stand", ctx => ctx.Branch);</code></example>
     public string Branch => _checkout.Branch(Expression) ?? throw Expression.NoValue();

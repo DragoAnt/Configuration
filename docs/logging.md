@@ -28,11 +28,12 @@ Expressions were replaced in 2 values. Functions ran 2 times and took 813 ms.
 | Information | 2 | the check at the start is done without an error | number of values and calls, total time |
 | Warning | 3 | a fallback replaced a failure | key, expression, which fallback, why |
 | Warning | 4 | the log has too many entries | which entries are not written any more |
+| Error | 5 | a source was added after the expressions, with [`o.MustBeLast`](builder.md#must-be-last) | each later source, and how to fix it |
 
 - Each expression is logged once for each key.
 - An entry without a time used a result that was already there.
 - At most 10,000 replaced expressions and 1,000 fallback warnings are written.
-- A mistake is not logged by the library. It is an exception.
+- A mistake is an exception, and the library does not log it. The only one with a line in the log is the entry 5. With `ConfigurationBuilder` its error comes from `Build`, before the host has a log, so there you see the line only with `o.LoggerFactory`.
 - Configuration is read before logging exists. The entries wait in memory and are written when the host starts. Later entries are written at once.
 
 ## Results

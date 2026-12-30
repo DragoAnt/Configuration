@@ -5,13 +5,18 @@ using DragoAnt.Configuration.Expressions.Provider;
 
 namespace Microsoft.Extensions.Configuration;
 
-/// <summary>Adds expressions to a configuration.</summary>
-/// <remarks><see href="https://dragoant.github.io/Configuration/builder/"/></remarks>
+/// <summary>Adds expressions to a configuration without a host, and checks its values.</summary>
+/// <remarks><see href="https://dragoant.github.io/Configuration/builder/#call-it-once-and-last"/></remarks>
 /// <example><code>builder.AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
 public static class ExpressionConfigurationExtensions
 {
-    /// <summary>Replaces expressions in the values of all sources added before; call it last.</summary>
-    /// <remarks><see href="https://dragoant.github.io/Configuration/builder/"/></remarks>
+    /// <summary>Replaces expressions in the values of all sources that were added before; call it after the last source.</summary>
+    /// <remarks>
+    /// A second call adds to the first: its functions and settings count for all values, its mode replaces the first one, and the sources
+    /// in between are replaced too. A setting that it does not name keeps its value. When the call throws, nothing of it is added.
+    /// Values are not checked before <see cref="VerifyExpressions"/> or a read:
+    /// <see href="https://dragoant.github.io/Configuration/builder/#call-it-once-and-last"/>
+    /// </remarks>
     /// <example><code>builder.AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
     public static IConfigurationBuilder AddExpressions(
         this IConfigurationBuilder builder,
@@ -22,8 +27,11 @@ public static class ExpressionConfigurationExtensions
         return AddExpressions(builder, configure, _ => new(mode, null));
     }
 
-    /// <summary>Reads all values once and throws one error that has every wrong key.</summary>
-    /// <remarks><see href="https://dragoant.github.io/Configuration/builder/#verify"/></remarks>
+    /// <summary>Reads all values once and throws one <see cref="ExpressionException"/> that has every wrong key.</summary>
+    /// <remarks>
+    /// It runs the functions of all values. A host does the same at its start. A section, or a configuration without expressions, is an error:
+    /// <see href="https://dragoant.github.io/Configuration/builder/#verify"/>
+    /// </remarks>
     /// <example><code>configuration.VerifyExpressions();</code></example>
     public static void VerifyExpressions(this IConfiguration configuration)
     {

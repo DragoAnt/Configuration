@@ -42,6 +42,33 @@ Console.WriteLine(await client.GetStringAsync("/"));
 - An expression in this late source is an [error](errors.md#later-source). Use plain values only.
 - Another way is a test environment: `builder.UseEnvironment("Test")`. The environment is then not local, and an expression that no test value covers stops the start. This finds a forgotten key on every machine.
 
+## An application with MustBeLast
+
+A test adds its values last on purpose. With [`o.MustBeLast = true`](builder.md#must-be-last) in the application this is an [error](errors.md#must-be-last). There are two ways out:
+
+- Leave the option off where the tests run, for example `o.MustBeLast = !builder.Environment.IsEnvironment("Test")`.
+- Call `AddExpressions` again after the values of the test. Then the expressions are last again, and the functions of the first call stay:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+using var configuration = new ConfigurationManager();
+configuration.AddInMemoryCollection([new("Password", "~{password}")]);
+configuration.AddExpressions(ExpressionMode.Expand, o =>
+{
+    o.MustBeLast = true;
+    o.AddFunc("password", _ => "real");
+});
+
+configuration.AddInMemoryCollection([new("Password", "test")]);
+configuration.AddExpressions(ExpressionMode.Expand, _ => { });
+
+configuration.VerifyExpressions();
+Console.WriteLine(configuration["Password"]);
+// test
+```
+
 ## A failed start can show the wrong exception
 
 When the start fails, `CreateClient` normally throws the `ExpressionException` with all keys. Sometimes it throws an `ObjectDisposedException` instead: the application ends and disposes its host before the factory asks it for a service. It is a race, so it does not happen every time.

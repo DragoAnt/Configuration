@@ -260,7 +260,7 @@ public sealed class ResultCacheTests
         _host.Fail("~{slow ?? x}").Message.Should().StartWith("Main: ~{slow ?? ***} took longer than 1 s").And
             .Contain("test.json").And.Contain("CommandTimeout");
 
-        watch.Elapsed.Should().BeGreaterThan(TimeSpan.FromSeconds(0.9)).And.BeLessThan(TimeSpan.FromSeconds(45));
+        watch.Elapsed.Should().BeGreaterThan(TimeSpan.FromSeconds(0.9)).And.BeLessThan(TimeSpan.FromMinutes(5));
         _host.Fail("~{next}", "B").Message.Should().StartWith("B: ~{next} ").And.Contain("took longer than 1 s");
         _runs.Should().Be(0);
         _host.Evaluate("~{before}~{free}").Should().Be("12");

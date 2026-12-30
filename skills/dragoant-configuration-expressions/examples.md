@@ -82,7 +82,9 @@ Console.WriteLine(configuration["Json"]);
 // {"pwd":"a;b@c\"d"}
 ```
 
-Your own format: `o.AddFormat("xml", value => SecurityElement.Escape(value)!)`, then `~{password | trim | xml}`. Formats run from left to right, also on the fallback. A built-in name such as `trim` cannot be used again.
+Your own format: `o.AddFormat("xml", value => SecurityElement.Escape(value)!)`, then `~{password | trim | xml}`. Formats run from left to right, also on the fallback. In an extension, call `AddFormat` next to `AddFunc`: the format then works for all values.
+
+A standard name such as `trim` can be used again only when its group is off: `o.TextFormats = false` removes `lower`, `upper`, `slug`, `trim`, `base64` and `unbase64`, and `o.EscapeFormats = false` removes `conn`, `json` and `url`. Without the second group nothing protects the text around a password.
 
 ## Environment variables and files
 

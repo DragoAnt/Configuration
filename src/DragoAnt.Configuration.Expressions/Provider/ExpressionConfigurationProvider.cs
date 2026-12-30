@@ -43,8 +43,28 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider
 
     public ChosenPreset? ChoosePreset() => PresetKey is { } presetKey ? _presets.Choose(presetKey) : null;
 
+    /// <summary>Throws when the options say that no source may follow, and one does.</summary>
+    /// <remarks>A provider of <c>ConfigurationBuilder</c> knows only the earlier ones; there the source has checked it.</remarks>
+    public void CheckIsLast()
+    {
+        if (!_options.ChecksOrder)
+            return;
+
+        var later = _providers().SkipWhile(provider => provider != this).Skip(1).ToList();
+        if (later.Count > 0 && !later.Exists(provider => provider is ExpressionConfigurationProvider))
+            throw NotLast([.. later.Select(provider => new RawValue(null, provider).Source)]);
+    }
+
+    public ExpressionException NotLast(IReadOnlyList<string> later)
+    {
+        Log.AddLaterSources(string.Join("; ", later));
+        _evaluator.WriteLog();
+        return Errors.NotLast(later);
+    }
+
     public override bool TryGet(string key, out string? value)
     {
+        CheckIsLast();
         value = null;
         if (PresetKey is { } presetKey)
         {

@@ -64,7 +64,7 @@ catch (ExpressionException error)
 
 The expressions work for the sources that are added before them. So call `AddExpressions` once, after the last source.
 
-A second call is allowed. It adds functions, and the expressions then also work for the sources that were added in between. When a call throws, nothing of it is added.
+A second call is allowed. It adds functions and formats, and the expressions then also work for the sources that were added in between. A setting such as `o.CommandTimeout` or `o.TextFormats` keeps its value until a call changes it, and then it counts for all values. When a call throws, nothing of it is added.
 
 **Register before other threads read.** Finish all calls before the configuration is used on more than one thread. The list of functions has no lock, so a call at the same time as a read is not safe. Reads on many threads are fine: a function still runs once.
 
@@ -93,6 +93,48 @@ Console.WriteLine(configuration["Raw"]);
 - `config(...)` and a later value for its key: `ConfigurationManager` and the builders that use it (`WebApplication.CreateBuilder`, `Host.CreateApplicationBuilder`) read the later value. `ConfigurationBuilder` and `Host.CreateDefaultBuilder` read the earlier one, and the check reports an [error](errors.md#later-override).
 
 With `ConfigurationBuilder`, a source that is inserted **before** the expressions after the call is an [error](errors.md#source-added-later) in `Build`. Call `AddExpressions` again after you insert it.
+
+## Must be last
+
+With `o.MustBeLast = true`, a source that was added after the expressions is an [error](errors.md#must-be-last), also when it has only plain values. It is off by default. Turn it on when no later source may change a value without anybody noticing:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var builder = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Database", "retail-~{stand}")])
+    .AddExpressions(ExpressionMode.Expand, o =>
+    {
+        o.MustBeLast = true;
+        o.AddFunc("stand", _ => "abc-50");
+    })
+    .AddInMemoryCollection([new("Database", "retail")]);
+
+try
+{
+    builder.Build();
+}
+catch (ExpressionException error)
+{
+    Console.WriteLine(error.Message.Split(" With")[0]);
+    // These sources were added after the expressions: MemoryConfigurationProvider.
+}
+
+Console.WriteLine(builder.AddExpressions(ExpressionMode.Expand, _ => { }).Build()["Database"]);
+// retail
+```
+
+A second call after the source makes it right again, as in the last line. The error names each later source, and so does one line in the [log](logging.md#entries).
+
+| Builder | When the error comes |
+| --- | --- |
+| `ConfigurationBuilder`, `Host.CreateDefaultBuilder` | in `Build` |
+| `ConfigurationManager`, `WebApplication.CreateBuilder`, `Host.CreateApplicationBuilder` | at the start of the host, in `VerifyExpressions()`, and at the first read of a value after the source came |
+
+- With `ConfigurationManager`, a read of a key that the later source has does not reach the expressions, so this read gives the value. The check at the start finds the source anyway.
+- To name a source, `Build` of `ConfigurationBuilder` makes its provider once, without loading it.
+- A test that puts values over the expressions adds a later source on purpose. See [Testing](testing.md#an-application-with-mustbelast).
 
 ## Code that looks for a source
 

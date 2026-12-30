@@ -4,17 +4,28 @@
 
 ### DragoAnt.Configuration.Expressions
 
+**Breaking:**
+
+- A name of a function, a format or a schema has only the letters `a` to `z`, digits and single `-` between them. Capital letters and `_` were allowed in beta 1. Now they are an error that suggests a correct name, such as `short-name` for `short_name`. Change the name in the code and in the values.
+- A chain of `config(...)` can have 32 expressions inside of each other. Before, the limit was 100 keys, and deeply nested expressions could end the application with a stack overflow.
+
+New and fixed:
+
+- An extension can bring formats with `AddFormat`, and `Rename` also changes a format.
+- `o.TextFormats = false` removes the standard formats `lower`, `upper`, `slug`, `trim`, `base64` and `unbase64`, and `o.EscapeFormats = false` removes `conn`, `json` and `url`. So your own format can have one of these names.
+- `o.MustBeLast = true` makes every source that is added after the expressions an error, also one with plain values.
+- The page [Formats](https://dragoant.github.io/Configuration/formats/) has a table of all standard formats with their limits.
+- The doc comment of every public member says what happens in the special cases, and links to its section of the documentation.
 - The page [Local settings in secrets.json](https://dragoant.github.io/Configuration/secrets-json/): how the user secrets file holds the settings of one machine without a plain secret, so that an agent may read and edit it.
 - The skill has `check-secrets.cs`. It says which keys of a `secrets.json` can have a plain secret, and never shows a value. The skill tells an agent to run it first and to put local settings into this file.
-- Many deeply nested expressions in a chain of `config(...)` are an error. Before, they could end the application with a stack overflow.
 - A timeout while the Vault server sends its answer is always shown as a timeout.
 - A command that writes more than 16 MB is always the same error, also when its exit code is not 0.
 - Arguments that are too long for the system have their own error text.
 - The error for a content root that is not an absolute path links to its section.
 - The error for a later value of a computed key names an expression that is in the value of the shown key.
 - `~{var(Domain)}` reads the key `Vars:Domain`, so a value is written once and used in many settings.
-- `~{ticket}` in the Git extension gives the id of the task in the branch, and the formats `lower` and `upper` change its letters. Your own function `ticket` next to `GitExtension`, or your own format with one of these names, is now a name conflict: rename or remove it.
-- An expression can have up to 8 formats, such as `~{ticket | lower | conn}`, and the new formats are `slug`, `base64`, `unbase64` and `trim`. Your own format with one of these four names is now a name conflict: rename or remove it.
+- `~{ticket}` in the Git extension gives the id of the task in the branch, and the formats `lower` and `upper` change its letters. Your own function `ticket` next to `GitExtension` is now a name conflict: rename or remove it.
+- An expression can have up to 8 formats, such as `~{ticket | lower | conn}`, and the new formats are `slug`, `base64`, `unbase64` and `trim`. Your own format with the name of one of these six new formats is now a name conflict: rename it, or set `o.TextFormats = false`.
 - `UsePresets("Preset")` lays one named section of `Presets` over the other values, and `~{preset}` gives its name.
 
 ## 0.1.0-beta.1

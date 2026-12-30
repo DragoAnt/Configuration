@@ -1,6 +1,8 @@
 # Your own extension
 
-An extension is a set of functions that you add with one call. This program has its own extension with one setting:
+## Write an extension
+
+An extension is a set of functions and formats that you add with one call. This program has its own extension with one setting:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
@@ -47,9 +49,10 @@ You do not need an extension for one function: [`o.AddFunc`](functions.md) is en
 
 | Member | What it does |
 | --- | --- |
-| `AddBuiltInFunctions` | adds the functions that the extension always has; it runs once |
+| `AddBuiltInFunctions` | adds the functions and formats that the extension always has; it runs once |
 | `AddFunc`, `AddFuncAny` | adds a function, inside the extension or in the callback of `AddExtension` |
 | `AddFallback`, `AddFallbackAny` | adds a [fallback in code](functions.md#fallbacks) |
+| `AddFormat` | adds a [format](formats.md#formats-of-an-extension), which works for all values |
 | `CommandTimeout` | the [timeout](functions.md#timeout) of its functions |
 | `FallbackOnFailure` | lets `??` replace a failure |
 | `ShowsResults` | `true` says that no result is a secret, so [the log shows the results](logging.md#results) |
@@ -80,6 +83,8 @@ var configuration = new ConfigurationBuilder()
 Console.WriteLine(configuration["Database"]);
 // retail-feature-abc-50
 ```
+
+The callback can also change the settings of the extension and add a [format](formats.md#formats-of-an-extension).
 
 A second `AddExtension<GitExtension>` uses the same instance. It adds functions, and the built-in functions are not added again.
 

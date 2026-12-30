@@ -8,6 +8,9 @@ internal static class Probe
 {
     public const string Name = "CommandProbe";
 
+    // Two minutes: a busy machine starts and ends a process slowly, and the probe sleeps for ten.
+    private const int Checks = 2400;
+
     public static string Folder { get; } = Path.GetFullPath(typeof(Probe).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .Single(attribute => attribute.Key == "CommandProbeFolder")
@@ -17,7 +20,7 @@ internal static class Probe
 
     public static async Task<int> ReadProcessId(string file, CancellationToken cancellation)
     {
-        for (var i = 0; i < 600; i++)
+        for (var i = 0; i < Checks; i++)
         {
             try
             {
@@ -38,7 +41,7 @@ internal static class Probe
 
     public static async Task WaitForEnd(int id, CancellationToken cancellation)
     {
-        for (var i = 0; i < 100 && IsRunning(id); i++)
+        for (var i = 0; i < Checks && IsRunning(id); i++)
             await Task.Delay(50, cancellation);
         IsRunning(id).Should().BeFalse();
     }

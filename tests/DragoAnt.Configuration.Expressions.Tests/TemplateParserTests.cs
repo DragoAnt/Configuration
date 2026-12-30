@@ -22,7 +22,6 @@ public sealed class TemplateParserTests
     [InlineData("~{f('')}", "<f|'[]||>")]
     [InlineData("~{co:1pass-x}", "<co:1pass-x|||>")]
     [InlineData("~{prefix:x}", "<prefix:x|||>")]
-    [InlineData("~{a_b}", "<a_b|||>")]
     [InlineData("~{a ?? dev | conn}", "<a||[dev]|conn>")]
     [InlineData("~{a??dev|conn}", "<a||[dev]|conn>")]
     [InlineData("~{a | b | c}", "<a|||b,c>")]
@@ -150,6 +149,23 @@ public sealed class TemplateParserTests
         result.Template.Should().BeNull();
         result.Error!.Position.Should().Be(position);
         result.Error.Reason.Should().NotBeEmpty().And.NotContain("secret");
+    }
+
+    [Theory]
+    [InlineData("~{Secret}", 2)]
+    [InlineData("~{my_secret}", 2)]
+    [InlineData("~{-secret}", 2)]
+    [InlineData("~{Prefix($)}", 2)]
+    [InlineData("~{Co:secret}", 2)]
+    [InlineData("~{co:Secret}", 5)]
+    [InlineData("~{secret | Slug}", 11)]
+    [InlineData("~{secret | trim | a--b}", 18)]
+    [InlineData("~{secret | a-}", 11)]
+    public void A_name_that_no_function_or_format_can_have_is_an_error_with_the_rule(string text, int position)
+    {
+        var error = TemplateParser.Parse(text).Error;
+
+        error.Should().Be(new SyntaxError(position, Names.Rule));
     }
 
     [Fact]

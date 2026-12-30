@@ -60,6 +60,7 @@ internal sealed class ExpressionVerifier
 
     private void Check()
     {
+        _expressions.CheckIsLast();
         CheckPreset();
         CheckValues();
         CheckReferencedKeys();

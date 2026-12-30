@@ -135,7 +135,7 @@ A value goes into the text as it is. A special character in it can break the tex
 - **For the value of a Kubernetes secret:** `~{... | base64}` writes it, `~{... | unbase64}` reads it.
 - **For white space at the ends:** `~{file(db.txt) | trim}`.
 
-Up to 8 formats run from left to right, after `??`: `~{ticket | lower | conn}`. Put `conn`, `json` or `url` last. There is no format to replace text: add your own with `o.AddFormat("name", value => ...)`.
+Up to 8 formats run from left to right, after `??`: `~{ticket | lower | conn}`. Put `conn`, `json` or `url` last. There is no format to replace text: add your own with `o.AddFormat("name", value => ...)`, or in an extension with its `AddFormat`. When the code has `o.TextFormats = false` or `o.EscapeFormats = false`, the standard formats of this group are missing: do not switch `EscapeFormats` off yourself.
 
 `conn` is right only when the expression is the whole value of a pair: `Password=~{... | conn}`. It is wrong in `Database=retail-~{branch | conn}`, because it can put quotes in the middle of the value.
 
@@ -157,10 +157,10 @@ A value of a preset has the place of its source: in one file the preset wins, an
 
 ## Rules that matter
 
-1. **Call it last.** Expressions in a source that is added later are an error. Plain values in a later source are allowed.
+1. **Call it last.** Expressions in a source that is added later are an error. Plain values in a later source are allowed, unless the code has `o.MustBeLast = true`.
 2. **`??` is for no value.** `~{env(STAND) ?? dev}` gives `dev` when the variable is missing. It does not hide a failure, such as a locked store, unless the extension has `FallbackOnFailure = true`.
 3. **Quote special text.** An argument or a fallback with `,` `(` `)` `{` `}` `'` `|` or `??` goes into single quotes, and `'` is written `''`: `~{file('keys/a, b.txt')}`. No expression is allowed inside the quotes. An empty text is `''`.
-4. **One name, one function.** Two packages with the same name need `o.WithSchema("co", x => x.AddContoso())`, then write `~{co:name}`, or `o.Rename("old", "new", x => x.AddContoso())`.
+4. **One name, one function.** A name of a function, a format or a schema has only `a` to `z`, digits and single `-` between them: `sql-server`, not `SqlServer` or `sql_server`. Two packages with the same name need `o.WithSchema("co", x => x.AddContoso())`, then write `~{co:name}`, or `o.Rename("old", "new", x => x.AddContoso())`.
 5. **A result stays until the process ends.** After a change of the branch or the secret, restart the application. A failure is tried again after the timeout, 30 seconds by default.
 6. **Only configuration.** `applicationUrl`, `ASPNETCORE_ENVIRONMENT`, configuration keys and code that calls `Environment.GetEnvironmentVariable` get no replacement.
 7. **`~{{` is the text `~{`.** When a value has many `${...}` or `~{...}` of another tool, see "Escape" in `examples.md`.

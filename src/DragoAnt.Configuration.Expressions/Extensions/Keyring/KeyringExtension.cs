@@ -1,7 +1,7 @@
 namespace DragoAnt.Configuration.Expressions;
 
 /// <summary>Reads secrets from the keyring of the system: Windows Credential Manager, macOS Keychain or the Linux Secret Service.</summary>
-/// <remarks><see href="https://dragoant.github.io/Configuration/keyring/"/></remarks>
+/// <remarks><see href="https://dragoant.github.io/Configuration/keyring/#the-first-value"/></remarks>
 /// <example><code>o.AddExtension&lt;KeyringExtension&gt;();</code></example>
 public sealed class KeyringExtension : ExpressionExtension<ExpressionContext>
 {
@@ -52,16 +52,17 @@ public sealed class KeyringExtension : ExpressionExtension<ExpressionContext>
             $"use another function here, see {Page}.");
     }
 
-    /// <summary>The names of the functions of this extension.</summary>
-    /// <remarks><see href="https://dragoant.github.io/Configuration/keyring/"/></remarks>
+    /// <summary>The names of the functions of this extension, for a fallback or a test.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/keyring/#the-first-value"/></remarks>
     /// <example><code>keyring.AddFallbackAny(KeyringExtension.Names.Keyring, (ctx, arguments) => "dev");</code></example>
     public static class Names
     {
         /// <summary><c>~{keyring(name)}</c> is the password of an entry, and <c>~{keyring(service, user)}</c> is the one of a user for a service.</summary>
         /// <remarks>
-        /// <see href="https://dragoant.github.io/Configuration/keyring/"/>.
+        /// An entry that does not exist has no value; a locked keyring is an error:
+        /// <see href="https://dragoant.github.io/Configuration/keyring/#two-arguments"/>.
         /// A password with <c>;</c> or <c>"</c> needs <c>| conn</c> in a connection string:
-        /// <see href="https://dragoant.github.io/Configuration/formats/"/>.
+        /// <see href="https://dragoant.github.io/Configuration/formats/#the-formats"/>.
         /// </remarks>
         /// <example><code>"Db": "Server=db;Password=~{keyring(contoso) | conn}"</code></example>
         public const string Keyring = "keyring";

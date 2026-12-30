@@ -1,5 +1,7 @@
 # Functions
 
+## Add a function
+
 A function gives the value for an expression. Add it with a name, and write the name in a setting:
 
 ```csharp
@@ -32,7 +34,7 @@ Console.WriteLine(configuration["Queue"]);
 
 ## Names
 
-A name has ASCII letters, digits, `-` and `_`. Upper and lower case are different: `~{Stand}` does not find `stand`.
+A name has only the letters `a` to `z`, digits and single `-` between them: `stand`, `1pass`, `sql-server`. The same rule holds for functions, [formats](formats.md) and [schemas](#schemas). Another name is an error in the call that adds it, and the error suggests a correct one: `short-name` for `short_name` or `shortName`. In a value, `~{Stand}` is a [syntax error](errors.md#syntax).
 
 The names `prefix`, `config`, `var`, `arg` and `preset` are reserved.
 
@@ -62,7 +64,7 @@ Console.WriteLine(configuration["Both"]);
 - A function inside a schema has only the long name.
 - A schema inside a schema is an error.
 - An extension inside a schema is an instance of its own, with its own settings.
-- A format keeps its name.
+- A [format](formats.md#formats-of-an-extension) keeps its name, because `| name` has no schema.
 
 ## Rename
 
@@ -84,7 +86,8 @@ Console.WriteLine(configuration["Ticket"]);
 // abc-50 in retail
 ```
 
-A name that is not added inside is an error. The error lists the names that are.
+- `Rename` changes a function with its fallback in code, and also a [format](formats.md#formats-of-an-extension). When a function and a format inside have the same name, both get the new one.
+- A name that is not added inside is an error. The error lists the names that are.
 
 ## Fallbacks
 

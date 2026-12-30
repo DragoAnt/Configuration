@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis;
 
 namespace DragoAnt.Configuration.Expressions.Docs.Tests;
 
-/// <summary>Checks that every public type and member has a sentence, an example and a link to the site.</summary>
+/// <summary>Checks that every public type and member has a sentence, an example and a link to a section of the site.</summary>
 internal static class DocCommentCheck
 {
     private static readonly SymbolDisplayFormat FullFormat = new(
@@ -26,14 +26,14 @@ internal static class DocCommentCheck
         .Select(symbol => $"{symbol.GetDocumentationCommentId()} = {symbol.ToDisplayString(FullFormat)}")
         .Order(StringComparer.Ordinal);
 
-    public static IEnumerable<string> FindProblems(IAssemblySymbol assembly) =>
+    public static IEnumerable<string> FindProblems(IAssemblySymbol assembly, SiteLinks links) =>
         from type in TypesIn(assembly.GlobalNamespace)
         from symbol in type.GetMembers().Where(IsChecked).Prepend(type)
-        let missing = FindMissing(symbol).ToList()
+        let missing = FindMissing(symbol, links).ToList()
         where missing.Count > 0
         select $"{symbol.ToDisplayString()} has no {string.Join(", no ", missing)}.";
 
-    private static IEnumerable<string> FindMissing(ISymbol symbol)
+    private static IEnumerable<string> FindMissing(ISymbol symbol, SiteLinks links)
     {
         var xml = symbol.GetDocumentationCommentXml();
         var comment = string.IsNullOrWhiteSpace(xml) ? new XElement("member") : XElement.Parse(xml);
@@ -41,11 +41,8 @@ internal static class DocCommentCheck
             yield return "summary";
         if (string.IsNullOrWhiteSpace(comment.Element("example")?.Element("code")?.Value))
             yield return "example";
-        if (!comment.Descendants("see").Any(see =>
-            see.Attribute("href")?.Value.StartsWith(SiteLinks.Site, StringComparison.Ordinal) == true))
-        {
-            yield return "link";
-        }
+        if (!comment.Descendants("see").Any(see => see.Attribute("href") is { } link && links.IsToSection(link.Value)))
+            yield return "link to an existing section";
     }
 
     private static IEnumerable<INamedTypeSymbol> TypesIn(INamespaceOrTypeSymbol parent) => parent.GetMembers()
@@ -60,7 +57,12 @@ internal static class DocCommentCheck
         && member is not INamedTypeSymbol
         && member is not { IsImplicitlyDeclared: true } and not { IsOverride: true }
         && member is not IMethodSymbol { AssociatedSymbol: not null }
-        && member is not IMethodSymbol { MethodKind: MethodKind.Constructor, Parameters.Length: 0 };
+        && !IsImplicitConstructor(member);
+
+    // In metadata nothing tells an implicit constructor from a written one without a comment.
+    private static bool IsImplicitConstructor(ISymbol member) =>
+        member is IMethodSymbol { MethodKind: MethodKind.Constructor, Parameters.Length: 0 }
+        && string.IsNullOrWhiteSpace(member.GetDocumentationCommentXml());
 
     private static bool IsVisible(ISymbol symbol) => symbol.DeclaredAccessibility switch
     {

@@ -361,6 +361,7 @@ public abstract class ProviderTests : IDisposable
                 o.ContentRoot = "root";
                 o.LoggerFactory = NullLoggerFactory.Instance;
                 o.CommandTimeout = TimeSpan.FromSeconds(1);
+                o.TextFormats = o.EscapeFormats = false;
                 o.LocalEnvironments.Clear();
                 o.LocalEnvironments.Add("Local");
                 o.ExpandEverywhere().AddFunc("next", _ => "n").AddFormat("f", value => value).AddFunc("stand", _ => "2");
@@ -376,6 +377,7 @@ public abstract class ProviderTests : IDisposable
         options.CommandTimeout.Should().Be(TimeSpan.FromSeconds(30));
         options.LocalEnvironments.Should().Equal("Development");
         options.ExpandsEverywhere.Should().BeFalse();
+        (options.TextFormats && options.EscapeFormats).Should().BeTrue();
         options.Registry.TryGet("next", out _).Should().BeFalse();
         options.Registry.TryGetFormat("f", out _).Should().BeFalse();
     }

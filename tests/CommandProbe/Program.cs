@@ -100,7 +100,7 @@ switch (args)
                 stream.Write(megabyte);
         }
 
-        Thread.Sleep(TimeSpan.FromMinutes(1));
+        SleepForLong();
         return 0;
 
     case ["pour", var processIdFile]:
@@ -124,9 +124,12 @@ switch (args)
 static int Sleep(string processIdFile)
 {
     WriteProcessId(processIdFile);
-    Thread.Sleep(TimeSpan.FromMinutes(1));
+    SleepForLong();
     return 0;
 }
+
+// Much longer than any wait of the tests, so an end always means that somebody stopped it.
+static void SleepForLong() => Thread.Sleep(TimeSpan.FromMinutes(10));
 
 static void WriteProcessId(string file) =>
     File.WriteAllText(file, Environment.ProcessId.ToString(CultureInfo.InvariantCulture));

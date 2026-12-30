@@ -98,7 +98,7 @@ You need the 1Password app and its command-line tool `op`. [1Password](1password
 
 4. Run the application and approve the request of 1Password.
 
-`| conn` makes the password safe for a connection string. Without it, a password with `;` breaks the string. [Special characters](formats.md) shows more.
+`| conn` makes the password safe for a connection string. Without it, a password with `;` breaks the string. [Formats](formats.md) shows more.
 
 ## Write a value once
 

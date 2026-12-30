@@ -55,11 +55,17 @@ public sealed class FallbackTests
     [Fact]
     public void A_timeout_is_a_failure()
     {
+        CancellationToken old = default;
         AddContoso(fallbackOnFailure: true, x =>
         {
             x.CommandTimeout = Short;
-            x.AddFunc("slow", WaitForTheLimit).AddFunc("slow2", WaitForTheLimit).AddFunc("next", _ => $"{++_runs}");
-            x.AddFallback("slow", ctx => ctx.CancellationToken.IsCancellationRequested ? "old token" : "code");
+            x.AddFunc("slow", ctx =>
+            {
+                old = ctx.CancellationToken;
+                return WaitForTheLimit(ctx);
+            });
+            x.AddFunc("slow2", WaitForTheLimit).AddFunc("next", _ => $"{++_runs}");
+            x.AddFallback("slow", ctx => ctx.CancellationToken == old ? "old token" : "code");
             x.AddFallback("next", _ => "code of next");
         });
 
@@ -339,7 +345,7 @@ public sealed class FallbackTests
 
     private static string WaitForTheLimit(ExpressionContext context)
     {
-        context.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
+        context.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromMinutes(2));
         context.CancellationToken.ThrowIfCancellationRequested();
         return "done";
     }

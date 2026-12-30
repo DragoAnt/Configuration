@@ -19,7 +19,7 @@ An expression starts with `~{` and ends with `}`. A value can have several, with
 ```text
 expression = "~{" [schema ":"] name [ "(" [argument *("," argument)] ")" ]
              [ "??" argument ] *( "|" format ) "}"
-name, schema, format = ASCII letters, digits, "-", "_"
+name, schema, format = letters a-z, digits and single "-" between them
 argument = bare text, which can contain expressions
          | 'quoted text', with '' for a quote
 bare text = not empty, without , ( ) { } ' | and ??
@@ -121,7 +121,7 @@ Console.WriteLine(configuration["Port"]);
 ```
 
 - Two keys that read each other are an [error](errors.md#cycle) that shows the path.
-- A key can read a key that reads the next one. Such a chain has at most 100 keys, or it is an [error](errors.md#config-chain).
+- A key can read a key that reads the next one. Such a chain has at most 32 expressions inside of each other, or it is an [error](errors.md#config-chain).
 - `??` helps for a missing key, not for a key with a wrong value.
 - A source that is added after the expressions can also have a value for the key. Read [Without a host](builder.md#sources-that-come-later) before you use this.
 

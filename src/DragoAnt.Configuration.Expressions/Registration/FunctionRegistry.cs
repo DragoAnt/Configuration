@@ -21,20 +21,23 @@ internal sealed record FallbackEntry(
     ExpressionExtension? Extension,
     Func<ExpressionContext, IReadOnlyList<string>, string?> Invoke);
 
-internal readonly record struct StagedStart(int Functions, int Fallbacks);
+internal sealed record FormatEntry(string Name, string Owner, ExpressionExtension? Extension, Func<string, string> Format)
+{
+    /// <summary>The switch that removed the format, or null.</summary>
+    public string? SwitchedOffBy => Extension is BuiltInFormats { IsOn: false } group ? group.Switch : null;
+}
+
+internal readonly record struct StagedStart(int Functions, int Fallbacks, int Formats);
 
 internal sealed class FunctionRegistry
 {
-    private const string BuiltInOwner = "the package";
-
     private readonly Dictionary<string, FunctionEntry> _functions = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, (Func<string, string> Format, string Owner)> _formats =
-        BuiltInFormats.All.ToDictionary(format => format.Key, format => (format.Value, BuiltInOwner), StringComparer.Ordinal);
+    private readonly List<FormatEntry> _formats = [];
     private readonly Dictionary<(Type, string?), ExpressionExtension> _extensions = [];
 
     private readonly List<FunctionEntry> _stagedFunctions = [];
     private readonly List<FallbackEntry> _stagedFallbacks = [];
-    private readonly List<(string Name, Func<string, string> Format, string Owner)> _stagedFormats = [];
+    private readonly List<FormatEntry> _stagedFormats = [];
     private readonly List<(Type, string?)> _stagedExtensions = [];
     private int _depth;
 
@@ -43,17 +46,22 @@ internal sealed class FunctionRegistry
     public bool TryGet(string name, [MaybeNullWhen(false)] out FunctionEntry entry) =>
         _functions.TryGetValue(name, out entry);
 
+    public IReadOnlyList<string> FormatNames => [.. ActiveFormats.Select(format => format.Name)];
+
+    private IEnumerable<FormatEntry> ActiveFormats => _formats.Where(format => format.SwitchedOffBy is null);
+
     public bool TryGetFormat(string name, [MaybeNullWhen(false)] out Func<string, string> format)
     {
-        format = _formats.GetValueOrDefault(name).Format;
+        format = ActiveFormats.FirstOrDefault(entry => entry.Name == name)?.Format;
         return format is not null;
     }
+
+    public string? FindSwitchOf(string format) => _formats.Find(entry => entry.Name == format)?.SwitchedOffBy;
 
     // Names are added only when the outermost scope ends, so one error has all conflicts and nothing is half done.
     public void Scope(Action<StagedStart> register)
     {
-        var start = new StagedStart(_stagedFunctions.Count, _stagedFallbacks.Count);
-        var formats = _stagedFormats.Count;
+        var start = new StagedStart(_stagedFunctions.Count, _stagedFallbacks.Count, _stagedFormats.Count);
         var extensions = _stagedExtensions.Count;
         _depth++;
         try
@@ -69,7 +77,7 @@ internal sealed class FunctionRegistry
             Truncate(_stagedExtensions, extensions);
             Truncate(_stagedFunctions, start.Functions);
             Truncate(_stagedFallbacks, start.Fallbacks);
-            Truncate(_stagedFormats, formats);
+            Truncate(_stagedFormats, start.Formats);
             throw;
         }
         finally
@@ -83,13 +91,31 @@ internal sealed class FunctionRegistry
 
     public void AddFallback(FallbackEntry entry) => _stagedFallbacks.Add(entry);
 
-    public void AddFormat(string name, Func<string, string> format, string owner) =>
-        _stagedFormats.Add((name, format, owner));
+    public void AddFormat(FormatEntry entry) => _stagedFormats.Add(entry);
 
-    public IReadOnlyList<string> StagedNames(StagedStart start) =>
-        [.. _stagedFunctions.Skip(start.Functions).Select(entry => entry.Name)];
+    public void AddSchema(StagedStart start, string schema) => ChangeFunctionNames(start, name => $"{schema}:{name}");
 
-    public void ChangeNames(StagedStart start, Func<string, string> change)
+    // A format has no schema, so its name is changed only here.
+    public void Rename(StagedStart start, string name, string newName)
+    {
+        List<string> inside =
+        [
+            .. _stagedFunctions.Skip(start.Functions).Select(entry => entry.Name)
+                .Concat(_stagedFormats.Skip(start.Formats).Select(entry => entry.Name))
+                .Distinct(),
+        ];
+        if (!inside.Contains(name))
+            throw Errors.RenameUnknown(name, inside);
+
+        ChangeFunctionNames(start, added => added == name ? newName : added);
+        for (var index = start.Formats; index < _stagedFormats.Count; index++)
+        {
+            if (_stagedFormats[index].Name == name)
+                _stagedFormats[index] = _stagedFormats[index] with { Name = newName };
+        }
+    }
+
+    private void ChangeFunctionNames(StagedStart start, Func<string, string> change)
     {
         for (var index = start.Functions; index < _stagedFunctions.Count; index++)
             _stagedFunctions[index] = _stagedFunctions[index] with { Name = change(_stagedFunctions[index].Name) };
@@ -109,9 +135,15 @@ internal sealed class FunctionRegistry
 
     private void Commit()
     {
-        List<string> conflicts = [.. FunctionConflicts(), .. FallbackConflicts(), .. FormatConflicts()];
+        var formats = FormatConflicts();
+        List<string> conflicts =
+        [
+            .. FunctionConflicts(),
+            .. FallbackConflicts(),
+            .. formats.Select(same => $"format '{same.Key}' is used by {string.Join(" and ", same.Select(format => format.Owner))}"),
+        ];
         if (conflicts.Count > 0)
-            throw Errors.NameConflicts(conflicts);
+            throw Errors.NameConflicts(conflicts, SwitchesOf(formats));
         foreach (var fallback in _stagedFallbacks)
             CheckFallback(fallback);
 
@@ -119,8 +151,7 @@ internal sealed class FunctionRegistry
             _functions.Add(entry.Name, entry);
         foreach (var fallback in _stagedFallbacks)
             _functions[fallback.Name] = _functions[fallback.Name] with { Fallback = fallback };
-        foreach (var (name, format, owner) in _stagedFormats)
-            _formats.Add(name, (format, owner));
+        _formats.AddRange(_stagedFormats);
         _stagedFunctions.Clear();
         _stagedFallbacks.Clear();
         _stagedFormats.Clear();
@@ -150,10 +181,17 @@ internal sealed class FunctionRegistry
         where all.Skip(1).Any()
         select $"fallback '{staged.Key}' is used by {string.Join(" and ", all)}";
 
-    private IEnumerable<string> FormatConflicts() =>
-        from staged in _stagedFormats.GroupBy(format => format.Name, StringComparer.Ordinal)
-        let owners = staged.Select(format => format.Owner)
-        let all = _formats.TryGetValue(staged.Key, out var added) ? owners.Prepend(added.Owner) : owners
-        where all.Skip(1).Any()
-        select $"format '{staged.Key}' is used by {string.Join(" and ", all)}";
+    // All formats and not only the new ones: a second call can switch a group on again.
+    private List<IGrouping<string, FormatEntry>> FormatConflicts() =>
+    [
+        .. ActiveFormats.Concat(_stagedFormats.Where(format => format.SwitchedOffBy is null))
+            .GroupBy(format => format.Name, StringComparer.Ordinal)
+            .Where(same => same.Skip(1).Any()),
+    ];
+
+    private static IReadOnlyList<string> SwitchesOf(IEnumerable<IGrouping<string, FormatEntry>> formats) =>
+    [
+        .. formats.SelectMany(same => same).Select(format => format.Extension).OfType<BuiltInFormats>()
+            .Select(group => group.Switch).Distinct(),
+    ];
 }

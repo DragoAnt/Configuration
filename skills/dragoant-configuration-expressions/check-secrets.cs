@@ -80,11 +80,7 @@ internal static class SecretsFile
 
         var host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet";
         var start = new ProcessStartInfo(host, ["msbuild", project, "-nologo", "-getProperty:UserSecretsId"])
-        {
-            WorkingDirectory = folder,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
+            { WorkingDirectory = folder, RedirectStandardOutput = true, RedirectStandardError = true };
 
         // They belong to the SDK that runs this file, and the project can have another one.
         foreach (var name in start.Environment.Keys.Where(name => name.StartsWith("MSBUILD", StringComparison.OrdinalIgnoreCase)).ToList())
@@ -147,7 +143,7 @@ internal static class SecretsFile
         var reader = new Utf8JsonReader(json, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Allow, AllowTrailingCommas = true });
         while (reader.Read())
         {
-            if (reader.TokenType != JsonTokenType.Comment || Value.IsHarmlessComment(reader.GetComment().Replace("\"", "").Replace("'", "")))
+            if (reader.TokenType != JsonTokenType.Comment || Value.IsHarmlessComment(reader.GetComment()))
                 continue;
             var line = json.AsSpan(0, (int)reader.TokenStartIndex).Count((byte)'\n') + 1;
             entries.Add(new($"comment in line {line}", Kinds.Secret));
@@ -196,10 +192,19 @@ internal static class Value
             && IsHarmless(Render(parts, withFallbacks: true), isSecret) ? Kinds.Expression : Kinds.Secret;
     }
 
-    public static bool IsHarmlessComment(string comment) =>
-        !Regex.Split(comment, @"\W+").Any(Names.SaySecret)
-        && !comment.Contains("connection string", StringComparison.OrdinalIgnoreCase)
-        && IsHarmless(comment, isSecret: false);
+    /// <summary>A sentence may have a word like "password"; a value stands behind this word, or behind ":" or "is".</summary>
+    public static bool IsHarmlessComment(string comment)
+    {
+        if (TemplateReader.Read(comment) is not { } parts || !CallsIn(parts).All(IsSafe))
+            return false;
+
+        var text = Regex.Replace(Render(parts, withFallbacks: true), "[\"']|(?<=connection) (?=string)", "", RegexOptions.IgnoreCase).Trim();
+        return IsHarmless(text, isSecret: false)
+            && !Regex.Matches(text, @"\b(?<name>\w+)(?=(?<is>\s*[:=]|\s+(is|was)\b)?\s*(?<value>\S*)\s*(?<end>$)?)").Any(each =>
+                Names.SaySecret(each.Groups["name"].Value)
+                && WithoutMarks(each.Groups["value"].Value).Trim('.', ',', ';') is { Length: > 0 } value
+                && (each.Groups["is"].Success || value.Any(char.IsDigit) || (each.Index == 0 && each.Groups["end"].Success)));
+    }
 
     private static List<Call> CallsIn(List<Part> parts) => [.. parts.Select(part => part.Call).OfType<Call>()];
 
@@ -422,7 +427,7 @@ internal sealed class TemplateReader(string text)
         }
 
         var fallback = Skip("??") ? ReadArgument() : null;
-        if (Skip("|"))
+        while (Skip("|"))
         {
             SkipSpaces();
             ReadWord();
@@ -473,14 +478,10 @@ internal sealed class TemplateReader(string text)
         var start = _index;
         while (_index < text.Length && (char.IsAsciiLetterOrDigit(text[_index]) || text[_index] is '-' or '_'))
             _index++;
-        return _index > start ? text[start.._index] : throw new FormatException();
+        return Regex.IsMatch(text[start.._index], "^[a-z0-9]+(-[a-z0-9]+)*$") ? text[start.._index] : throw new FormatException();
     }
 
-    private void SkipSpaces()
-    {
-        while (At(" "))
-            _index++;
-    }
+    private void SkipSpaces() => _index = text.Length - text.AsSpan(_index).TrimStart(' ').Length;
 
     private bool At(string expected) => string.CompareOrdinal(text, _index, expected, 0, expected.Length) == 0;
 
@@ -492,9 +493,5 @@ internal sealed class TemplateReader(string text)
         return true;
     }
 
-    private void Expect(string expected)
-    {
-        if (!Skip(expected))
-            throw new FormatException();
-    }
+    private void Expect(string expected) => _ = Skip(expected) ? true : throw new FormatException();
 }

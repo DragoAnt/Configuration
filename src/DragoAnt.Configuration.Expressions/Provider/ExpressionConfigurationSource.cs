@@ -20,7 +20,23 @@ internal sealed class ExpressionConfigurationSource : IConfigurationSource
 
         var settings = Settings;
         var earlier = EarlierProviders(builder);
-        return Create(CreateMemory(), () => settings, () => earlier);
+        var provider = Create(CreateMemory(), () => settings, () => earlier);
+        if (Options.ChecksOrder && builder.Sources.SkipWhile(source => source != this).Skip(1).ToList() is [_, ..] later)
+            throw provider.NotLast([.. later.Select(source => NameOf(source, builder))]);
+        return provider;
+    }
+
+    // Only a provider knows its file. It is not disposed: a source can hand out a configuration that the user still needs.
+    private static string NameOf(IConfigurationSource source, IConfigurationBuilder builder)
+    {
+        try
+        {
+            return $"{source.Build(builder)}";
+        }
+        catch (Exception)
+        {
+            return source.GetType().Name;
+        }
     }
 
     private Memory CreateMemory() => new(new(), new(), new(Options));

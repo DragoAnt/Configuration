@@ -76,7 +76,7 @@ The commands of other tools in these pages, for example to install them, were no
 
 | Limit | Page |
 | --- | --- |
-| The format `conn` is right only when the expression is the whole value of a pair. | [Special characters](../formats.md#limit-of-the-format-conn) |
+| The format `conn` is right only when the expression is the whole value of a pair. | [Formats](../formats.md#limit-of-the-format-conn) |
 | On Windows, a keyring entry may be read wrongly when it is a text without ASCII characters, for example Chinese, Japanese or Hindi. | [Keyring](../keyring.md#limits) |
 | A locked KeePassXC may look like a missing entry. | [Keyring](../keyring.md#limits) |
 | `1pass` loses a line break at the end. | [1Password](../1password.md#limits) |

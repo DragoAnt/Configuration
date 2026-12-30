@@ -14,15 +14,15 @@ An error never shows a result, a quoted argument, a fallback, or the message of 
 
 ### syntax
 
-The text after `~{` is not a valid expression. **Fix:** correct it at the position. One expression has at most 8 formats. Quote an argument that has `,` `(` `)` `{` `}` `'` `|` or `??`. When the text is not an expression, write `~{{`.
+The text after `~{` is not a valid expression. **Fix:** correct it at the position. A name has only `a` to `z`, digits and single `-` between them: `~{Stand}` and `~{my_stand}` are wrong. One expression has at most 8 formats. Quote an argument that has `,` `(` `)` `{` `}` `'` `|` or `??`. When the text is not an expression, write `~{{`.
 
 ### unknown-function
 
-No function has this name. **Fix:** add the extension or `o.AddFunc`, or correct the name. Letter case counts. Inside `WithSchema("co", ...)` the name is `co:name`.
+No function has this name. **Fix:** add the extension or `o.AddFunc`, or correct the name. Inside `WithSchema("co", ...)` the name is `co:name`.
 
 ### unknown-format
 
-No format has the name at this position. **Fix:** use `conn`, `json`, `url`, `lower`, `upper`, `slug`, `base64`, `unbase64` or `trim`, or add it with `o.AddFormat`.
+No format has the name at this position. **Fix:** use one that the error lists, or add it with `o.AddFormat`. When the error says `is switched off`, the code has `o.TextFormats = false` or `o.EscapeFormats = false`: use another format or add your own with this name. Ask before you remove the switch.
 
 ### argument-count
 
@@ -46,7 +46,7 @@ Two keys read each other with `config(...)`. The error shows the path, `A -> B -
 
 ### config-chain
 
-More than 100 keys read each other in a row with `config(...)`. The error shows the first key and the key where it stopped, and `??` does not replace it. The same error comes for more than 200 expressions inside of each other in such a chain. **Fix:** write the value into a key that is nearer to the start, or let the keys read one common key.
+Keys read each other in a row with `config(...)` or `var(...)`, and more than 32 expressions are inside of each other. The error shows the first key and the key where it stopped, and `??` does not replace it. **Fix:** write the value into a key that is nearer to the start, or let the keys read one common key.
 
 ### computed-key
 
@@ -118,6 +118,10 @@ A source that was added after the expressions has a value with an expression. It
 
 A source was inserted before the expressions after the call of `AddExpressions`. **Fix:** add it before the call, or call `AddExpressions` again after it.
 
+### must-be-last
+
+The code has `o.MustBeLast = true`, and a source was added after the expressions, maybe with plain values only. The error names each one. **Fix:** move the call to the end, after the last source, or call it again there: `builder.AddConfigurationExpressions(_ => { })`. Do not remove the option without being asked. For a test that adds values last, see `testing.md`.
+
 ### expressions-missing
 
 `VerifyExpressions()` was called on a configuration without expressions. **Fix:** call `AddExpressions` or `AddConfigurationExpressions` first.
@@ -132,7 +136,7 @@ These errors come from the call that adds the functions. That call then changes 
 
 ### name-conflict
 
-A name is already used. The error lists every conflict and who has each name. **Fix:** put the second registration inside `o.WithSchema("co", x => ...)` or `o.Rename("name", "new-name", x => ...)`. Give a format another name. Keep one fallback for each function. When the same company method is called twice, delete one call.
+A name is already used. The error lists every conflict and who has each name. **Fix:** put the second registration inside `o.WithSchema("co", x => ...)` or `o.Rename("name", "new-name", x => ...)`. A schema does not change a format, but `Rename` does. For a standard format such as `slug` the error names the switch of its group, `o.TextFormats = false` or `o.EscapeFormats = false`: prefer another name for your format. Keep one fallback for each function. When the same company method is called twice, delete one call.
 
 ### reserved-name
 
@@ -140,7 +144,7 @@ A name is already used. The error lists every conflict and who has each name. **
 
 ### bad-name
 
-A name has another character than ASCII letters, digits, `-` and `_`, or it is empty. **Fix:** change the name. Do not write a schema into the name, use `WithSchema`.
+A name of a function, a format or a schema has something else than the letters `a` to `z`, digits and single `-` between them. **Fix:** take the name that the error suggests, `short-name` for `short_name`, and change it in the values too. Do not write a schema into the name, use `WithSchema`.
 
 ### schema-in-schema
 
@@ -148,7 +152,7 @@ A name has another character than ASCII letters, digits, `-` and `_`, or it is e
 
 ### rename
 
-`Rename` does not find the old name among the functions that are added inside of it. The error lists the names. **Fix:** use one of them. An extension adds its built-in functions only the first time it is added.
+`Rename` does not find the old name among the functions and formats that are added inside of it. The error lists the names. **Fix:** use one of them. An extension adds its built-in functions only the first time it is added.
 
 ### fallback-unknown
 
@@ -172,4 +176,4 @@ A fallback and its function take a different number of arguments. **Fix:** give 
 
 ### extension-not-added
 
-Functions are added to an extension object outside of its registration. **Fix:** add them in `AddBuiltInFunctions` or in the callback of `AddExtension`.
+Functions or formats are added to an extension object outside of its registration. **Fix:** add them in `AddBuiltInFunctions` or in the callback of `AddExtension`.

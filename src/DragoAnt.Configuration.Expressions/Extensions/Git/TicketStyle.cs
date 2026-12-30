@@ -7,17 +7,26 @@ namespace DragoAnt.Configuration.Expressions;
 public enum TicketStyle
 {
     /// <summary>Letters and a number, as in Jira, YouTrack and Linear: <c>feature/ABC-50-login</c> gives <c>ABC-50</c>.</summary>
-    /// <remarks><see href="https://dragoant.github.io/Configuration/git/#ticket"/></remarks>
+    /// <remarks>
+    /// The default. The id is at the start of the name or after a <c>/</c>:
+    /// <see href="https://dragoant.github.io/Configuration/git/#ticket"/>
+    /// </remarks>
     /// <example><code>git.TicketStyle = TicketStyle.Key;</code></example>
     Key = 1,
 
     /// <summary>A number, as in GitHub and GitLab: <c>123-login</c>, <c>#123</c> and <c>gh-123</c> give <c>123</c>.</summary>
-    /// <remarks><see href="https://dragoant.github.io/Configuration/git/#ticket"/></remarks>
+    /// <remarks>
+    /// A number alone, as in <c>feature/123</c>, is not a ticket:
+    /// <see href="https://dragoant.github.io/Configuration/git/#ticket"/>
+    /// </remarks>
     /// <example><code>git.TicketStyle = TicketStyle.Number;</code></example>
     Number = 2,
 
-    /// <summary>The id in the brackets of Conventional Commits: <c>feat(ABC-50): text</c> gives <c>ABC-50</c>.</summary>
-    /// <remarks><see href="https://dragoant.github.io/Configuration/git/#ticket"/></remarks>
+    /// <summary>The key or number in the brackets of Conventional Commits: <c>feat(ABC-50): text</c> gives <c>ABC-50</c>.</summary>
+    /// <remarks>
+    /// Brackets with another text, as in <c>feat(login)</c>, give no ticket:
+    /// <see href="https://dragoant.github.io/Configuration/git/#ticket"/>
+    /// </remarks>
     /// <example><code>git.TicketStyle = TicketStyle.Scope;</code></example>
     Scope = 4,
 }

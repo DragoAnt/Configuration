@@ -39,7 +39,7 @@ nav:
   - Quickstart: quickstart.md
   - Use it:
       - Functions: functions.md
-      - Special characters: formats.md
+      - Formats: formats.md
       - Syntax: syntax.md
       - Environments and modes: environments.md
       - Local settings in secrets.json: secrets-json.md

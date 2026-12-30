@@ -1,6 +1,5 @@
 using System.Globalization;
 using DragoAnt.Configuration.Expressions.Parsing;
-using DragoAnt.Configuration.Expressions.Registration;
 
 namespace DragoAnt.Configuration.Expressions;
 
@@ -19,11 +18,12 @@ internal static class Errors
 
     private const string LiteralFix = "or double the '{' when the text is not an expression.";
 
-    public static ExpressionException NameConflicts(IReadOnlyList<string> conflicts) => new(Text(
+    public static ExpressionException NameConflicts(IReadOnlyList<string> conflicts, IReadOnlyList<string> switches) => new(Text(
         $"These names are already used: {string.Join("; ", conflicts)}.",
         """put the second registration inside o.WithSchema("co", x => x.AddContoso()) to call its functions as co:name, """
-        + """or inside o.Rename("name", "new-name", x => x.AddContoso()) to change one name; give a format another name; """
-        + "keep one fallback for each function.",
+        + """or inside o.Rename("name", "new-name", x => x.AddContoso()) to change one name; give a format another name"""
+        + string.Concat(switches.Select(name => $", or remove the standard formats of its group with {SwitchOff(name)}"))
+        + "; keep one fallback for each function.",
         "name-conflict"));
 
     public static ExpressionException FallbackUnknown(string name, string owner) => new(Text(
@@ -47,8 +47,8 @@ internal static class Errors
         "reserved-name"));
 
     public static ArgumentException BadName(string name) => new(Text(
-        $"'{name}' is not a valid name.",
-        "use one or more ASCII letters, digits, '-' or '_'.",
+        $"'{name}' is not a valid name. {Names.Rule}",
+        Names.Correct(name) is { } correct ? $"use '{correct}'." : "use a name such as 'short-name'.",
         "bad-name"));
 
     public static ArgumentOutOfRangeException BadTimeout() => new(null, Text(
@@ -85,6 +85,11 @@ internal static class Errors
         $"A source of the type {type} was put before the expressions after the call of AddExpressions.",
         "add the source before this call, or call AddExpressions again after it.",
         "source-added-later"));
+
+    public static ExpressionException NotLast(IReadOnlyList<string> sources) => new(Text(
+        $"These sources were added after the expressions: {string.Join("; ", sources)}. With MustBeLast this is an error.",
+        "move the call to the end, after the last source, or call it again there.",
+        "must-be-last")) { IsMistake = true };
 
     public static ExpressionException ExpressionsMissing() => new(Text(
         "This configuration cannot replace expressions: AddExpressions is missing.",
@@ -225,11 +230,27 @@ internal static class Errors
         $"add the function with o.AddFunc or its extension, correct the name, {LiteralFix}",
         "unknown-function");
 
-    public static ExpressionException UnknownFormat(string key, string source, int position) => InValue(
+    public static ExpressionException UnknownFormat(
+        string key,
+        string source,
+        int position,
+        IReadOnlyList<string> known) => InValue(
         key,
         source,
         $"the format at position {position} is unknown.",
-        $"use {string.Join(", ", BuiltInFormats.All.Keys)}, or add the format with o.AddFormat.",
+        $"{(known.Count == 0 ? "" : $"use {string.Join(", ", known)}, or ")}add the format with o.AddFormat.",
+        "unknown-format");
+
+    public static ExpressionException SwitchedOffFormat(
+        string key,
+        string source,
+        int position,
+        string format,
+        string switchName) => InValue(
+        key,
+        source,
+        $"the format '{format}' at position {position} is switched off.",
+        $"remove the line {SwitchOff(switchName)}, add an own format with o.AddFormat, or use another format.",
         "unknown-format");
 
     public static ExpressionException Cycle(string key, string source, IEnumerable<string> path) => InValue(
@@ -240,18 +261,10 @@ internal static class Errors
         "cycle",
         isMistake: true);
 
-    public static ExpressionException ChainTooLong(string key, string source, string firstKey, int limit) => InValue(
-        key,
-        source,
-        $"the chain of config() or var() that starts at '{firstKey}' has more than {limit} keys.",
-        "write the value into a key that is nearer to the start of the chain.",
-        "config-chain",
-        isMistake: true);
-
     public static ExpressionException ChainTooDeep(string key, string source, string firstKey, int limit) => InValue(
         key,
         source,
-        $"the chain of config() that starts at '{firstKey}' has more than {limit} expressions inside of each other.",
+        $"the chain of keys that starts at '{firstKey}' has more than {limit} expressions inside of each other.",
         "write the value into a key that is nearer to the start of the chain, or use fewer expressions inside of others.",
         "config-chain",
         isMistake: true);
@@ -368,6 +381,8 @@ internal static class Errors
         new(Text($"{key}: {problem} Source: {source}.", fix, anchor), key) { IsMistake = isMistake };
 
     public static string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
+
+    private static string SwitchOff(string switchName) => $"o.{switchName} = false";
 
     private static string Text(string problem, string fix, string anchor) => $"{problem} Fix: {fix} Docs: {LinkTo(anchor)}";
 }

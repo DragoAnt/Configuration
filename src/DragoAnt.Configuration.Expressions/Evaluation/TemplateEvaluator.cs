@@ -17,9 +17,8 @@ internal sealed class TemplateEvaluator(
     ResolutionLog log,
     Func<EvaluationSettings> settings)
 {
-    // Each key and each nested expression takes a part of the stack, and nobody can catch an overflow.
-    private const int LongestChain = 100;
-    private const int DeepestNesting = 200;
+    // Nobody can catch an overflow, and a level takes up to 5 KB: a thread of ASP.NET on .NET Framework has 256 KB.
+    private const int DeepestNesting = 32;
 
     // A function can read another configuration on the same thread, so each key has its evaluator.
     [ThreadStatic]
@@ -74,6 +73,9 @@ internal sealed class TemplateEvaluator(
         }
     }
 
+    /// <summary>Writes the waiting entries, or leaves them to the outermost read of this thread.</summary>
+    public void WriteLog() => WriteLog(isOutermost: _reading is null or { Count: 0 });
+
     // A logger is code of others: it must not run while a function of this thread still holds its call.
     private void WriteLog(bool isOutermost)
     {
@@ -88,11 +90,21 @@ internal sealed class TemplateEvaluator(
             each.Write();
     }
 
-    private string Replace(Template template, Origin origin) => string.Concat(template.Parts.Select(part => part switch
+    // No LINQ on the way down: its frames would come again for each expression inside of another one.
+    private string Replace(Template template, Origin origin)
     {
-        LiteralPart literal => literal.Text,
-        ExpressionPart expression => Replace(expression, origin),
-    }));
+        var texts = new string[template.Parts.Count];
+        for (var index = 0; index < texts.Length; index++)
+        {
+            texts[index] = template.Parts[index] switch
+            {
+                LiteralPart literal => literal.Text,
+                ExpressionPart expression => Replace(expression, origin),
+            };
+        }
+
+        return string.Concat(texts);
+    }
 
     private void Check(Template template, Origin origin)
     {
@@ -102,7 +114,7 @@ internal sealed class TemplateEvaluator(
             if (function is null && !IsBuiltIn(part.Name))
                 throw Errors.UnknownFunction(origin.Key, origin.Source, part.Position);
             if (part.Formats.FirstOrDefault(format => !IsKnown(format)) is { } unknown)
-                throw Errors.UnknownFormat(origin.Key, origin.Source, unknown.Position);
+                throw UnknownFormat(unknown, origin);
 
             var expected = function is null ? BuiltInArgumentCount(part.Name) : function.ArgumentCount;
             if (expected is { } count && count != part.Arguments.Count)
@@ -116,6 +128,11 @@ internal sealed class TemplateEvaluator(
                 Check(part.Fallback.Value, origin);
         }
     }
+
+    private ExpressionException UnknownFormat(FormatName format, Origin origin) =>
+        registry.FindSwitchOf(format.Name) is { } switchName
+            ? Errors.SwitchedOffFormat(origin.Key, origin.Source, format.Position, format.Name, switchName)
+            : Errors.UnknownFormat(origin.Key, origin.Source, format.Position, registry.FormatNames);
 
     private void CheckVariableName(string name, ExpressionPart part, Origin origin)
     {
@@ -140,7 +157,10 @@ internal sealed class TemplateEvaluator(
         try
         {
             var function = FindFunction(part);
-            string[] arguments = [.. part.Arguments.Select(argument => Replace(argument.Value, origin))];
+            var arguments = new string[part.Arguments.Count];
+            for (var index = 0; index < arguments.Length; index++)
+                arguments[index] = Replace(part.Arguments[index].Value, origin);
+
             TimeSpan? time = null;
             var result = function is null
                 ? new(part.Name == Names.Preset ? origin.Values.Preset : ReadConfig(arguments[0], part, origin))
@@ -209,14 +229,18 @@ internal sealed class TemplateEvaluator(
 
         var computing = origin.Computing ?? new(origin.Key, part.ToMaskedText(origin.Prefix));
         _computedReads.TryAdd(new(key, computing.Key, computing.Text), true);
+        bool isMistake;
         try
         {
             return ReadKey(key, origin, computing);
         }
         catch (ExpressionException error)
         {
-            throw Errors.ComputedKeyFailed(PlaceOf(part, origin), error.IsMistake);
+            isMistake = error.IsMistake;
         }
+
+        // Not inside the catch block: there a throw keeps the stack of all levels below it.
+        throw Errors.ComputedKeyFailed(PlaceOf(part, origin), isMistake);
     }
 
     private IEnumerable<string> KeysInReading() =>
@@ -228,8 +252,6 @@ internal sealed class TemplateEvaluator(
         var start = path.FindLastIndex(read => string.Equals(read, key, StringComparison.OrdinalIgnoreCase));
         if (start >= 0)
             throw Errors.Cycle(origin.Key, origin.Source, path.Skip(start).Append(path[start]));
-        if (path.Count >= LongestChain)
-            throw Errors.ChainTooLong(origin.Key, origin.Source, path[0], LongestChain);
 
         var raw = origin.Values.ReadFinal(key);
         return raw.Text is null ? null : Evaluate(key, raw, origin.Values, computing);
@@ -280,7 +302,7 @@ internal sealed class TemplateEvaluator(
     private bool IsKnown(FormatName format) => registry.TryGetFormat(format.Name, out _);
 
     /// <summary>The value that is evaluated; when an expression computed its key, the log shows the key of that expression.</summary>
-    private readonly record struct Origin(string Key, RawValue Raw, IRawValues Values, char Prefix, ComputingExpression? Computing)
+    private sealed record Origin(string Key, RawValue Raw, IRawValues Values, char Prefix, ComputingExpression? Computing)
     {
         public string Source => Raw.Source;
     }

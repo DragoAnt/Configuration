@@ -157,9 +157,8 @@ internal static class TemplateParser
             {
                 SkipSpaces();
                 var position = _index;
-                var name = ReadWord();
-                if (name.Length == 0)
-                    return Unexpected<List<FormatName>>(start, "A format name is expected.");
+                if (ReadValidWord(start, "A format name is expected.") is not { } name)
+                    return null;
                 if (formats.Count == MaxFormats)
                     return Fail<List<FormatName>>(position, $"An expression can have at most {MaxFormats} formats.");
                 formats.Add(new(name, position));
@@ -172,11 +171,20 @@ internal static class TemplateParser
         private string? ReadName(int start)
         {
             var from = _index;
-            if (ReadWord().Length == 0)
-                return Unexpected<string>(start, "A name is expected.");
-            if (Skip(':') && ReadWord().Length == 0)
-                return Unexpected<string>(start, "A name is expected after ':'.");
+            if (ReadValidWord(start, "A name is expected.") is null)
+                return null;
+            if (Skip(':') && ReadValidWord(start, "A name is expected after ':'.") is null)
+                return null;
             return text[from.._index];
+        }
+
+        private string? ReadValidWord(int start, string missing)
+        {
+            var from = _index;
+            var word = ReadWord();
+            if (word.Length == 0)
+                return Unexpected<string>(start, missing);
+            return Names.IsValid(word) ? word : Fail<string>(from, Names.Rule);
         }
 
         private List<Argument>? ReadArguments(int start)

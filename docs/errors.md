@@ -1,5 +1,7 @@
 # Errors
 
+## Read an error
+
 Every error says what is wrong, how to fix it, and has a link to its section on this page:
 
 ```csharp
@@ -37,7 +39,9 @@ Two functions, two formats or two fallbacks have the same name. The error lists 
 
 **Fix:** put the second registration into `o.WithSchema("co", x => x.AddContoso())`. Its functions are then `~{co:stand}`.
 
-**Or:** change one name with `o.Rename("stand", "co-stand", x => x.AddContoso())`. A format needs another name. Keep one fallback for each function. See [Schemas](functions.md#schemas).
+**Or:** change one name with `o.Rename("stand", "co-stand", x => x.AddContoso())`. This also works for a format, and a schema does not. Keep one fallback for each function. See [Schemas](functions.md#schemas).
+
+**For a standard format,** such as `slug`, the error says `'slug' is used by TextFormats`. Give your format another name, or remove the group with the switch in the error: `o.TextFormats = false` or `o.EscapeFormats = false`. See [Switch the standard formats off](formats.md#switch-the-standard-formats-off).
 
 ## Fallback unknown
 
@@ -73,9 +77,11 @@ A function or a fallback has the name `prefix`, `config`, `var`, `arg` or `prese
 
 ## Bad name
 
-A name of a function, a format or a schema is empty or has a character that is not allowed. The type of this exception is `ArgumentException`.
+`'short_name' is not a valid name. A name has only the letters a-z, digits and single '-' between them. Fix: use 'short-name'.`
 
-**Fix:** use ASCII letters, digits, `-` and `_`.
+A name of a function, a format or a schema breaks this rule, for example with a capital letter, a `_`, or a `-` at an end. The type of this exception is `ArgumentException`.
+
+**Fix:** use the name that the error suggests, and write it in the values too.
 
 **Or:** for a name with `:`, use [`WithSchema`](functions.md#schemas).
 
@@ -105,7 +111,7 @@ A name of a function, a format or a schema is empty or has a character that is n
 
 ## Rename
 
-`Rename` cannot find the old name among the names that are added inside it. The error lists the names that are there.
+`Rename` cannot find the old name among the functions and formats that are added inside it. The error lists the names that are there.
 
 **Fix:** use one of these names.
 
@@ -113,7 +119,7 @@ A name of a function, a format or a schema is empty or has a character that is n
 
 ## Extension not added
 
-Code adds a function to an extension that is not open. For example, it calls `new ContosoExtension().AddFunc(...)`, or it keeps the extension from a callback and uses it later.
+Code adds a function or a format to an extension that is not open. For example, it calls `new ContosoExtension().AddFunc(...)`, or it keeps the extension from a callback and uses it later.
 
 **Fix:** add functions in the callback of `AddExtension`.
 
@@ -126,6 +132,16 @@ With `ConfigurationBuilder`, a source was inserted before the expressions after 
 **Fix:** add the source before the call.
 
 **Or:** call `AddExpressions` again after you insert it. See [Without a host](builder.md#sources-that-come-later).
+
+## Must be last
+
+`These sources were added after the expressions: JsonConfigurationProvider for 'contoso.json' (Optional). With MustBeLast this is an error.`
+
+The code has `o.MustBeLast = true`, and a source was added after the call. This is an error also when the source has only plain values. The error comes from `Build`, from the start of the host, or from a read of a value. See [Must be last](builder.md#must-be-last).
+
+**Fix:** move the call to the end, after the last source.
+
+**Or:** call `AddConfigurationExpressions` or `AddExpressions` again after the source: `builder.AddConfigurationExpressions(_ => { })`. When a test adds the source on purpose, see [Testing](testing.md#an-application-with-mustbelast).
 
 ## Expressions missing
 
@@ -254,7 +270,8 @@ A text starts with `~{` but is not a correct expression.
 | the `~{` | the closing `}`, or a closing quote, is missing |
 | a character inside | a comma, a bracket, a quote or a single vertical bar in text without quotes |
 | an inner `~{` | an expression inside quotes, or more than 16 levels |
-| the name of a format | more than 8 formats |
+| the name of a function, a format or a schema | a name with a capital letter, a `_`, or a `-` at an end; see [Names](functions.md#names) |
+| the name of the ninth format | more than 8 formats |
 
 **Fix:** correct the expression. Put an argument with special characters in single quotes. See [Syntax](syntax.md).
 
@@ -264,7 +281,7 @@ A text starts with `~{` but is not a correct expression.
 
 No function has the name at this position. The name is not shown.
 
-**Fix:** correct the name. Upper and lower case count, and a function in a schema needs its schema.
+**Fix:** correct the name. A function in a schema needs its schema.
 
 **Or:** add the function with `o.AddFunc` or add its extension. `~{preset}` needs [`o.UsePresets`](presets.md). When the text is not an expression, write `~{{` for `~{`.
 
@@ -272,9 +289,11 @@ No function has the name at this position. The name is not shown.
 
 The name at this position, after a vertical bar, is not a format. The name is not shown.
 
-**Fix:** use `conn`, `json`, `url`, `lower`, `upper`, `slug`, `base64`, `unbase64` or `trim`.
+**Fix:** use one of the formats that the error lists. The [standard ones](formats.md#the-formats) are `conn`, `json`, `url`, `lower`, `upper`, `slug`, `trim`, `base64` and `unbase64`.
 
 **Or:** add your own with [`o.AddFormat`](formats.md#your-own-format).
+
+A second text is `the format 'slug' at position 9 is switched off`: the code has `o.TextFormats = false` or `o.EscapeFormats = false`. Remove this line, or add your own format with this name. See [Switch the standard formats off](formats.md#switch-the-standard-formats-off).
 
 ## Cycle
 
@@ -288,11 +307,11 @@ Two or more keys read each other with `config(...)` or `var(...)`. The path star
 
 ## Config chain
 
-`K100: the chain of config() or var() that starts at 'K1' has more than 100 keys.`
+`K33: the chain of keys that starts at 'K1' has more than 32 expressions inside of each other.`
 
 A key reads another key with `config(...)` or `var(...)`, that key reads the next one, and so on. The error has the key where the library stopped, and the first key of the chain. A fallback does not hide this mistake.
 
-A second text is `has more than 200 expressions inside of each other`. It counts every level, also `~{f(~{config(K2)})}`, which has two. Both limits keep the application from a stack overflow.
+Every level counts, also `~{f(~{config(K2)})}`, which has two. The limit keeps the application from a stack overflow, which nobody can catch. It is made for the smallest usual stack, a request of ASP.NET on .NET Framework.
 
 **Fix:** write the value into a key that is nearer to the start of the chain.
 
