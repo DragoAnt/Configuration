@@ -58,7 +58,7 @@ catch (ExpressionException error)
 - Without this call, a mistake is an error only when its key is read.
 - Call it on the root, not on a section.
 - It runs the functions of all values.
-- The section `Presets` at the top level is not checked.
+- The section `Presets` at the top level is not checked. The values of a chosen [preset](presets.md) are.
 
 ## Call it once and last
 

@@ -1,4 +1,5 @@
 using DragoAnt.Configuration.Expressions.Parsing;
+using DragoAnt.Configuration.Expressions.Presets;
 using DragoAnt.Configuration.Expressions.Registration;
 using Microsoft.Extensions.Logging;
 
@@ -33,6 +34,8 @@ public sealed class ExpressionOptions
 
     internal bool ExpandsEverywhere { get; private set; }
 
+    internal string? PresetKey { get; private set; }
+
     internal FunctionRegistry Registry { get; } = new();
 
     /// <summary>Replaces expressions in every host environment, not only in the local ones.</summary>
@@ -41,6 +44,19 @@ public sealed class ExpressionOptions
     public ExpressionOptions ExpandEverywhere()
     {
         ExpandsEverywhere = true;
+        return this;
+    }
+
+    /// <summary>Lays one section of <c>Presets</c> over the other values; the value of the key is its name.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/presets/"/></remarks>
+    /// <example><code>o.UsePresets("Preset");</code></example>
+    public ExpressionOptions UsePresets(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        if (key.Length == 0 || PresetSection.Contains(key))
+            throw Errors.BadPresetKey(key);
+
+        PresetKey = key;
         return this;
     }
 
@@ -229,7 +245,7 @@ public sealed class ExpressionOptions
     internal void Apply(Action<ExpressionOptions> configure)
     {
         var (contentRoot, commandTimeout, expandsEverywhere) = (ContentRoot, CommandTimeout, ExpandsEverywhere);
-        var loggerFactory = LoggerFactory;
+        var (loggerFactory, presetKey) = (LoggerFactory, PresetKey);
         string[] localEnvironments = [.. LocalEnvironments];
         var extensions = Registry.Extensions
             .Select(extension => (extension, extension.CommandTimeout, extension.FallbackOnFailure))
@@ -241,7 +257,7 @@ public sealed class ExpressionOptions
         catch
         {
             (ContentRoot, CommandTimeout, ExpandsEverywhere) = (contentRoot, commandTimeout, expandsEverywhere);
-            LoggerFactory = loggerFactory;
+            (LoggerFactory, PresetKey) = (loggerFactory, presetKey);
             LocalEnvironments.Clear();
             LocalEnvironments.UnionWith(localEnvironments);
             foreach (var (extension, timeout, fallbackOnFailure) in extensions)

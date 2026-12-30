@@ -43,6 +43,7 @@ nav:
       - Syntax: syntax.md
       - Environments and modes: environments.md
       - Local settings in secrets.json: secrets-json.md
+      - Presets: presets.md
       - With a host: host.md
       - Without a host: builder.md
       - Logging: logging.md

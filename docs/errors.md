@@ -151,6 +151,8 @@ A value with an expression, an escape or a prefix directive is in a source that 
 
 **Or:** call `AddConfigurationExpressions` again after the source, or write a plain value there. In a test, use plain values: see [Testing](testing.md).
 
+The same error comes for a value of the chosen [preset](presets.md) in such a source. There, write the key without `Presets` and the name.
+
 ## Later override
 
 An expression reads a key with `config(...)` or `var(...)`, and a source that was added after the expressions also has a value for this key. The expression would not see that value. This happens with `ConfigurationBuilder` and with `Host.CreateDefaultBuilder`.
@@ -158,6 +160,42 @@ An expression reads a key with `config(...)` or `var(...)`, and a source that wa
 **Fix:** add the source before the call of `AddConfigurationExpressions`.
 
 **Or:** call it again after the source.
+
+The key that chooses the [preset](presets.md) has the same error.
+
+## Unknown preset
+
+`Preset: there is no preset 'stgae'. Presets: feature, stage.`
+
+The key of `UsePresets` has a name that is not in the section `Presets`. Every read is then an error. When an expression gave the name, the name is not shown.
+
+**Fix:** use one of the names in the error. An empty value chooses no preset.
+
+**Or:** add the preset to a source that is added before the expressions.
+
+## Preset key
+
+The value that chooses the preset reads the preset: with `~{preset}`, or with `config(...)` and a key that the preset changes. The error comes too when the preset has a value for the key that chooses.
+
+**Fix:** write the plain name of a preset, or read only keys that are not in the preset.
+
+**Or:** when the error comes from the call of `UsePresets`, use a key that is not empty and not inside `Presets`. The type of this exception is `ArgumentException`.
+
+## Preset list
+
+A preset has a list that is shorter than the list below it, or an empty value (`null`, `""`, `[]` or `{}`) for a key with other keys below it. .NET would keep the rest: `[x]` over `[a, b, c]` gives `x, b, c`.
+
+**Fix:** write a list that is as long. For a section, remove the key from the preset or write the values that change.
+
+**Or:** keep the list only in presets, one for each.
+
+## Preset text
+
+`config(...)` reads a key inside `Presets`, and its value has an expression. There it is only text.
+
+**Fix:** read the key without `Presets` and the name. It has the value of the chosen preset.
+
+**Or:** move the common value to a key outside of `Presets`, and read it from both.
 
 ## Computed key
 
@@ -228,7 +266,7 @@ No function has the name at this position. The name is not shown.
 
 **Fix:** correct the name. Upper and lower case count, and a function in a schema needs its schema.
 
-**Or:** add the function with `o.AddFunc` or add its extension. When the text is not an expression, write `~{{` for `~{`.
+**Or:** add the function with `o.AddFunc` or add its extension. `~{preset}` needs [`o.UsePresets`](presets.md). When the text is not an expression, write `~{{` for `~{`.
 
 ## Unknown format
 

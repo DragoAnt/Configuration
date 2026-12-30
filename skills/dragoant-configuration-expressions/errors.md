@@ -86,11 +86,29 @@ On Linux or macOS with a runtime older than .NET 7 nobody can tell who may execu
 
 A relative path, the git repository or a started command needs the folder of the project, and it is not set, is not an absolute path or does not exist. **Fix:** set `o.ContentRoot` or the content root of the host to an absolute path, or add the expressions on the host builder, which knows it.
 
+## In a preset
+
+### unknown-preset
+
+The key of `UsePresets` has a name that is not in `Presets`. The error lists the names. **Fix:** use one of them, or leave the value empty for no preset.
+
+### preset-key
+
+The value that chooses the preset reads the preset, or the preset changes it. **Fix:** write a plain name. When the call of `UsePresets` throws this, use a key that is not empty and not inside `Presets`.
+
+### preset-list
+
+A preset has a list that is shorter than the one below it, or an empty value over a section. .NET would keep the rest. **Fix:** write a list that is as long, or keep the list only in presets. Remove the empty value.
+
+### preset-text
+
+`config(...)` reads an expression inside `Presets`, where it is only text. **Fix:** read the key without `Presets` and the name.
+
 ## In the order of the sources
 
 ### later-source
 
-A source that was added after the expressions has a value with an expression. It would not be replaced. **Fix:** add the source before `AddConfigurationExpressions`, or call it again after the source: `builder.AddConfigurationExpressions(_ => { })`. In a test, use a plain value.
+A source that was added after the expressions has a value with an expression. It would not be replaced. **Fix:** add the source before `AddConfigurationExpressions`, or call it again after the source: `builder.AddConfigurationExpressions(_ => { })`. In a test, use a plain value. A value of the chosen preset in such a source has this error too: write the key without `Presets` and the name.
 
 ### later-override
 

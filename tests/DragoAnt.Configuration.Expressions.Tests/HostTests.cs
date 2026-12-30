@@ -292,6 +292,47 @@ public abstract class HostTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_plain_preset_works_in_production()
+    {
+        Create("Production", """{"Preset":"stage","Db":"x","Presets":{"stage":{"Db":"s"},"other":{"Db":"~{stand}"}}}""");
+        AddStand(o => o.UsePresets("Preset"));
+
+        (await Start())["Db"].Should().Be("s");
+        Runs.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task An_environment_variable_chooses_the_preset()
+    {
+        var key = $"Contoso{Guid.NewGuid():N}";
+        Environment.SetEnvironmentVariable(key, "stage");
+        try
+        {
+            Create("Development", """{"Db":"x","Presets":{"stage":{"Db":"s-~{stand}"}}}""");
+            AddStand(o => o.UsePresets(key));
+
+            (await Start())["Db"].Should().Be($"s-{Result}");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(key, null);
+        }
+    }
+
+    [Fact]
+    public async Task An_unknown_preset_stops_the_start()
+    {
+        Create("Development", """{"Preset":"stgae","Db":"~{stand}","Presets":{"stage":{},"other":{}}}""");
+        AddStand(o => o.UsePresets("Preset"));
+
+        var error = await FailStart();
+
+        error.Keys.Should().Equal("Preset");
+        error.Message.Should().Contain("other, stage").And.EndWith("#unknown-preset");
+        Runs.Should().Be(0);
+    }
+
+    [Fact]
     public async Task An_error_does_not_show_the_results_of_other_expressions()
     {
         Create("Development", """{"A":"~{stand}~{none}","B":"~{look(~{stand})}","C":"~{stand}","D":"~{config(~{stand})}","F":"~{fail}"}""");

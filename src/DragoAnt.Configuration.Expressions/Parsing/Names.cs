@@ -5,10 +5,11 @@ internal static class Names
     public const string Directive = "prefix";
     public const string Config = "config";
     public const string Var = "var";
+    public const string Preset = "preset";
 
     private const string VarsSection = "Vars";
 
-    private static readonly string[] Reserved = [Directive, Config, Var, "arg", "preset"];
+    private static readonly string[] Reserved = [Directive, Config, Var, "arg", Preset];
 
     public static bool ReadsKey(string name) => name is Config or Var;
 

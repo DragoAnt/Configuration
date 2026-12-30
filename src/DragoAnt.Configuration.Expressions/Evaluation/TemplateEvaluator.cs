@@ -15,7 +15,6 @@ internal sealed class TemplateEvaluator(
     ResultCache cache,
     ReplacedFailures replaced,
     ResolutionLog log,
-    IRawValues values,
     Func<EvaluationSettings> settings)
 {
     // Each key and each nested expression takes a part of the stack, and nobody can catch an overflow.
@@ -41,9 +40,9 @@ internal sealed class TemplateEvaluator(
 
     public IReadOnlyCollection<ComputedRead> ComputedReads => [.. _computedReads.Keys];
 
-    public string Evaluate(string key, RawValue raw) => Evaluate(key, raw, null);
+    public string Evaluate(string key, RawValue raw, IRawValues values) => Evaluate(key, raw, values, null);
 
-    private string Evaluate(string key, RawValue raw, ComputingExpression? computing)
+    private string Evaluate(string key, RawValue raw, IRawValues values, ComputingExpression? computing)
     {
         if (raw.Text is not { } text || !TemplateParser.NeedsParsing(text))
             return raw.Text ?? "";
@@ -52,7 +51,7 @@ internal sealed class TemplateEvaluator(
         if (parsed.Template is not { } template)
             throw Errors.Syntax(key, raw.Source, parsed.Error!);
 
-        var origin = new Origin(key, raw, parsed.Prefix, computing);
+        var origin = new Origin(key, raw, values, parsed.Prefix, computing);
         var (mode, environmentName) = settings();
         if (mode == ExpressionMode.Verify && template.Parts.OfType<ExpressionPart>().FirstOrDefault() is { } first)
             throw Errors.NotLocal(PlaceOf(first, origin), environmentName, options.LocalEnvironments);
@@ -100,12 +99,12 @@ internal sealed class TemplateEvaluator(
         foreach (var part in template.Parts.OfType<ExpressionPart>())
         {
             var function = FindFunction(part);
-            if (function is null && !Names.ReadsKey(part.Name))
+            if (function is null && !IsBuiltIn(part.Name))
                 throw Errors.UnknownFunction(origin.Key, origin.Source, part.Position);
             if (part.Formats.FirstOrDefault(format => !IsKnown(format)) is { } unknown)
                 throw Errors.UnknownFormat(origin.Key, origin.Source, unknown.Position);
 
-            var expected = function is null ? 1 : function.ArgumentCount;
+            var expected = function is null ? BuiltInArgumentCount(part.Name) : function.ArgumentCount;
             if (expected is { } count && count != part.Arguments.Count)
                 throw Errors.ArgumentCount(PlaceOf(part, origin), count, part.Arguments.Count);
             if (part.Arguments is [{ Value.Parts: [LiteralPart literal] }])
@@ -124,6 +123,11 @@ internal sealed class TemplateEvaluator(
             throw Errors.EmptyVariableName(PlaceOf(part, origin));
     }
 
+    private bool IsBuiltIn(string name) =>
+        Names.ReadsKey(name) || (name == Names.Preset && options.PresetKey is not null);
+
+    private static int BuiltInArgumentCount(string name) => Names.ReadsKey(name) ? 1 : 0;
+
     private FunctionEntry? FindFunction(ExpressionPart part) =>
         registry.TryGet(part.Name, out var function) ? function : null;
 
@@ -139,7 +143,7 @@ internal sealed class TemplateEvaluator(
             string[] arguments = [.. part.Arguments.Select(argument => Replace(argument.Value, origin))];
             TimeSpan? time = null;
             var result = function is null
-                ? new(ReadConfig(arguments[0], part, origin))
+                ? new(part.Name == Names.Preset ? origin.Values.Preset : ReadConfig(arguments[0], part, origin))
                 : _caller.Call(function, arguments, hasText: part.Fallback is not null, out time);
             if (time is { } callTime)
                 log.CountCall(callTime);
@@ -186,7 +190,7 @@ internal sealed class TemplateEvaluator(
             return;
 
         var isPublic = function?.Extension is { HasPublicResults: true } && !result.IsFallback && !HidesArguments(part);
-        log.AddReplaced(expression, origin.Raw,isPublic ? result.Value : null, time);
+        log.AddReplaced(expression, origin.Raw, isPublic ? result.Value : null, time);
     }
 
     // A public function can return its argument, and that can be a secret of another function.
@@ -227,8 +231,8 @@ internal sealed class TemplateEvaluator(
         if (path.Count >= LongestChain)
             throw Errors.ChainTooLong(origin.Key, origin.Source, path[0], LongestChain);
 
-        var raw = values.ReadFinal(key);
-        return raw.Text is null ? null : Evaluate(key, raw, computing);
+        var raw = origin.Values.ReadFinal(key);
+        return raw.Text is null ? null : Evaluate(key, raw, origin.Values, computing);
     }
 
     private string Format(string value, ExpressionPart part, Origin origin)
@@ -269,14 +273,14 @@ internal sealed class TemplateEvaluator(
 
     // The text of an unknown name can be part of a real password.
     private bool IsKnown(ExpressionPart part) =>
-        (Names.ReadsKey(part.Name) || registry.TryGet(part.Name, out _))
+        (IsBuiltIn(part.Name) || registry.TryGet(part.Name, out _))
         && part.Formats.All(IsKnown)
         && part.Arguments.SelectMany(argument => argument.Value.Parts).OfType<ExpressionPart>().All(IsKnown);
 
     private bool IsKnown(FormatName format) => registry.TryGetFormat(format.Name, out _);
 
     /// <summary>The value that is evaluated; when an expression computed its key, the log shows the key of that expression.</summary>
-    private readonly record struct Origin(string Key, RawValue Raw, char Prefix, ComputingExpression? Computing)
+    private readonly record struct Origin(string Key, RawValue Raw, IRawValues Values, char Prefix, ComputingExpression? Computing)
     {
         public string Source => Raw.Source;
     }

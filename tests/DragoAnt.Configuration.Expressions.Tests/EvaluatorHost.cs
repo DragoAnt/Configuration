@@ -24,12 +24,13 @@ internal sealed class EvaluatorHost : IRawValues
         new(Time, ExtraWait),
         new(),
         new(Options),
-        this,
         () => Settings);
 
-    public string Evaluate(string text, string key = "Main") => Evaluator.Evaluate(key, new(text, Source));
+    public string? Preset => null;
 
-    public string EvaluateKey(string key) => Evaluator.Evaluate(key, ReadFinal(key));
+    public string Evaluate(string text, string key = "Main") => Evaluator.Evaluate(key, new(text, Source), this);
+
+    public string EvaluateKey(string key) => Evaluator.Evaluate(key, ReadFinal(key), this);
 
     public ExpressionException Fail(string text, string key = "Main")
     {
@@ -38,8 +39,6 @@ internal sealed class EvaluatorHost : IRawValues
     }
 
     public ExpressionException FailKey(string key) => Fail(Values[key], key);
-
-    public RawValue ReadBefore(string key) => throw new NotSupportedException();
 
     public RawValue ReadFinal(string key) => new(Values.GetValueOrDefault(key), Source);
 }

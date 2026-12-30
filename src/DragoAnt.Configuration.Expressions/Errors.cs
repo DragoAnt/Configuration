@@ -116,6 +116,64 @@ internal static class Errors
         "add the source before the call of AddConfigurationExpressions, or call it again after the source.",
         "later-override");
 
+    public static ExpressionException LaterPresetChoice(string key, string source) => InValue(
+        key,
+        source,
+        "this value chooses the preset, but a source added after the expressions also has a value for it.",
+        "add the source before the call of AddConfigurationExpressions, or call it again after the source.",
+        "later-override");
+
+    public static ExpressionException LaterPreset(string key, string source) => InValue(
+        key,
+        source,
+        "the chosen preset has values in a source that is added after the expressions, so they are not used.",
+        "add the source before the call of AddConfigurationExpressions, or call it again after the source; "
+        + "a later source can have the same keys outside of Presets.",
+        "later-source");
+
+    public static ArgumentException BadPresetKey(string key) => new(Text(
+        $"'{key}' cannot be the key that chooses the preset.",
+        """use a key outside of the section Presets, such as o.UsePresets("Preset").""",
+        "preset-key"));
+
+    public static ExpressionException PresetReadsItself(string key, string source) => InValue(
+        key,
+        source,
+        "this value chooses the preset, so it cannot read the preset, and the preset cannot change it.",
+        "write the plain name of a preset, or an expression that reads only keys without a value in the preset.",
+        "preset-key",
+        isMistake: true);
+
+    public static ExpressionException UnknownPreset(string key, string source, string? name, IReadOnlyCollection<string> names) => InValue(
+        key,
+        source,
+        $"{(name is null ? "the expression gives a name that no preset has" : $"there is no preset '{name}'")}. "
+        + $"Presets: {(names.Count == 0 ? "none" : string.Join(", ", names))}.",
+        "use one of these names, or add the preset to a source before the expressions; an empty value chooses none.",
+        "unknown-preset",
+        isMistake: true);
+
+    public static ExpressionException PresetList(string key, string source, int length, int lengthBelow) => InValue(
+        key,
+        source,
+        $"the list of the preset is shorter ({length}) than the list below it ({lengthBelow}), and .NET would keep the rest.",
+        "write a list that is as long, or keep the list only in presets.",
+        "preset-list");
+
+    public static ExpressionException PresetEmpty(string key, string source) => InValue(
+        key,
+        source,
+        "the preset gives an empty value for a key that has other keys below it, and .NET would keep them.",
+        "remove the key from the preset, or write the values that change.",
+        "preset-list");
+
+    public static ExpressionException PresetText(string key, string source) => InValue(
+        key,
+        source,
+        "config() reads an expression inside of Presets, where it is only text.",
+        "read the key without the section Presets and the name; it has the value of the chosen preset.",
+        "preset-text");
+
     public static ExpressionException ComputedKeyFailed(ErrorPlace place, bool isMistake) => InExpression(
         place,
         "reads a key that has a wrong value; the key is not shown, because a function computed it.",
