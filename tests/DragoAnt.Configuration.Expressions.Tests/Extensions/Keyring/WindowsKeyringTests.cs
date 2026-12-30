@@ -101,13 +101,37 @@ public sealed class WindowsKeyringTests : IDisposable
         _reader.Read($"~{{keyring({_service}-16, {User})}}").Should().Be(password);
     }
 
-    [Fact]
-    public void Known_limit_utf16_text_that_is_also_valid_utf8_is_read_wrongly()
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("hunter2")]
+    [InlineData("a")]
+    [InlineData("пароль")]
+    public void An_entry_in_utf8_with_one_final_zero_byte_is_read_without_it(string password)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), OnlyWindows);
-        using var entry = new WindowsCredential(_service, User, Encoding.Unicode.GetBytes("你好"));
+        using var entry = new WindowsCredential(_service, User, [.. Encoding.UTF8.GetBytes(password), 0]);
 
-        _reader.Read(Text).Should().Be("`O}Y");
+        _reader.Read(Text).Should().Be(password);
+    }
+
+    [Theory]
+    [InlineData("你好", "`O}Y")]
+    [InlineData("你好1", "`O}Y1")]
+    public void Known_limit_utf16_text_that_is_also_valid_utf8_is_read_wrongly(string password, string expected)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), OnlyWindows);
+        using var entry = new WindowsCredential(_service, User, Encoding.Unicode.GetBytes(password));
+
+        _reader.Read(Text).Should().Be(expected);
+    }
+
+    [Fact]
+    public void An_ascii_character_at_the_start_makes_utf16_clear()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), OnlyWindows);
+        using var entry = new WindowsCredential(_service, User, Encoding.Unicode.GetBytes("1你好"));
+
+        _reader.Read(Text).Should().Be("1你好");
     }
 
     [Theory]

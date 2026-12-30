@@ -56,7 +56,7 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider, I
 
     public override string ToString() => $"DragoAnt.Configuration.Expressions ({Mode})";
 
-    // While AddExpressions moves the source, the chain has two of our providers: a result must not be read as raw text.
+    // After a second call of AddExpressions the chain can have two of our providers: a result must not be read as raw text.
     private static RawValue ReadLast(IEnumerable<IConfigurationProvider> providers, string key)
     {
         foreach (var provider in providers.Where(provider => provider is not ExpressionConfigurationProvider).Reverse())

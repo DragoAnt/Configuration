@@ -14,4 +14,9 @@
     <PackageReference Include="Polyfill" Version="12.2.0" PrivateAssets="all" />
     <Using Include="Polyfills" />
   </ItemGroup>
+
+  <!-- Every package has the compiled code of Polyfill, and its license wants the notice with it. -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
 </Project>

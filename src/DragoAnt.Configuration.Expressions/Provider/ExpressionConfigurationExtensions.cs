@@ -39,29 +39,19 @@ public static class ExpressionConfigurationExtensions
         ArgumentNullException.ThrowIfNull(builder);
 
         var sources = builder.Sources;
-        var added = sources.OfType<ExpressionConfigurationSource>().FirstOrDefault();
-        var mustMove = added is not null && sources[^1] != added;
-        if (mustMove && builder is IConfigurationRoot && sources.OfType<StreamConfigurationSource>().FirstOrDefault() is { } stream)
-            throw Errors.StreamSource(stream.GetType().Name);
-
-        var source = added ?? new ExpressionConfigurationSource();
+        var source = sources.OfType<ExpressionConfigurationSource>().FirstOrDefault() ?? new ExpressionConfigurationSource();
         source.Options.Apply(configure);
         source.Settings = settings(source.Options);
 
+        // ConfigurationManager loads every source again after a Remove, and values that were set in code are lost; so there the old entry stays.
         if (builder is not IConfigurationRoot)
+        {
             RememberingSource.Wrap(sources);
-
-        if (added is null)
-        {
-            sources.Add(source);
-        }
-        else if (mustMove)
-        {
-            // Added before the old one is removed: a listener of ConfigurationManager must not see raw text in between.
-            sources.Add(source);
             sources.Remove(source);
         }
 
+        if (sources.LastOrDefault() != source)
+            sources.Add(source);
         return builder;
     }
 }

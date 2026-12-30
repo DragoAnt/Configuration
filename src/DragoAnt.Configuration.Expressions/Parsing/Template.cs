@@ -16,7 +16,8 @@ internal sealed record ExpressionPart(
     IReadOnlyList<Argument> Arguments,
     Argument? Fallback,
     string? Format,
-    int Position) : TemplatePart
+    int Position,
+    int Length) : TemplatePart
 {
     public string ToMaskedText(char prefix)
     {

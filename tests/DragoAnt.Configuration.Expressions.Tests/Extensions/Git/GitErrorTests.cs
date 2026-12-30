@@ -86,6 +86,18 @@ public sealed class GitErrorTests : IDisposable
     }
 
     [Fact]
+    public void A_content_root_that_does_not_exist_is_an_error_with_its_name()
+    {
+        var root = Path.Combine(_git.AddFolder("app"), "missing");
+
+        foreach (var text in new[] { "~{branch ?? dev}", "~{worktree ?? dev}", "~{port(5000) ?? 1}" })
+        {
+            _git.Open(root).Fail(text).Should()
+                .Contain($"the content root '{root}' is not an existing folder").And.Contain("o.ContentRoot");
+        }
+    }
+
+    [Fact]
     public void An_error_is_not_kept_by_the_extension()
     {
         var folder = _git.Init();

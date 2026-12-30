@@ -17,14 +17,14 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: DragoAnt/.github/nuget-push@main
+      - uses: DragoAnt/.github/nuget-push@44decdbc15f081481c6154585a30ff8559691cf1 # main
         with:
           user: ${{ secrets.NUGET_USER }}
 
   build:
     name: Release
     needs: login
-    uses: DragoAnt/.github/.github/workflows/dotnet-release.yml@main
+    uses: DragoAnt/.github/.github/workflows/dotnet-release.yml@44decdbc15f081481c6154585a30ff8559691cf1 # main
 
   push:
     name: Push to nuget.org
@@ -35,7 +35,7 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: DragoAnt/.github/nuget-push@main
+      - uses: DragoAnt/.github/nuget-push@44decdbc15f081481c6154585a30ff8559691cf1 # main
         with:
           user: ${{ secrets.NUGET_USER }}
           artifact: packages

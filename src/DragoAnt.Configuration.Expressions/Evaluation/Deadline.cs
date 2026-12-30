@@ -20,11 +20,23 @@ internal sealed class Deadline : IDisposable
     {
         if (!_end.Wait(limit))
         {
-            _source.Cancel();
+            Cancel();
             // The function can still use the wait handle of the token.
             _end.Wait();
         }
 
         _source.Dispose();
+    }
+
+    private void Cancel()
+    {
+        try
+        {
+            _source.Cancel();
+        }
+        catch (AggregateException)
+        {
+            // A callback of the function failed; on this thread its error would end the process.
+        }
     }
 }

@@ -9,6 +9,9 @@ internal enum FallbackKind
     InText,
 }
 
+/// <summary>An expression of a key; the full text can have a secret, so it only tells two expressions with the same masked text apart.</summary>
+internal readonly record struct LoggedExpression(string Key, string MaskedText, string FullText);
+
 /// <summary>Logs each expression once; entries wait in memory until there is a log.</summary>
 internal sealed partial class ResolutionLog(ExpressionOptions options)
 {
@@ -46,22 +49,25 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
         }
     }
 
-    public void AddReplaced(string key, string expression, RawValue raw, string? result, TimeSpan? time) => Add(
+    public void AddReplaced(LoggedExpression expression, RawValue raw, string? result, TimeSpan? time) => Add(
         _replaced,
-        key,
         expression,
         logger =>
         {
             // The source is named by code of others, so it is asked only for an entry that is written.
             if (logger.IsEnabled(LogLevel.Debug))
-                LogReplaced(logger, key, expression, ResultText(result), TimeText(time), raw.Source);
+                LogReplaced(logger, expression.Key, expression.MaskedText, ResultText(result), TimeText(time), raw.Source);
         });
 
-    public void AddFallback(string key, string expression, FallbackKind kind, string reason) => Add(
+    public void AddFallback(LoggedExpression expression, FallbackKind kind, string reason) => Add(
         _fallbacks,
-        key,
         expression,
-        logger => LogFallback(logger, key, expression, kind == FallbackKind.InCode ? "in code" : "in the text (??)", reason));
+        logger => LogFallback(
+            logger,
+            expression.Key,
+            expression.MaskedText,
+            kind == FallbackKind.InCode ? "in code" : "in the text (??)",
+            reason));
 
     public void AddSummary()
     {
@@ -74,11 +80,11 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
         Write();
     }
 
-    private void Add(SeenEntries seen, string key, string expression, Action<ILogger> write)
+    private void Add(SeenEntries seen, LoggedExpression expression, Action<ILogger> write)
     {
         lock (_gate)
         {
-            if (seen.Next(key, expression, write) is { } next)
+            if (seen.Next(expression, write) is { } next)
                 _waiting.Enqueue(next);
         }
     }
@@ -147,13 +153,13 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
 
     private sealed class SeenEntries(string kind, int limit)
     {
-        private readonly HashSet<(string Key, string Expression)> _seen = [];
+        private readonly HashSet<(string Key, string FullText)> _seen = [];
         private bool _isLimitTold;
 
         /// <summary>Returns the entry when it is new, and once the entry about the limit.</summary>
-        public Action<ILogger>? Next(string key, string expression, Action<ILogger> entry)
+        public Action<ILogger>? Next(LoggedExpression expression, Action<ILogger> entry)
         {
-            var id = (key.ToUpperInvariant(), expression);
+            var id = (expression.Key.ToUpperInvariant(), expression.FullText);
             if (_isLimitTold || _seen.Contains(id))
                 return null;
             if (_seen.Count < limit)

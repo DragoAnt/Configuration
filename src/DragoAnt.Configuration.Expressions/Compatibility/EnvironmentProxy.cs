@@ -21,10 +21,12 @@ internal sealed class EnvironmentProxy : IWebProxy
     /// <summary>Returns null when no variable names a proxy, so the one of the system counts.</summary>
     public static EnvironmentProxy? Find(Func<string, string?> readVariable)
     {
-        var all = Parse(readVariable("ALL_PROXY"));
-        var http = Parse(readVariable("HTTP_PROXY")) ?? all;
-        var https = Parse(readVariable("HTTPS_PROXY")) ?? all;
+        var all = Read("ALL_PROXY");
+        var http = Read("HTTP_PROXY") ?? all;
+        var https = Read("HTTPS_PROXY") ?? all;
         return http is null && https is null ? null : new(http, https, readVariable("NO_PROXY"));
+
+        Uri? Read(string variable) => Parse(variable, readVariable(variable));
     }
 
     public Uri? GetProxy(Uri destination) =>
@@ -39,14 +41,16 @@ internal sealed class EnvironmentProxy : IWebProxy
         ? host.EndsWith(pattern, StringComparison.OrdinalIgnoreCase) || string.Equals(pattern[1..], host, StringComparison.OrdinalIgnoreCase)
         : string.Equals(pattern, host, StringComparison.OrdinalIgnoreCase);
 
-    private static Uri? Parse(string? text)
+    private static Uri? Parse(string variable, string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
             return null;
         var address = text.Trim();
         return Uri.TryCreate(address.Contains("://", StringComparison.Ordinal) ? address : $"http://{address}", UriKind.Absolute, out var uri)
             ? uri
-            : null;
+            : throw Errors.FailedByAuthor(
+                $"the variable {variable} has no address of a proxy that can be read.",
+                "write it like http://proxy.contoso.com:8080, and a special character of the user or the password as its code, for example %23 for #.");
     }
 
     private static CredentialCache? FindLogins(params Uri?[] proxies)

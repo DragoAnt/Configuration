@@ -1,7 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <HasWeb Condition="'$(TargetFramework)' == 'net10.0' OR '$(TargetFramework)' == 'net11.0'">true</HasWeb>
+    <HasWeb Condition="'$(TargetFramework)' != 'net48'">true</HasWeb>
+    <!-- The test host must have the version of ASP.NET Core; net9.0 runs our build for .NET Standard in a web application. -->
+    <WebTestingVersion>$(MicrosoftVersion)</WebTestingVersion>
+    <WebTestingVersion Condition="'$(TargetFramework)' == 'net9.0'">9.0.23</WebTestingVersion>
     <!-- One run for the build of .NET and one for the build of .NET Standard. -->
     <DefineConstants Condition="'$(TargetFramework)' == 'net9.0' OR '$(TargetFramework)' == 'net11.0'">$(DefineConstants);RUNS_CONTAINERS</DefineConstants>
   </PropertyGroup>
@@ -12,10 +15,12 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(HasWeb)' == 'true'">
-    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="$(MicrosoftVersion)" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="$(WebTestingVersion)" />
     <ProjectReference Include="../TestWeb/TestWeb.csproj" />
     <Compile Remove="Web/SkippedWebTests.cs" />
-    <!-- They test code that only the build for .NET Standard has. -->
+  </ItemGroup>
+  <!-- They test code that only the build for .NET Standard has. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0' OR '$(TargetFramework)' == 'net11.0'">
     <Compile Remove="Compatibility/**" />
   </ItemGroup>
   <ItemGroup Condition="'$(HasWeb)' != 'true'">

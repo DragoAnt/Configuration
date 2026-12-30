@@ -52,6 +52,17 @@ switch (args)
         WriteOnce(string.Concat(Enumerable.Repeat(part, int.Parse(count, CultureInfo.InvariantCulture))));
         return 0;
 
+    case ["bytes", var output, var error, var count]:
+        using (var stream = Console.OpenStandardError())
+            stream.Write(Convert.FromHexString(error));
+        using (var stream = Console.OpenStandardOutput())
+        {
+            stream.Write(Convert.FromHexString(output));
+            stream.Write(Encoding.UTF8.GetBytes(new string('x', int.Parse(count, CultureInfo.InvariantCulture))));
+        }
+
+        return 0;
+
     case ["hold", var part, var count, var processIdFile]:
         WriteOnce(string.Concat(Enumerable.Repeat(part, int.Parse(count, CultureInfo.InvariantCulture))));
         Process.Start(Environment.ProcessPath!, ["sleep", processIdFile]).Dispose();

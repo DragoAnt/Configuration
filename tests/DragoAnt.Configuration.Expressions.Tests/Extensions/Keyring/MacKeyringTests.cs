@@ -54,6 +54,16 @@ public sealed class MacKeyringTests : IDisposable
     }
 
     [Fact]
+    public void A_password_that_is_not_utf8_is_an_error()
+    {
+        _password = new(0, "e974e9\n");
+        _details = new(0, "", "password: 0xE974E9  \"\\351t\\351\"\n");
+
+        _reader.Fail("~{keyring(contoso, Robin Poe) ?? dev}", UseFake).Should()
+            .Contain("the entry is not text in UTF-8").And.NotContain("e974e9").And.NotContain("\uFFFD");
+    }
+
+    [Fact]
     public void One_argument_asks_for_the_name_without_a_user()
     {
         _password = new(0, "c3bc\n");

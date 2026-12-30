@@ -145,11 +145,13 @@ internal sealed class TemplateEvaluator(
 
     private void Log(ExpressionPart part, FunctionEntry? function, Result result, TimeSpan? time, Origin origin)
     {
-        var expression = part.ToMaskedText(origin.Prefix);
+        var expression = new LoggedExpression(
+            origin.ComputingKey ?? origin.Key,
+            part.ToMaskedText(origin.Prefix),
+            origin.Raw.Text!.Substring(part.Position, part.Length));
         if (result.Failure is { } failure)
         {
-            var kind = result.IsFallback ? FallbackKind.InCode : FallbackKind.InText;
-            log.AddFallback(origin.ComputingKey ?? origin.Key, expression, kind, failure.Reason);
+            log.AddFallback(expression, result.IsFallback ? FallbackKind.InCode : FallbackKind.InText, failure.Reason);
             return;
         }
 
@@ -158,7 +160,7 @@ internal sealed class TemplateEvaluator(
             return;
 
         var isPublic = function?.Extension is { HasPublicResults: true } && !result.IsFallback && !HidesArguments(part);
-        log.AddReplaced(origin.Key, expression, origin.Raw, isPublic ? result.Value : null, time);
+        log.AddReplaced(expression, origin.Raw,isPublic ? result.Value : null, time);
     }
 
     // A public function can return its argument, and that can be a secret of another function.

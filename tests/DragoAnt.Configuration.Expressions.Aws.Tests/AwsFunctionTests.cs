@@ -36,12 +36,11 @@ public sealed class AwsFunctionTests
     [InlineData("empty", "")]
     [InlineData("number", "5432")]
     [InlineData("flag", "true")]
-    [InlineData("nothing", "null")]
     [InlineData("object", """{"a": [1]}""")]
     public void A_field_that_is_not_a_text_is_its_json(string field, string expected)
     {
         using var aws = FakeAws.Answers(SecretWith(
-            """{"text":"hunter2","empty":"","number":5432,"flag":true,"nothing":null,"object":{"a": [1]}}"""));
+            """{"text":"hunter2","empty":"","number":5432,"flag":true,"object":{"a": [1]}}"""));
 
         AwsReader.Read($"~{{aws-secret(contoso/db, {field})}}", x => x.ServiceUrl = aws.Url).Should().Be(expected);
     }
@@ -49,9 +48,10 @@ public sealed class AwsFunctionTests
     [Theory]
     [InlineData("password")]
     [InlineData("Text")]
-    public void A_missing_field_has_no_value(string field)
+    [InlineData("nothing")]
+    public void A_field_that_is_missing_or_null_has_no_value(string field)
     {
-        using var aws = FakeAws.Answers(SecretWith("""{"text":"hunter2"}"""));
+        using var aws = FakeAws.Answers(SecretWith("""{"text":"hunter2","nothing":null}"""));
 
         AwsReader.HasNoValue($"aws-secret(contoso/db, {field})", x => x.ServiceUrl = aws.Url);
     }

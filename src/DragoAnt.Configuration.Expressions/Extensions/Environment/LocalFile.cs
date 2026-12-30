@@ -59,16 +59,8 @@ internal static class LocalFile
     }
 
     // GetFullPath with one argument would use the current folder.
-    private static string FullPath(ExpressionContext context, string path)
-    {
-        if (Path.IsPathFullyQualified(path))
-            return path;
-
-        var root = context.RequireContentRoot();
-        return Path.IsPathFullyQualified(root)
-            ? Path.GetFullPath(path, root)
-            : throw context.Fail("the content root is not an absolute path.", "set o.ContentRoot to an absolute path.");
-    }
+    private static string FullPath(ExpressionContext context, string path) =>
+        Path.IsPathFullyQualified(path) ? path : Path.GetFullPath(path, context.RequireExistingContentRoot());
 
     private static byte[] ReadBytes(string file)
     {

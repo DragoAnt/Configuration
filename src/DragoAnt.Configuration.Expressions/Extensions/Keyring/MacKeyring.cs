@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Text.Unicode;
 
 namespace DragoAnt.Configuration.Expressions;
 
@@ -28,9 +29,13 @@ internal static partial class MacKeyring
         var details = CommandRunner.RunWithExitCode(context, command, [.. entry, "-g"]);
         RequireSuccess(context, details);
         var hexadecimal = HexadecimalPassword().Match(details.Error);
-        return hexadecimal.Success
-            ? Encoding.UTF8.GetString(Convert.FromHexString(hexadecimal.Groups[1].Value))
-            : output;
+        if (!hexadecimal.Success)
+            return output;
+
+        var bytes = Convert.FromHexString(hexadecimal.Groups[1].Value);
+        return Utf8.IsValid(bytes) ? Encoding.UTF8.GetString(bytes) : throw context.Fail(
+            "the entry is not text in UTF-8.",
+            "store the password again as text, for example with security add-generic-password.");
     }
 
     private static void RequireSuccess(ExpressionContext context, CommandResult result)

@@ -10,6 +10,7 @@ internal static class CommandRunner
 {
     private static readonly TimeSpan PipeLimit = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan CancellationCheck = TimeSpan.FromMilliseconds(50);
+    private static readonly Encoding StrictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     public static string? Run(ExpressionContext context, string fileName, IEnumerable<string> arguments) =>
         Run(context, fileName, arguments, readsFailure: false) is { ExitCode: 0 } result
@@ -31,15 +32,18 @@ internal static class CommandRunner
         var file = CommandFinder.Find(fileName, Environment.GetEnvironmentVariable("PATH"))
             ?? throw Errors.CommandNotFound(fileName);
 
+        var hasRoot = !string.IsNullOrEmpty(context.ContentRoot);
+        if (hasRoot && !Directory.Exists(context.ContentRoot))
+            throw Errors.ContentRootMissing(context.ContentRoot!);
+
         var start = new ProcessStartInfo(file)
         {
-            WorkingDirectory = string.IsNullOrEmpty(context.ContentRoot) ? Path.GetDirectoryName(file) : context.ContentRoot,
+            WorkingDirectory = hasRoot ? context.ContentRoot : Path.GetDirectoryName(file),
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
         };
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
@@ -47,8 +51,8 @@ internal static class CommandRunner
 
         using var process = Process.Start(start)!;
         process.StandardInput.Close();
-        var output = new PipeReader(process.StandardOutput);
-        var error = new PipeReader(process.StandardError);
+        var output = new PipeReader(process.StandardOutput.BaseStream);
+        var error = new PipeReader(process.StandardError.BaseStream);
         try
         {
             WaitForExit(process, cancellationToken);
@@ -56,7 +60,13 @@ internal static class CommandRunner
                 return new(process.ExitCode, "", "");
 
             WaitForPipes(output, error);
-            return new(process.ExitCode, output.Text, error.Text);
+            return new(process.ExitCode, output.Decode(StrictUtf8), error.Decode(process.StandardError.CurrentEncoding));
+        }
+        catch (DecoderFallbackException)
+        {
+            throw context.Fail(
+                $"the output of the command '{fileName}' is not text in UTF-8.",
+                "store the value as text, or make the command write UTF-8.");
         }
         finally
         {
@@ -109,55 +119,53 @@ internal static class CommandRunner
         private const char ByteOrderMark = '\uFEFF';
 
         private readonly object _gate = new();
-        private StringBuilder? _text = new();
+        private MemoryStream? _collected = new();
 
         // An own thread: a busy thread pool must not cut the output at the limit.
-        public PipeReader(StreamReader reader) => End = Task.Factory.StartNew(
-            () => Read(reader.BaseStream, reader.CurrentEncoding),
+        public PipeReader(Stream stream) => End = Task.Factory.StartNew(
+            () => Read(stream),
             CancellationToken.None,
             TaskCreationOptions.LongRunning,
             TaskScheduler.Default);
 
         public Task End { get; }
 
-        public string Text
+        public string Decode(Encoding encoding)
         {
-            get
+            lock (_gate)
             {
-                lock (_gate)
-                {
-                    var text = _text?.ToString() ?? "";
-                    return text.StartsWith(ByteOrderMark) ? text[1..] : text;
-                }
+                if (_collected is null)
+                    return "";
+
+                var length = (int)_collected.Length;
+                var characters = new char[encoding.GetMaxCharCount(length)];
+                // A child that still writes can be in the middle of a character, so only a closed pipe is read to its last byte.
+                var count = encoding.GetDecoder().GetChars(_collected.GetBuffer(), 0, length, characters, 0, flush: End.IsCompleted);
+                var start = count > 0 && characters[0] == ByteOrderMark ? 1 : 0;
+                return new(characters, start, count - start);
             }
         }
 
         public void StopCollecting()
         {
             lock (_gate)
-                _text = null;
+                _collected = null;
         }
 
-        // Reads bytes: a StreamReader with a full buffer waits for more before it returns what it has.
-        private void Read(Stream stream, Encoding encoding)
+        // Decodes nothing: a wrong byte must not stop the reading, because the command waits when the pipe is full.
+        private void Read(Stream stream)
         {
-            var decoder = encoding.GetDecoder();
             var bytes = new byte[4096];
-            var characters = new char[encoding.GetMaxCharCount(bytes.Length)];
             int count;
-            do
-            {
-                count = stream.Read(bytes, 0, bytes.Length);
-                Append(characters, decoder.GetChars(bytes, 0, count, characters, 0, flush: count == 0));
-            }
-            while (count > 0);
+            while ((count = stream.Read(bytes, 0, bytes.Length)) > 0)
+                Append(bytes, count);
         }
 
-        // Its own method: a local copy of the text in Read would keep it in memory while Read waits.
-        private void Append(char[] characters, int count)
+        // Its own method: a local copy of the stream in Read would keep it in memory while Read waits.
+        private void Append(byte[] bytes, int count)
         {
             lock (_gate)
-                _text?.Append(characters, 0, count);
+                _collected?.Write(bytes, 0, count);
         }
     }
 }

@@ -94,7 +94,7 @@ public sealed class FallbackTests
         _host.Options
             .AddFunc("none", _ => null).AddFallback("none", _ => throw new InvalidDataException("hunter2"))
             .AddFunc("author", _ => null).AddFallback("author", ctx => throw ctx.Fail("it is locked.", "unlock it."));
-        AddContoso(fallbackOnFailure: true, x => x
+        AddContoso(fallbackOnFailure: false, x => x
             .AddFunc("open", _ => throw new TimeoutException())
             .AddFallback("open", _ => throw new InvalidDataException("hunter2")));
 
@@ -105,6 +105,28 @@ public sealed class FallbackTests
         }
 
         _host.Fail("~{author ?? text}").Message.Should().Contain("failed in its fallback: it is locked.").And.Contain("Fix: unlock it.");
+    }
+
+    [Fact]
+    public void After_a_fallback_in_code_that_fails_the_text_counts_when_the_extension_allows_it()
+    {
+        AddContoso(fallbackOnFailure: true, x => x
+            .AddFunc("none", _ => null).AddFallback("none", _ => throw new InvalidDataException())
+            .AddFunc("open", _ => throw new TimeoutException()).AddFallback("open", ctx => throw ctx.Fail("it is locked.", "unlock it.")));
+
+        _host.Evaluate("~{none ?? text} ~{open ?? text}").Should().Be("text text");
+        _host.Fail("~{none}").Message.Should().Contain("failed in its fallback with InvalidDataException");
+        _host.Fail("~{open}").Message.Should().Contain("failed in its fallback: it is locked.");
+    }
+
+    [Fact]
+    public void A_mistake_in_a_fallback_in_code_is_never_replaced()
+    {
+        _host.Values["A"] = "~{own ?? text}";
+        AddContoso(fallbackOnFailure: true, x => x
+            .AddFunc("own", _ => null).AddFallback("own", _ => _host.EvaluateKey("A")));
+
+        _host.FailKey("A").Message.Should().Contain("reads itself");
     }
 
     [Fact]

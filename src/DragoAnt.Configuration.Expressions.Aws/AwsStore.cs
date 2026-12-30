@@ -51,7 +51,7 @@ internal sealed class AwsStore(AwsExtension settings)
             using var json = JsonDocument.Parse(secret);
             if (json.RootElement.ValueKind == JsonValueKind.Object)
             {
-                if (!json.RootElement.TryGetProperty(field, out var value))
+                if (!json.RootElement.TryGetProperty(field, out var value) || value.ValueKind == JsonValueKind.Null)
                     return null;
                 return value.ValueKind == JsonValueKind.String ? value.GetString() : value.GetRawText();
             }

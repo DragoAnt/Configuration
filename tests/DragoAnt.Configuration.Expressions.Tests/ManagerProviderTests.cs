@@ -37,36 +37,54 @@ public sealed class ManagerProviderTests : ProviderTests
     }
 
     [Fact]
-    public void A_second_call_that_must_move_with_a_stream_source_is_an_error_and_changes_nothing()
+    public void A_second_call_after_a_later_source_loads_no_source_again()
     {
-        AddJson("""{"Db":"~{stand}"}""");
+        AddJson("""{"Db":"~{stand}","Plain":"~{stand}"}""");
+        var source = new TestSource("Early", "~{stand}");
+        Builder.Add(source);
         var root = AddStand().Build();
-        AddValue("Later", "x");
-        var sources = Builder.Sources.ToList();
+        root["Set"] = "set-~{stand}";
+        AddValue("Late", "~{stand}-~{next}");
+        AddValue("Plain", "plain");
         var providers = root.Providers.ToList();
-        var configured = false;
-
-        var add = () => Add(_ => configured = true, ExpressionMode.Verify);
-
-        var error = add.Should().Throw<ExpressionException>().Which;
-        error.Keys.Should().BeEmpty();
-        error.Message.Should().Contain("JsonStreamConfigurationSource").And.Contain("Fix: ").And
-            .EndWith("Docs: https://dragoant.github.io/Configuration/errors/#stream-source");
-        configured.Should().BeFalse();
-        Builder.Sources.Should().Equal(sources);
-        root.Providers.Should().Equal(providers);
-        root["Db"].Should().Be("f1");
-    }
-
-    [Fact]
-    public void A_second_call_that_does_not_move_works_with_a_stream_source()
-    {
-        AddJson("""{"Db":"~{stand}-~{next}"}""");
-        AddStand();
 
         Add(o => o.AddFunc("next", _ => "n"));
 
-        Builder.Build()["Db"].Should().Be("f1-n");
+        source.Loads.Should().Be(1);
+        root.Providers.Take(providers.Count).Should().Equal(providers);
+        new[] { "Db", "Early", "Set", "Late", "Plain" }.Select(key => root[key]).Should().Equal("f1", "f1", "set-f1", "f1-n", "plain");
+        Runs.Should().Be(1);
+    }
+
+    [Fact]
+    public void A_second_call_changes_the_mode_of_all_values()
+    {
+        AddValue("Db", "~{stand}");
+        var root = AddStand().Build();
+        AddValue("Late", "~{stand}");
+
+        Add(_ => { }, ExpressionMode.Verify);
+
+        Fail(root, "Db").Message.Should().Contain("is not allowed");
+        Fail(root, "Late").Message.Should().Contain("is not allowed");
+        Runs.Should().Be(0);
+    }
+
+    [Fact]
+    public void A_third_call_reads_the_sources_added_before_it()
+    {
+        AddValue("Db", "~{config(Domain)}");
+        AddValue("Domain", "a");
+        AddStand();
+        AddValue("Domain", "b-~{stand}");
+        Add(_ => { });
+        AddValue("Domain", "c-~{stand}~{{x}");
+
+        var root = Add(_ => { }).Build();
+
+        root["Db"].Should().Be("c-f1~{x}");
+        root["Domain"].Should().Be("c-f1~{x}");
+        root.VerifyExpressions();
     }
 
     [Fact]

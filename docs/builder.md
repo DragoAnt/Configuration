@@ -64,7 +64,7 @@ catch (ExpressionException error)
 
 The expressions work for the sources that are added before them. So call `AddExpressions` once, after the last source.
 
-A second call is allowed. It adds functions and moves the expressions to the end. When a call throws, nothing of it is added.
+A second call is allowed. It adds functions, and the expressions then also work for the sources that were added in between. When a call throws, nothing of it is added.
 
 **Register before other threads read.** Finish all calls before the configuration is used on more than one thread. The list of functions has no lock, so a call at the same time as a read is not safe. Reads on many threads are fine: a function still runs once.
 
@@ -96,8 +96,4 @@ With `ConfigurationBuilder`, a source that is inserted **before** the expression
 
 ## Stream sources
 
-A stream, for example from `AddJsonStream`, can be read only once.
-
-With `ConfigurationManager` a second call that must move the expressions loads every source again. With a stream source this is an [error](errors.md#stream-source), and nothing changes. Add the expressions once, after the last source, or read a file instead.
-
-With `ConfigurationBuilder` a second call works, because the sources are loaded in `Build`.
+A stream, for example from `AddJsonStream`, can be read only once. A second call works with it, because no source is loaded again.

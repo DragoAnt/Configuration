@@ -241,6 +241,33 @@ public sealed class CommandRunnerTests : IDisposable
         Context().RunCommand(Probe.File, "repeat", "€", $"{count}").Should().Be(new string('€', count));
     }
 
+    // With a reader that stops at the wrong byte, the command would wait for ever for a place in the pipe.
+    [Theory]
+    [InlineData("70E9", 0)]
+    [InlineData("E9", 1024 * 1024)]
+    public void Output_that_is_not_utf8_is_an_error(string output, int more)
+    {
+        var run = () => Context().RunCommand(Probe.File, "bytes", output, "", $"{more}");
+
+        run.Should().Throw<ExpressionException>().Which.Message.Should()
+            .Contain("is not text in UTF-8").And.Contain(Probe.Name).And.Contain("Fix: ").And.NotContain("\uFFFD");
+    }
+
+    [Fact]
+    public void An_error_text_that_is_not_utf8_does_not_break_the_output() =>
+        CommandRunner.RunWithExitCode(Context(), Probe.File, ["bytes", "C3BC", "E9", "0"]).Output.Should().Be("ü");
+
+    [Fact]
+    public void A_content_root_that_does_not_exist_is_an_error_with_its_name()
+    {
+        var root = Path.Combine(_temp.Path, "missing");
+
+        var run = () => Context(root).RunCommand(Probe.File, "folder");
+
+        run.Should().Throw<ExpressionException>().Which.Message.Should()
+            .Contain($"the content root '{root}' is not an existing folder").And.Contain("o.ContentRoot").And.EndWith("#content-root");
+    }
+
     [Fact]
     public void A_byte_order_mark_is_not_a_part_of_the_output() =>
         Context().RunCommand(Probe.File, "repeat", "\uFEFFa", "1").Should().Be("a");

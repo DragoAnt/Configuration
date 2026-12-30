@@ -153,7 +153,7 @@ internal static class TemplateParser
                 return Unexpected<ExpressionPart>(start, "'}' is expected.");
 
             _depth--;
-            return new(name, arguments, fallback, format, start);
+            return new(name, arguments, fallback, format, start, _index - start);
         }
 
         private string? ReadName(int start)

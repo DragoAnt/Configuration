@@ -4,11 +4,8 @@ namespace DragoAnt.Configuration.Expressions;
 
 internal static class VaultClient
 {
-    // The token of the context ends a call, so the client needs no time of its own.
-    private static readonly HttpClient Http = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
-    {
-        Timeout = Timeout.InfiniteTimeSpan,
-    };
+    // Lazy: on .NET Framework a wrong proxy variable is an error here, and a static field would hide it in a TypeInitializationException.
+    private static readonly Lazy<HttpClient> Http = new(CreateClient);
 
     public static string? Read(ExpressionContext context, HttpRequestMessage request, string field)
     {
@@ -34,14 +31,21 @@ internal static class VaultClient
         };
     }
 
+    // The token of the context ends a call, so the client needs no time of its own.
+    private static HttpClient CreateClient() => new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+    {
+        Timeout = Timeout.InfiniteTimeSpan,
+    };
+
     private static HttpResponseMessage Send(ExpressionContext context, HttpRequestMessage request)
     {
+        var client = Http.Value;
         try
         {
             // An own thread: Send can wait for a free thread of the pool, also after the token is cancelled.
             return Task.Factory
                 .StartNew(
-                    () => Http.Send(request, context.CancellationToken),
+                    () => client.Send(request, context.CancellationToken),
                     CancellationToken.None,
                     TaskCreationOptions.LongRunning,
                     TaskScheduler.Default)
@@ -81,7 +85,7 @@ internal static class VaultClient
             if (Find(answer.RootElement, "data", JsonValueKind.Object) is { } version
                 && Find(version, "data", JsonValueKind.Object) is { } fields)
             {
-                return !fields.TryGetProperty(field, out var value) ? null
+                return !fields.TryGetProperty(field, out var value) || value.ValueKind == JsonValueKind.Null ? null
                     : value.ValueKind == JsonValueKind.String ? value.GetString()
                     : value.GetRawText();
             }

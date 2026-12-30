@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build:
     name: Build and test
-    uses: DragoAnt/.github/.github/workflows/dotnet-build.yml@main
+    uses: DragoAnt/.github/.github/workflows/dotnet-build.yml@44decdbc15f081481c6154585a30ff8559691cf1 # main
     with:
       version: 0.0.0-ci.${{ github.run_number }}
       dotnet-version: |

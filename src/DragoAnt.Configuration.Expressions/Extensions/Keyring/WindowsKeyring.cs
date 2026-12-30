@@ -45,19 +45,25 @@ internal static class WindowsKeyring
         }
     }
 
-    // Windows does not say how the text was written; the zero bytes of UTF-16 are control characters in UTF-8.
+    // Windows does not say how the text was written, and some programs also store the zero byte that ends a text in C.
     private static string Decode(ExpressionContext context, byte[] blob)
     {
-        if (Utf8.IsValid(blob))
-        {
-            var text = Encoding.UTF8.GetString(blob);
-            if (!text.Any(sign => char.IsControl(sign) && sign is not ('\t' or '\n' or '\r')))
-                return text;
-        }
+        if ((DecodeUtf8(blob) ?? (blob is [.., 0] ? DecodeUtf8([.. blob.Take(blob.Length - 1)]) : null)) is { } text)
+            return text;
 
         return blob.Length % 2 == 0 ? Encoding.Unicode.GetString(blob) : throw context.Fail(
             "the entry has no text that can be read.",
             "store the password again as text, for example in the Windows Credential Manager.");
+    }
+
+    // The zero bytes of UTF-16 are control characters in UTF-8.
+    private static string? DecodeUtf8(byte[] bytes)
+    {
+        if (!Utf8.IsValid(bytes))
+            return null;
+
+        var text = Encoding.UTF8.GetString(bytes);
+        return text.Any(sign => char.IsControl(sign) && sign is not ('\t' or '\n' or '\r')) ? null : text;
     }
 
     [DllImport("advapi32.dll", EntryPoint = "CredReadW", SetLastError = true, CharSet = CharSet.Unicode, ExactSpelling = true)]

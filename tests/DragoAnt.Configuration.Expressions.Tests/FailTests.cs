@@ -26,6 +26,32 @@ public sealed class FailTests
         _host.Fail("~{store}", "B").Message.Should().StartWith("B: ~{store} failed: it is locked.");
     }
 
+    [Fact]
+    public void No_value_and_fail_keep_their_meaning_inside_an_aggregate_exception()
+    {
+        _host.Options
+            .AddFunc("none", ctx => Task.Run(() => Throw(ctx.NoValue())).Result)
+            .AddFunc("nested", ctx => throw new AggregateException(new AggregateException(ctx.NoValue()), ctx.NoValue()))
+            .AddFunc("store", ctx => Task.Run(() => Throw(ctx.Fail("it is locked.", "unlock it."))).Result);
+
+        _host.Evaluate("~{none ?? dev} ~{nested ?? dev}").Should().Be("dev dev");
+        _host.Fail("~{none}").Message.Should().Contain("has no value.");
+        _host.Fail("~{store ?? dev}").Message.Should().Contain("failed: it is locked.").And.Contain("Fix: unlock it.");
+
+        static string Throw(Exception error) => throw error;
+    }
+
+    [Fact]
+    public void Another_failure_beside_no_value_is_still_a_failure()
+    {
+        _host.Options
+            .AddFunc("both", ctx => throw new AggregateException(ctx.NoValue(), new InvalidDataException("hunter2")))
+            .AddFunc("store", ctx => throw new AggregateException(ctx.NoValue(), ctx.Fail("it is locked.", "unlock it.")));
+
+        _host.Fail("~{both ?? dev}").Message.Should().Contain("failed with AggregateException").And.NotContain("hunter2");
+        _host.Fail("~{store ?? dev}").Message.Should().Contain("failed: it is locked.");
+    }
+
     [Theory]
     [InlineData("", "fix")]
     [InlineData("problem", " ")]

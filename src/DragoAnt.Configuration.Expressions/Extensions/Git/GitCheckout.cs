@@ -17,10 +17,7 @@ internal sealed class GitCheckout
 
     private static string? Read(ExpressionContext context, Func<string, string?> read)
     {
-        var root = context.RequireContentRoot();
-        if (!Path.IsPathFullyQualified(root))
-            throw context.Fail("the content root is not an absolute path.", "set o.ContentRoot to an absolute path.");
-
+        var root = context.RequireExistingContentRoot();
         try
         {
             return read(root);

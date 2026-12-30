@@ -31,15 +31,14 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
         if (function.Fallback is { } fallback)
         {
             var (replacement, fallbackFailure) = Invoke(fallback.Invoke, arguments, limit, InFallback);
-            if (fallbackFailure is not null)
-                return new(null, fallbackFailure) { BlocksExtension = blocksExtension };
             if (replacement is not null)
                 return new(replacement, failure) { IsFallback = true, BlocksExtension = blocksExtension };
+            failure = fallbackFailure ?? failure;
         }
 
         return new(null, failure)
         {
-            AllowsTextAfterFailure = function.Extension is { FallbackOnFailure: true },
+            AllowsTextAfterFailure = failure is not { IsMistake: true } && function.Extension is { FallbackOnFailure: true },
             BlocksExtension = blocksExtension,
         };
     }
@@ -57,7 +56,7 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
             token = deadline.Token;
             return (invoke(new(options.ContentRoot, token), arguments), null);
         }
-        catch (NoValueException)
+        catch (Exception error) when (Unwrap(error) is NoValueException)
         {
             return (null, null);
         }
@@ -65,13 +64,13 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
         {
             return (null, Rethrow(mistake));
         }
-        catch (ExpressionException error)
+        catch (Exception error) when (Unwrap(error) is ExpressionException described)
         {
-            return (null, Describe(error, part));
+            return (null, Describe(described, part));
         }
         catch (Exception) when (token.IsCancellationRequested)
         {
-            return (null, new($"took longer than {Errors.Seconds(limit)} s", place => Errors.TookTooLong(place, part, limit))
+            return (null, new($"took longer than {Errors.Seconds(limit)} s{part}", place => Errors.TookTooLong(place, part, limit))
             {
                 IsTimeout = true,
             });
@@ -79,8 +78,19 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
         catch (Exception error)
         {
             var type = error.GetType().Name;
-            return (null, new($"failed with {type}", place => Errors.FunctionFailed(place, part, type)));
+            return (null, new($"failed{part} with {type}", place => Errors.FunctionFailed(place, part, type)));
         }
+    }
+
+    // Task.Result and Task.Wait wrap the exception. "No value" counts only alone: it must not hide the failure of another task.
+    private static Exception Unwrap(Exception error)
+    {
+        if (error is not AggregateException all)
+            return error;
+
+        var inner = all.Flatten().InnerExceptions;
+        return inner.FirstOrDefault(each => each is ExpressionException)
+            ?? (inner.Count > 0 && inner.All(each => each is NoValueException) ? inner[0] : error);
     }
 
     // A function that reads a key on another thread gets the error inside of an AggregateException.
@@ -93,7 +103,7 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
     };
 
     private static Failure Describe(ExpressionException error, string part) => error.Detail is { } detail
-        ? new(ReasonOf(detail), place => Errors.FailedInContext(place, part, detail))
+        ? new($"failed{part}{ReasonOf(detail)}", place => Errors.FailedInContext(place, part, detail))
         : Rethrow(error);
 
     private static Failure Rethrow(ExpressionException error) => new(
@@ -104,6 +114,6 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
     };
 
     private static string ReasonOf(ErrorDetail detail) => detail.IsByAuthor
-        ? $"failed: {detail.Problem.TrimEnd().TrimEnd('.')}"
-        : $"failed, see {Errors.LinkTo(detail.Anchor)}";
+        ? $": {detail.Problem.TrimEnd().TrimEnd('.')}"
+        : $", see {Errors.LinkTo(detail.Anchor)}";
 }

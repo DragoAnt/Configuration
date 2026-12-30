@@ -35,6 +35,14 @@ public class ExpressionContext
     public string RequireContentRoot() =>
         string.IsNullOrEmpty(ContentRoot) ? throw Errors.ContentRootNotSet() : ContentRoot;
 
+    internal string RequireExistingContentRoot()
+    {
+        var root = RequireContentRoot();
+        if (!Path.IsPathFullyQualified(root))
+            throw Fail("the content root is not an absolute path.", "set o.ContentRoot to an absolute path.");
+        return Directory.Exists(root) ? root : throw Errors.ContentRootMissing(root);
+    }
+
     /// <summary>Ends the function without a value, so the fallback is used.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#no-value"/></remarks>
     /// <example><code>throw ctx.NoValue();</code></example>

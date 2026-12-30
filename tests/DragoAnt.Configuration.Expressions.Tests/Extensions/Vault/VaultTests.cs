@@ -4,7 +4,7 @@ public sealed class VaultTests : IDisposable
 {
     private const string Secret = SettingReader<VaultExtension>.Secret;
     private const string Token = $"token-{Secret}";
-    private const string Answer = """{"data":{"data":{"password":"hunter2","port":5432,"on":true,"none":null,"list":[1, "a"]},"metadata":{}}}""";
+    private const string Answer = """{"data":{"data":{"password":"hunter2","port":5432,"on":true,"list":[1, "a"]},"metadata":{}}}""";
 
     private readonly TempFolder _home = new();
     private readonly Dictionary<string, string?> _variables = new() { ["VAULT_TOKEN"] = Token };
@@ -52,7 +52,6 @@ public sealed class VaultTests : IDisposable
     [Theory]
     [InlineData("port", "5432")]
     [InlineData("on", "true")]
-    [InlineData("none", "null")]
     [InlineData("list", """[1, "a"]""")]
     public async Task A_field_that_is_not_a_text_is_given_as_json(string field, string expected)
     {
@@ -65,6 +64,7 @@ public sealed class VaultTests : IDisposable
     [InlineData(404, """{"errors":[]}""")]
     [InlineData(404, """{"data":{"data":null,"metadata":{"custom_metadata":"hunter2"}}}""")]
     [InlineData(200, """{"data":{"data":{"other":"hunter2"}}}""")]
+    [InlineData(200, """{"data":{"data":{"password":null}}}""")]
     public async Task A_missing_secret_or_field_has_no_value(int status, string body)
     {
         await using var server = await FakeVault.Start(status, body);

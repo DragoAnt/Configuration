@@ -67,9 +67,9 @@ A host that is built but never started has no check.
 
 ## Call it a second time
 
-A second call adds functions and moves the expressions to the end again. Sources that were added in between are then replaced too. The environment and the mode are decided again.
+A second call adds functions, and the expressions then also work for the sources that were added in between. The environment and the mode are decided again.
 
-This is an error when a source is a stream, see [Stream sources](builder.md#stream-sources).
+No source is loaded again. Values that you set in code, for example with `builder.Configuration["key"]` or `UseUrls`, stay.
 
 ## A later source
 

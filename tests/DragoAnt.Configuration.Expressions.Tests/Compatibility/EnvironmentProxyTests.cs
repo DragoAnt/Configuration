@@ -1,4 +1,7 @@
 using System.Net;
+#if NETFRAMEWORK
+using Microsoft.Extensions.Configuration;
+#endif
 
 namespace DragoAnt.Configuration.Expressions.Tests;
 
@@ -54,7 +57,6 @@ public sealed class EnvironmentProxyTests
     [Theory]
     [InlineData("NO_PROXY=vault.contoso.com")]
     [InlineData("HTTP_PROXY=")]
-    [InlineData("HTTP_PROXY=http://")]
     public void Without_a_proxy_the_one_of_the_system_counts(string variable)
     {
         var values = new Dictionary<string, string> { [variable.Split('=')[0]] = variable.Split('=')[1] };
@@ -65,7 +67,60 @@ public sealed class EnvironmentProxyTests
 #endif
     }
 
+    [Theory]
+    [InlineData("HTTP_PROXY", "http://")]
+    [InlineData("HTTP_PROXY", "http://robin:hunter2#x@proxy.contoso.com:8080")]
+    [InlineData("HTTPS_PROXY", "http://robin:hunter2#x@proxy.contoso.com:8080")]
+    [InlineData("ALL_PROXY", "proxy.contoso.com:hunter2")]
+    public void A_variable_that_cannot_be_read_is_an_error_with_its_name(string variable, string value)
+    {
+        var find = () => EnvironmentProxy.Find(name => name == variable ? value : null);
+
+        find.Should().Throw<ExpressionException>().Which.Message.Should()
+            .Contain($"the variable {variable} ").And.Contain("Fix: ").And.NotContain("hunter2").And.NotContain("robin");
+    }
+
 #if NETFRAMEWORK
+    [Fact]
+    public void On_dotnet_framework_the_error_of_a_function_names_the_variable()
+    {
+        // The client is made once in an application domain, and other tests have made the one of this domain.
+        var domain = AppDomain.CreateDomain("proxy", null, AppDomain.CurrentDomain.SetupInformation);
+        try
+        {
+            using var variable = new ProcessVariable("HTTPS_PROXY", "http://robin:hunter2#x@proxy.contoso.com:8080");
+
+            domain.DoCallBack(FailInVault);
+
+            ((string)domain.GetData(nameof(FailInVault))).Should()
+                .StartWith("Db: ~{vault(app, password)} failed: the variable HTTPS_PROXY ").And.NotContain("hunter2");
+        }
+        finally
+        {
+            AppDomain.Unload(domain);
+        }
+    }
+
+    private static void FailInVault()
+    {
+        var root = new ConfigurationBuilder()
+            .AddInMemoryCollection([new("Db", "~{vault(app, password)}")])
+            .AddExpressions(ExpressionMode.Expand, o => o.AddExtension<VaultExtension>(vault =>
+            {
+                vault.Address = "https://vault.contoso.example";
+                vault.ReadVariable = name => name == "VAULT_TOKEN" ? "token" : null;
+            }))
+            .Build();
+        try
+        {
+            _ = root["Db"];
+        }
+        catch (ExpressionException error)
+        {
+            AppDomain.CurrentDomain.SetData(nameof(FailInVault), error.Message);
+        }
+    }
+
     [Fact]
     public async Task On_dotnet_framework_a_request_goes_through_the_proxy_of_the_variable()
     {

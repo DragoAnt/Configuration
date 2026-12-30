@@ -103,7 +103,19 @@ public sealed class EnvironmentExtensionTests : IDisposable
 
         var onCurrentDrive = typeof(EnvironmentExtensionTests).Assembly.Location[2..];
         using var values = new LocalValues<EnvironmentExtension>($@"{FindMissingDrive()}\app");
-        values.Read($"~{{file('{onCurrentDrive}') ?? dev}}").Should().Be("dev");
+        values.Fail($"~{{file('{onCurrentDrive}') ?? dev}}").Should().Contain("is not an existing folder");
+    }
+
+    [Fact]
+    public void A_content_root_that_does_not_exist_is_an_error_only_for_a_relative_path()
+    {
+        var file = Write("db.txt", "pwd"u8);
+        var root = Path.Combine(_temp.Path, "missing");
+        using var values = new LocalValues<EnvironmentExtension>(root);
+
+        values.Read($"~{{file('{file}')}}").Should().Be("pwd");
+        values.Fail("~{file(db.txt) ?? dev}").Should()
+            .Contain($"the content root '{root}' is not an existing folder").And.Contain("o.ContentRoot");
     }
 
     [Theory]

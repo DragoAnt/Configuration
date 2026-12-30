@@ -326,8 +326,7 @@ public abstract class ProviderTests : IDisposable
 
         root["A"].Should().Be("f1");
         root["B"].Should().Be("f1-n");
-        root.Providers.OfType<ExpressionConfigurationProvider>().Should().ContainSingle()
-            .Which.Should().BeSameAs(root.Providers.Last());
+        root.Providers.Last().Should().BeOfType<ExpressionConfigurationProvider>();
         Runs.Should().Be(1);
     }
 

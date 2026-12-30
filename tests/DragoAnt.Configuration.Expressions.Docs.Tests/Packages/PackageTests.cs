@@ -1,3 +1,5 @@
+using System.Text;
+using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -5,6 +7,8 @@ namespace DragoAnt.Configuration.Expressions.Docs.Tests;
 
 public sealed class PackageTests(PackedPackages packages) : IClassFixture<PackedPackages>
 {
+    private const string Notices = "THIRD-PARTY-NOTICES.md";
+
     private const string Engine = "DragoAnt.Configuration.Expressions";
     private const string Aws = $"{Engine}.Aws";
     private const string Azure = $"{Engine}.Azure";
@@ -23,7 +27,6 @@ public sealed class PackageTests(PackedPackages packages) : IClassFixture<Packed
     public void The_engine_has_its_comments_the_skill_and_the_notices() => packages.Open(Engine).Files.Should().BeEquivalentTo(
         [
             .. CommonFiles(Engine),
-            "THIRD-PARTY-NOTICES.md",
             .. new[] { "SKILL.md", "examples.md", "stores.md", "errors.md", "testing.md" }
                 .Select(file => $"{Repository.SkillFolder}/{file}"),
         ]);
@@ -31,8 +34,28 @@ public sealed class PackageTests(PackedPackages packages) : IClassFixture<Packed
     [Theory]
     [InlineData(Aws)]
     [InlineData(Azure)]
-    public void An_extension_has_its_comments(string id) =>
+    public void An_extension_has_its_comments_and_the_notices(string id) =>
         packages.Open(id).Files.Should().BeEquivalentTo(CommonFiles(id));
+
+    [Theory]
+    [InlineData(Engine)]
+    [InlineData(Aws)]
+    [InlineData(Azure)]
+    public void The_comments_for_dotnet_standard_are_only_ours_and_the_same_as_for_dotnet(string id)
+    {
+        var standard = Comments(id, StandardFolder);
+        var other = Comments(id, Net10);
+
+        standard.Keys.Should().NotBeEmpty().And.OnlyContain(name => IsOurName(name));
+        standard.Keys.Should().Contain(other.Keys.Where(name => name.StartsWith("T:DragoAnt.", StringComparison.Ordinal)
+            || name.StartsWith("T:Microsoft.Extensions.", StringComparison.Ordinal)));
+        foreach (var name in standard.Keys.Intersect(other.Keys, StringComparer.Ordinal))
+            standard[name].Should().Be(other[name], name);
+    }
+
+    [Fact]
+    public void The_notices_name_the_source_code_that_is_compiled_into_the_packages() =>
+        Encoding.UTF8.GetString(packages.ReadFile(Engine, Notices)).Should().Contain("## dotnet/sourcelink").And.Contain("## Polyfill");
 
     [Theory]
     [InlineData(
@@ -87,11 +110,25 @@ public sealed class PackageTests(PackedPackages packages) : IClassFixture<Packed
         return [.. DocCommentCheck.DescribeApi((IAssemblySymbol)compilation.GetAssemblyOrModuleSymbol(reference)!)];
     }
 
+    private static bool IsOurName(string name) =>
+        name[2..].StartsWith("DragoAnt.", StringComparison.Ordinal)
+        || name[2..].StartsWith("Microsoft.Extensions.", StringComparison.Ordinal);
+
+    private Dictionary<string, string> Comments(string id, string framework)
+    {
+        using var stream = new MemoryStream(packages.ReadFile(id, $"lib/{framework}/{id}.xml"));
+        return XDocument.Load(stream, LoadOptions.PreserveWhitespace).Descendants("member").ToDictionary(
+            member => member.Attribute("name")!.Value,
+            member => member.ToString(SaveOptions.DisableFormatting),
+            StringComparer.Ordinal);
+    }
+
     // The build SDK gives package.readme.md the name readme.md in the package.
     private static IEnumerable<string> CommonFiles(string id) =>
     [
         "readme.md",
         "icon.png",
+        Notices,
         .. new[] { StandardFolder, Net10, Net11 }
             .SelectMany(framework => new[] { $"lib/{framework}/{id}.dll", $"lib/{framework}/{id}.xml" }),
     ];

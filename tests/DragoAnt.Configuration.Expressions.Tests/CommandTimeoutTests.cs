@@ -40,6 +40,19 @@ public sealed class CommandTimeoutTests
     }
 
     [Fact]
+    public void A_callback_that_throws_at_the_timeout_does_not_hide_the_timeout()
+    {
+        _host.Options.CommandTimeout = Short;
+        _host.Options.AddFunc("db", ctx =>
+        {
+            using var stop = ctx.CancellationToken.Register(() => throw new InvalidDataException("hunter2"));
+            return Wait(ctx, TimeSpan.FromSeconds(10));
+        });
+
+        _host.Fail("~{db}").Message.Should().Contain("took longer than 0.05 s").And.NotContain("hunter2");
+    }
+
+    [Fact]
     public void A_timeout_is_kept_for_the_time_of_the_extension()
     {
         AddSlow();
