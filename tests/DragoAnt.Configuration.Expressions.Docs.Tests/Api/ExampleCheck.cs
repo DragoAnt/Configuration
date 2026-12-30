@@ -42,6 +42,7 @@ internal static class ExampleCheck
             protected static ContosoExtension contoso = null!;
             protected static ExpressionContext ctx = null!;
             protected static ExpressionException error = null!;
+            protected static ExpressionMistake mistake = null!;
             protected static IConfiguration configuration = null!;
             protected static IHost host = null!;
             protected static string[] args = [];

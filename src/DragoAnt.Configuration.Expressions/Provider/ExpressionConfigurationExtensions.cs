@@ -32,7 +32,7 @@ public static class ExpressionConfigurationExtensions
     /// Call it after a source that comes later, such as a source of a test. Without an earlier call it is an error. When the call throws,
     /// nothing of it is added: <see href="https://dragoant.github.io/Configuration/builder/#call-it-once-and-last"/>
     /// </remarks>
-    /// <example><code>builder.Configuration.AddExpressions(_ => { });</code></example>
+    /// <example><code>builder.AddExpressions(_ => { });</code></example>
     public static IConfigurationBuilder AddExpressions(this IConfigurationBuilder builder, Action<ExpressionOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(builder);
