@@ -76,7 +76,7 @@ internal sealed class KeyringContainer : IAsyncDisposable
         """
         cat > /tmp/empty.conf <<END
         <busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen>
-        <policy context="default"><allow send_destination="*"/><allow own="*"/></policy></busconfig>
+        <policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>
         END
         dbus-run-session --config-file=/tmp/empty.conf -- secret-tool "$@"
         """,
