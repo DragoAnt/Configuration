@@ -1,0 +1,85 @@
+# Testing
+
+A test puts a plain value over the expression. The function does not run, so the test needs no store and no password:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var runs = 0;
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Password", "~{password}")])
+    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("password", _ => $"real {++runs}"))
+    .AddInMemoryCollection([new("Password", "test")])
+    .Build();
+
+Console.WriteLine(configuration["Password"]);
+// test
+Console.WriteLine(runs);
+// 0
+```
+
+## WebApplicationFactory
+
+`ConfigureAppConfiguration` in a test adds its source after the expressions of the application. So a plain value wins:
+
+<!-- no-run: needs a test project with Microsoft.AspNetCore.Mvc.Testing -->
+```csharp
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
+
+await using var factory = new WebApplicationFactory<Program>()
+    .WithWebHostBuilder(builder => builder
+        .ConfigureAppConfiguration(configuration => configuration
+            .AddInMemoryCollection([new("ConnectionStrings:Main", "Server=test")])));
+using var client = factory.CreateClient();
+
+Console.WriteLine(await client.GetStringAsync("/"));
+```
+
+- The start of the application checks all values. So put a plain value over **every** key with an expression that the test machine cannot replace.
+- An expression in this late source is an [error](errors.md#later-source). Use plain values only.
+- Another way is a test environment: `builder.UseEnvironment("Test")`. The environment is then not local, and an expression that no test value covers stops the start. This finds a forgotten key on every machine.
+
+## A failed start can show the wrong exception
+
+When the start fails, `CreateClient` normally throws the `ExpressionException` with all keys. Sometimes it throws an `ObjectDisposedException` instead: the application ends and disposes its host before the factory asks it for a service. It is a race, so it does not happen every time.
+
+To find the real error:
+
+1. Look in the log of the test. On .NET 10 the host logs the failed start with the `ExpressionException`. **On .NET 8 the host does not log it.**
+2. Run the test again.
+3. Or start the application itself, with `dotnet run`, and read the message in the console.
+
+## Test your own functions
+
+Test a function through a small configuration. The key, the expression and the error are then the same as in the application:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+Console.WriteLine(Read("~{stand(retail)}"));
+// retail-50
+Console.WriteLine(Read("~{stand('') ?? none}"));
+// none
+
+static string? Read(string text) => new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Test", text)])
+    .AddExpressions(ExpressionMode.Expand, o => o.AddContoso())
+    .Build()["Test"];
+
+public static class ContosoExpressions
+{
+    public static ExpressionOptions AddContoso(this ExpressionOptions options) => options
+        .AddFunc("stand", (_, team) => team.Length == 0 ? null : $"{team}-50");
+}
+```
+
+- Two configurations share no result, so tests do not change each other.
+- A test for the Git extension needs a folder with a repository as `o.ContentRoot`. [Add functions to an extension](extensions.md#add-functions-to-an-extension) shows one.
+
+## Check the settings files in CI
+
+`VerifyExpressions()` finds a wrong name or a missing value before the application starts. It runs the functions, so give functions with fixed values in place of the stores.

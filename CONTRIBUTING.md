@@ -1,0 +1,45 @@
+# Contributing
+
+Questions, ideas and small examples are welcome in the [issues](https://github.com/DragoAnt/Configuration/issues). For a larger change, open an issue first.
+
+## Build and test
+
+You need the .NET SDK that [global.json](global.json) names, and the runtimes of .NET 8 and .NET 10. The tests run on both.
+
+```sh
+dotnet build Configuration.slnx
+dotnet test --solution Configuration.slnx
+```
+
+- Some tests start a container. Without Docker they are skipped.
+- Some tests need `git`, and the tests of `kube` need `kubectl`.
+- The tests of a keyring run on their own system: Windows, macOS or Linux.
+- No test needs an account of 1Password, AWS or Azure.
+
+The tests use [xUnit v3](https://xunit.net/docs/getting-started/v3/cmdline) on the [Microsoft Testing Platform](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-intro) and [AwesomeAssertions](https://github.com/AwesomeAssertions/AwesomeAssertions). The build uses [DragoAnt.Build.Sdk](https://github.com/DragoAnt/Build.Sdk).
+
+## Where to look
+
+The engine is in `src/DragoAnt.Configuration.Expressions`.
+
+| You want | Look at |
+| --- | --- |
+| to change the grammar | `Parsing/TemplateParser.cs`, `TemplateParserTests.cs` |
+| to see how a value is replaced | `Evaluation/TemplateEvaluator.cs` |
+| to see how a function is called, with its time limit and its fallback | `Evaluation/FunctionCaller.cs` |
+| to see how long a result is kept | `Evaluation/ResultCache.cs` |
+| to change or add an error | `Errors.cs`, and its section in `docs/errors.md` |
+| to change the registration of names, or a built-in format | `Registration/FunctionRegistry.cs` |
+| to see how the provider answers a read | `Provider/ExpressionConfigurationProvider.cs` |
+| to change the check at the start of the host | `Hosting/ExpressionVerifier.cs` |
+| to change an extension | `Extensions/<Name>/`, with its tests in the same folder of the test project |
+| to change AWS or Azure | `src/DragoAnt.Configuration.Expressions.Aws`, `src/DragoAnt.Configuration.Expressions.Azure` |
+| to change the documentation | `docs/`, and `mkdocs.yml` for the menu |
+
+## Rules
+
+- **Secrets.** An error or a log entry never shows a result, the message of an exception, a fallback, a quoted argument or the text of an unknown function. Add a test for it.
+- **Errors.** Every error text ends with `Fix:` and `Docs:`. The link needs a section in `docs/errors.md`.
+- **Doc comments.** Every public member has one sentence, one example and a link to its section on the site.
+- **Dependencies.** An extension that needs a new package gets its own package. The engine gets no new dependency.
+- **Examples.** A `csharp` block in the documentation is a complete program, and the `// ` lines after `Console.WriteLine` are its output. Use invented names, such as contoso and Robin Poe.

@@ -1,0 +1,103 @@
+# Without a host
+
+`AddExpressions` works with every `IConfigurationBuilder`, for example in a tool or a test:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Database", "retail-~{stand}")])
+    .AddExpressions(ExpressionMode.Expand, o =>
+    {
+        o.ContentRoot = AppContext.BaseDirectory;
+        o.AddFunc("stand", _ => "abc-50");
+    })
+    .Build();
+
+configuration.VerifyExpressions();
+Console.WriteLine(configuration["Database"]);
+// retail-abc-50
+```
+
+What a host does for you, you do here:
+
+| With a host | Without a host |
+| --- | --- |
+| the environment chooses the mode | you pass [`ExpressionMode.Expand` or `ExpressionMode.Verify`](environments.md#modes) |
+| the content root is known | set `o.ContentRoot` when you use Git or a relative path |
+| all values are checked at the start | call `VerifyExpressions()` |
+| the log is the log of the host | set [`o.LoggerFactory`](logging.md#without-a-host) |
+
+## Verify
+
+`VerifyExpressions()` reads all values once and throws one error with every wrong key:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("A", "~{none}"), new("B", "~{stand}"), new("C", "~{none}")])
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .AddFunc("stand", _ => "abc-50")
+        .AddFunc("none", _ => null))
+    .Build();
+
+try
+{
+    configuration.VerifyExpressions();
+}
+catch (ExpressionException error)
+{
+    Console.WriteLine(string.Join(", ", error.Keys));
+    // A, C
+}
+```
+
+- Without this call, a mistake is an error only when its key is read.
+- Call it on the root, not on a section.
+- It runs the functions of all values.
+- The section `Presets` at the top level is not checked.
+
+## Call it once and last
+
+The expressions work for the sources that are added before them. So call `AddExpressions` once, after the last source.
+
+A second call is allowed. It adds functions and moves the expressions to the end. When a call throws, nothing of it is added.
+
+**Register before other threads read.** Finish all calls before the configuration is used on more than one thread. The list of functions has no lock, so a call at the same time as a read is not safe. Reads on many threads are fine: a function still runs once.
+
+## Sources that come later
+
+A source that is added after the expressions is not replaced:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Plain", "~{stand}"), new("Raw", "x")])
+    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => "abc-50"))
+    .AddInMemoryCollection([new("Plain", "from a test"), new("Raw", "~{stand}")])
+    .Build();
+
+Console.WriteLine(configuration["Plain"]);
+// from a test
+Console.WriteLine(configuration["Raw"]);
+// ~{stand}
+```
+
+- A later **plain value** wins, and the function does not run. That is useful in a test.
+- A later **expression** comes back as raw text. The start of a host and `VerifyExpressions()` report it as an [error](errors.md#later-source). Without one of them nobody does.
+- `config(...)` and a later value for its key: `ConfigurationManager` and the builders that use it (`WebApplication.CreateBuilder`, `Host.CreateApplicationBuilder`) read the later value. `ConfigurationBuilder` and `Host.CreateDefaultBuilder` read the earlier one, and the check reports an [error](errors.md#later-override).
+
+With `ConfigurationBuilder`, a source that is inserted **before** the expressions after the call is an [error](errors.md#source-added-later) in `Build`. Call `AddExpressions` again after you insert it.
+
+## Stream sources
+
+A stream, for example from `AddJsonStream`, can be read only once.
+
+With `ConfigurationManager` a second call that must move the expressions loads every source again. With a stream source this is an [error](errors.md#stream-source), and nothing changes. Add the expressions once, after the last source, or read a file instead.
+
+With `ConfigurationBuilder` a second call works, because the sources are loaded in `Build`.
