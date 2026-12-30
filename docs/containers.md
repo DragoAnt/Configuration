@@ -79,6 +79,12 @@ A container has no repository, and CI often checks out a commit without a branch
 
 The variable is only for the branch. `~{worktree}` has no value without a repository, and `~{port(5000)}` gives `5000`.
 
+**A mounted folder of a worktree is different.** Its `.git` is a file with a path on your machine, and the container does not have this path. So `~{branch}`, `~{worktree}` and `~{port(5000)}` are the error "the .git file points to a folder that is not a repository", and `git worktree repair` does not help. Do this:
+
+- For the branch, set `DA_EXPRESSIONS_GIT_BRANCH`.
+- For the worktree and the port, put a plain value over the key, for example with `-e Urls=http://localhost:5000`.
+- Or, on Linux and macOS, also mount the `.git` folder of the main checkout, with the same path as on your machine: `-v /home/me/retail/.git:/home/me/retail/.git:ro`. Then all three work.
+
 ## CI
 
 - **Tests that do not need the real value:** put a plain value over it. The function does not run. [Testing](testing.md) shows how.

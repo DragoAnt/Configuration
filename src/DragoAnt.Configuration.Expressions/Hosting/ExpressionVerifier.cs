@@ -101,7 +101,10 @@ internal sealed class ExpressionVerifier
                 _errors.Add(Errors.LaterOverride(key, later.Source));
         }
 
-        foreach (var read in _expressions.ComputedReads.OrderBy(read => read.Key, ConfigurationKeyComparer.Instance))
+        // A computed key can compute another one; the key that computed the first has the same read.
+        var reads = _expressions.ComputedReads;
+        var computed = new HashSet<string>(reads.Select(read => read.ComputedKey), StringComparer.OrdinalIgnoreCase);
+        foreach (var read in reads.Where(read => !computed.Contains(read.Key)).OrderBy(read => read.Key, ConfigurationKeyComparer.Instance))
         {
             if (TryGetLater(read.ComputedKey, out var later))
                 _errors.Add(Errors.ComputedLaterOverride(new(read.Key, later.Source, read.Expression)));

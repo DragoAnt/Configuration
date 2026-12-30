@@ -72,9 +72,20 @@ switch (args)
         Process.Start(Environment.ProcessPath!, ["pour", processIdFile]).Dispose();
         return int.Parse(code, CultureInfo.InvariantCulture);
 
+    case ["fill", var name, var count, var processIdFile]:
+        WriteProcessId(processIdFile);
+        var megabyte = CreateMegabyte();
+        using (var stream = name == "error" ? Console.OpenStandardError() : Console.OpenStandardOutput())
+        {
+            for (var i = 0; i < int.Parse(count, CultureInfo.InvariantCulture); i++)
+                stream.Write(megabyte);
+        }
+
+        Thread.Sleep(TimeSpan.FromMinutes(1));
+        return 0;
+
     case ["pour", var processIdFile]:
-        var block = new byte[1024 * 1024];
-        Array.Fill(block, (byte)'x');
+        var block = CreateMegabyte();
         using (var output = Console.OpenStandardOutput())
         using (var error = Console.OpenStandardError())
         {
@@ -93,9 +104,19 @@ switch (args)
 
 static int Sleep(string processIdFile)
 {
-    File.WriteAllText(processIdFile, Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+    WriteProcessId(processIdFile);
     Thread.Sleep(TimeSpan.FromMinutes(1));
     return 0;
+}
+
+static void WriteProcessId(string file) =>
+    File.WriteAllText(file, Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+
+static byte[] CreateMegabyte()
+{
+    var bytes = new byte[1024 * 1024];
+    Array.Fill(bytes, (byte)'x');
+    return bytes;
 }
 
 // Console.Write splits the text; the tests need one write.

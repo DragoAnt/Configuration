@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace DragoAnt.Configuration.Expressions.Tests;
 
 public sealed class VaultTests : IDisposable
@@ -12,6 +14,18 @@ public sealed class VaultTests : IDisposable
     public VaultTests() => _variables["HOME"] = _home.Path;
 
     public void Dispose() => _home.Dispose();
+
+    [Fact]
+    public async Task An_answer_of_4_megabytes_is_the_largest()
+    {
+        const int limit = 4 * 1024 * 1024;
+        await using var server = await FakeVault.Start(200, Answer.PadRight(limit));
+        await using var endless = await FakeVault.StartWithoutEnd(Answer.PadRight(limit + 1));
+
+        Reader(server.Address).Read("~{vault(app, password)}").Should().Be(Secret);
+        Reader(endless.Address, vault => vault.CommandTimeout = TimeSpan.FromSeconds(15))
+            .Fail("~{vault(app, password)}").Should().Contain("larger than 4 MB");
+    }
 
     [Fact]
     public async Task A_field_of_a_secret_is_read()
@@ -136,9 +150,13 @@ public sealed class VaultTests : IDisposable
     public async Task A_slow_answer_ends_with_the_time_of_the_extension()
     {
         await using var server = await FakeVault.StartWithoutEnd("""{"data":"hunter2""");
+        var time = Stopwatch.StartNew();
 
         Reader(server.Address, vault => vault.CommandTimeout = TimeSpan.FromMilliseconds(500))
             .Fail("~{vault(app, password)}").Should().Contain("took longer than 0.5 s");
+
+        // The server holds the connection open for a minute.
+        time.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
     }
 
     [Theory]

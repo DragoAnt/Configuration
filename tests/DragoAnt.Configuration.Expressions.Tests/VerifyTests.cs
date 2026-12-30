@@ -124,6 +124,21 @@ public sealed class VerifyTests
     }
 
     [Fact]
+    public void A_computed_key_that_computes_another_key_is_not_shown()
+    {
+        var builder = new ConfigurationBuilder();
+        builder.AddInMemoryCollection([new("A", "~{config(~{first})}"), new("hunter2", "~{config(~{second})}"), new("T", "x")]);
+        builder.AddExpressions(ExpressionMode.Expand, o => o.AddFunc("first", _ => "hunter2").AddFunc("second", _ => "T"));
+        builder.AddInMemoryCollection([new("T", "y")]);
+
+        var error = Fail(builder.Build());
+
+        error.Keys.Should().Equal("A");
+        error.Message.Should().StartWith("A: ").And.Contain("also has a value").And.EndWith("#later-override").And
+            .NotContain("hunter2").And.NotContain(Environment.NewLine);
+    }
+
+    [Fact]
     public void Expressions_inside_a_chained_configuration_do_not_count()
     {
         var inner = Add(new ConfigurationBuilder(), ("Db", "~{stand}")).Build();

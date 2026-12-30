@@ -40,6 +40,10 @@ The environment is not in the local list, so expressions are not replaced. The u
 
 Two keys read each other with `config(...)`. The error shows the path, `A -> B -> A`. **Fix:** give one of them a value that does not read the other.
 
+### config-chain
+
+More than 100 keys read each other in a row with `config(...)`. The error shows the first key and the key where it stopped, and `??` does not replace it. **Fix:** write the value into a key that is nearer to the start, or let the keys read one common key.
+
 ### computed-key
 
 `config(~{...})` reads a key that a function gave, and the value of that key is wrong. The key is not shown, because it can be a secret. **Fix:** read that key directly to see its own error.

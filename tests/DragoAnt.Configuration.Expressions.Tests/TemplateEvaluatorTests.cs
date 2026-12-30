@@ -303,6 +303,29 @@ public sealed class TemplateEvaluatorTests
     }
 
     [Fact]
+    public void A_chain_of_config_can_have_100_keys()
+    {
+        AddChain(100);
+
+        _host.EvaluateKey("K1").Should().Be("end");
+    }
+
+    [Fact]
+    public void A_longer_chain_of_config_is_an_error_that_no_fallback_hides()
+    {
+        AddChain(101);
+        _host.Options.AddFunc("read", _ => _host.EvaluateKey("K1")).AddFallback("read", _ => "x");
+
+        foreach (var error in new[] { _host.FailKey("K1"), _host.Fail("~{read ?? y}") })
+        {
+            error.Keys.Should().ContainSingle();
+            error.Message.Should().Contain("more than 100 keys").And.Contain("Fix: ").And.EndWith("#config-chain");
+        }
+
+        _host.FailKey("K1").Message.Should().StartWith("K100: ").And.Contain("starts at 'K1'");
+    }
+
+    [Fact]
     public void Verify_reports_an_expression_and_runs_nothing()
     {
         var runs = 0;
@@ -344,5 +367,12 @@ public sealed class TemplateEvaluatorTests
         _host.Settings = new(ExpressionMode.Verify, "Production");
 
         _host.Evaluate(text).Should().Be(expected);
+    }
+
+    private void AddChain(int keys)
+    {
+        for (var i = 1; i < keys; i++)
+            _host.Values[$"K{i}"] = $"~{{config(K{i + 1}) ?? x}}";
+        _host.Values[$"K{keys}"] = "end";
     }
 }

@@ -18,6 +18,9 @@ internal sealed class TemplateEvaluator(
     IRawValues values,
     Func<EvaluationSettings> settings)
 {
+    // Each key takes a part of the stack, and nobody can catch an overflow.
+    private const int LongestChain = 100;
+
     // A function can read another configuration on the same thread, so each key has its evaluator.
     [ThreadStatic]
     private static List<(TemplateEvaluator Evaluator, string Key)>? _reading;
@@ -175,10 +178,11 @@ internal sealed class TemplateEvaluator(
             return ReadKey(key, origin, null);
         }
 
-        _computedReads.TryAdd(new(key, origin.Key, part.ToMaskedText(origin.Prefix)), true);
+        var computingKey = origin.ComputingKey ?? origin.Key;
+        _computedReads.TryAdd(new(key, computingKey, part.ToMaskedText(origin.Prefix)), true);
         try
         {
-            return ReadKey(key, origin, origin.ComputingKey ?? origin.Key);
+            return ReadKey(key, origin, computingKey);
         }
         catch (ExpressionException error)
         {
@@ -192,6 +196,8 @@ internal sealed class TemplateEvaluator(
         var start = path.FindLastIndex(read => string.Equals(read, key, StringComparison.OrdinalIgnoreCase));
         if (start >= 0)
             throw Errors.Cycle(origin.Key, origin.Source, path.Skip(start).Append(path[start]));
+        if (path.Count >= LongestChain)
+            throw Errors.ChainTooLong(origin.Key, origin.Source, path[0], LongestChain);
 
         var raw = values.ReadFinal(key);
         return raw.Text is null ? null : Evaluate(key, raw, computingKey);

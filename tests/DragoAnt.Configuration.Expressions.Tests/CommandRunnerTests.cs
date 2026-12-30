@@ -9,6 +9,8 @@ namespace DragoAnt.Configuration.Expressions.Tests;
 
 public sealed class CommandRunnerTests : IDisposable
 {
+    private const int OutputLimit = 16 * 1024 * 1024;
+
     private readonly TempFolder _temp = new();
 
     public void Dispose() => _temp.Dispose();
@@ -104,6 +106,34 @@ public sealed class CommandRunnerTests : IDisposable
     }
 
     [Fact]
+    public void An_output_of_16_megabytes_is_the_largest()
+    {
+        Context().RunCommand(Probe.File, "repeat", "x", $"{OutputLimit}")!.Length.Should().Be(OutputLimit);
+
+        var run = () => Context().RunCommand(Probe.File, "repeat", "x", $"{OutputLimit + 1}");
+
+        run.Should().Throw<ExpressionException>().Which.Message.Should()
+            .Contain($"'{Probe.File}' wrote more than 16 MB").And.Contain("Fix: ");
+    }
+
+    [Theory]
+    [InlineData("output")]
+    [InlineData("error")]
+    public async Task A_command_that_writes_too_much_is_stopped(string stream)
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        var file = Path.Combine(_temp.Path, "id.txt");
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        source.CancelAfter(TimeSpan.FromSeconds(15));
+
+        // The command sleeps for 60 s after 17 MB.
+        var run = () => CommandRunner.RunWithExitCode(new(null, source.Token), Probe.File, ["fill", stream, "17", file]);
+
+        run.Should().Throw<ExpressionException>().Which.Message.Should().Contain("wrote more than 16 MB");
+        await Probe.WaitForEnd(await Probe.ReadProcessId(file, cancellation), cancellation);
+    }
+
+    [Fact]
     public void The_command_runs_in_the_content_root() =>
         Context(_temp.Path).RunCommand(Probe.File, "folder").Should().EndWith(Path.GetFileName(_temp.Path));
 
@@ -124,6 +154,18 @@ public sealed class CommandRunnerTests : IDisposable
         var error = run.Should().Throw<ExpressionException>().Which;
         error.Keys.Should().BeEmpty();
         error.Message.Should().Contain($"'{name}'").And.Contain("Fix: ").And.Contain("Docs: ");
+    }
+
+    [Fact]
+    public void A_file_that_cannot_be_started_is_an_error_with_the_command_and_the_file()
+    {
+        var name = Path.Combine(_temp.Path, "contoso");
+        var file = _temp.Add(OperatingSystem.IsWindows() ? "contoso.exe" : "contoso");
+
+        var run = () => Context().RunCommand(name);
+
+        run.Should().Throw<ExpressionException>().Which.Message.Should()
+            .Contain($"the command '{name}' cannot be started").And.Contain($"'{file}'").And.Contain("Fix: ");
     }
 
     [Fact]
@@ -215,7 +257,17 @@ public sealed class CommandRunnerTests : IDisposable
             await Probe.Stop(id, cancellation);
         }
 
-        void Run() => Context().RunCommand(Probe.File, "flood", exitCode, file);
+        void Run()
+        {
+            try
+            {
+                Context().RunCommand(Probe.File, "flood", exitCode, file);
+            }
+            catch (ExpressionException error) when (error.Message.Contains("wrote more than 16 MB"))
+            {
+                // A fast child reaches the limit while the runner still waits for the pipes.
+            }
+        }
     }
 
     [Fact]
@@ -266,6 +318,15 @@ public sealed class CommandRunnerTests : IDisposable
 
         run.Should().Throw<ExpressionException>().Which.Message.Should()
             .Contain($"the content root '{root}' is not an existing folder").And.Contain("o.ContentRoot").And.EndWith("#content-root");
+    }
+
+    [Fact]
+    public void A_relative_content_root_is_an_error()
+    {
+        var run = () => Context(".").RunCommand(Probe.File, "folder");
+
+        run.Should().Throw<ExpressionException>().Which.Message.Should()
+            .Contain("the content root is not an absolute path").And.Contain("o.ContentRoot");
     }
 
     [Fact]

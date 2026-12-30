@@ -164,6 +164,14 @@ internal static class Errors
         "cycle",
         isMistake: true);
 
+    public static ExpressionException ChainTooLong(string key, string source, string firstKey, int limit) => InValue(
+        key,
+        source,
+        $"the chain of config() that starts at '{firstKey}' has more than {limit} keys.",
+        "write the value into a key that is nearer to the start of the chain.",
+        "config-chain",
+        isMistake: true);
+
     public static ExpressionException NotLocal(ErrorPlace place, string? environment, IEnumerable<string> local) =>
         environment is null
             ? InExpression(

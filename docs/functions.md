@@ -204,7 +204,7 @@ o.AddExtension<OnePasswordExtension>(op => op.CommandTimeout = TimeSpan.FromMinu
 - The timeout cancels `ctx.CancellationToken`. Pass the token to everything that waits. A function that ignores the token is not stopped.
 - `ctx.RunCommand` uses the token: at the timeout it stops the command and its child processes.
 - A fallback in code gets the same time again.
-- After a timeout, the other functions of the same extension are not called for as long as the timeout is. So you do not wait 30 seconds for each password. Functions of `o.AddFunc` do not block each other.
+- After a timeout, the other functions of the same extension are not called for as long as the timeout is. So you do not wait 30 seconds for each password. Functions of `o.AddFunc` do not block each other. But one such function blocks itself: after a timeout of `~{slow(a)}`, `~{slow(b)}` is not called for the same time either.
 - The timeout is also the time that a failure is kept. After it, the next read tries again.
 
 ## Commands
@@ -233,10 +233,12 @@ Console.WriteLine(configuration["Author"]);
 | exit code 0 | the output without its last line break |
 | another exit code | `null`, so the function has no value |
 | the command is not found | an [error](errors.md#command-not-found) |
-| the content root does not exist | an [error](errors.md#content-root) |
+| the command is found but cannot be started, for example because this user may not execute it | an error with the command and its file; the next folder in `PATH` is not tried |
+| the command writes more than 16 MB, as its output or as its error text | an error, and the command is stopped |
+| the content root does not exist, or is not an absolute path | an [error](errors.md#content-root) |
 
 - There is no shell. Each argument reaches the program as it is, and `|` or `%PATH%` has no special meaning.
-- The program cannot ask in the terminal: its input is closed.
+- The program cannot ask in the terminal: its input is closed. On .NET Framework with a UTF-8 console, the program first gets a byte order mark, 3 bytes, as its input.
 - It runs in the [content root](environments.md#content-root). Without one, it runs in its own folder.
 - Only absolute folders in `PATH` are searched, not the current folder and not the folder of the application. You can also give an absolute path.
 - A `.cmd` or `.bat` file is not started. On Windows, use the `.exe` or `.com` file.

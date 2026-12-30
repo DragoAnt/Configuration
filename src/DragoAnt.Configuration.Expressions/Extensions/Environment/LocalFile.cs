@@ -15,6 +15,9 @@ internal static class LocalFile
         new UnicodeEncoding(bigEndian: true, byteOrderMark: true, throwOnInvalidBytes: true),
     ];
 
+    // Windows: the server or the share is not there (51, 53, 67, 1203), the connection fails (59, 64, 121, 1231, 1232), the name is wrong (123, 161).
+    private static readonly int[] PathErrors = [51, 53, 59, 64, 67, 121, 123, 161, 1203, 1231, 1232];
+
     public static string? Read(ExpressionContext context, string path)
     {
         var file = FullPath(context, path);
@@ -49,9 +52,14 @@ internal static class LocalFile
         {
             return null;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception error) when (IsWrongPath(error))
         {
-            // The last two are for names that .NET Framework refuses, like "a|b" and the path of a pipe.
+            throw context.Fail(
+                "the file cannot be read, because its path is wrong or cannot be reached.",
+                "correct the path; for a network path, check the names of the server and the share, and the network.");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
             throw context.Fail(
                 "the file cannot be read.",
                 "give this user the right to read it (icacls on Windows, chmod on Linux and macOS), or close the program that locks it.");
@@ -68,6 +76,11 @@ internal static class LocalFile
         var bytes = new byte[SizeLimit + 1];
         return bytes.AsSpan(0, stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false)).ToArray();
     }
+
+    // .NET Framework has the first two for names like "a|b" and for the path of a pipe.
+    private static bool IsWrongPath(Exception error) =>
+        error is ArgumentException or NotSupportedException or PathTooLongException
+        || (error is IOException && OperatingSystem.IsWindows() && PathErrors.Contains(error.HResult & 0xFFFF));
 
     // For a path like "db.txt/x" the systems have different errors.
     private static bool IsBelowFile(string path)

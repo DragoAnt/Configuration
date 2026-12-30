@@ -3,15 +3,19 @@ namespace DragoAnt.Configuration.Expressions;
 internal static class HttpCompatibility
 {
     /// <summary>The method of .NET, which needs no thread of the pool; .NET Framework does not have it.</summary>
-    internal static Func<HttpClient, HttpRequestMessage, CancellationToken, HttpResponseMessage>? SendOfRuntime { get; } =
-        typeof(HttpClient).GetMethod("Send", [typeof(HttpRequestMessage), typeof(CancellationToken)])
-            ?.CreateDelegate(typeof(Func<HttpClient, HttpRequestMessage, CancellationToken, HttpResponseMessage>))
-            as Func<HttpClient, HttpRequestMessage, CancellationToken, HttpResponseMessage>;
+    internal static Func<HttpClient, HttpRequestMessage, HttpCompletionOption, CancellationToken, HttpResponseMessage>? SendOfRuntime { get; } =
+        typeof(HttpClient).GetMethod("Send", [typeof(HttpRequestMessage), typeof(HttpCompletionOption), typeof(CancellationToken)])
+            ?.CreateDelegate(typeof(Func<HttpClient, HttpRequestMessage, HttpCompletionOption, CancellationToken, HttpResponseMessage>))
+            as Func<HttpClient, HttpRequestMessage, HttpCompletionOption, CancellationToken, HttpResponseMessage>;
 
-    public static HttpResponseMessage Send(this HttpClient client, HttpRequestMessage request, CancellationToken cancellationToken) =>
+    public static HttpResponseMessage Send(
+        this HttpClient client,
+        HttpRequestMessage request,
+        HttpCompletionOption option,
+        CancellationToken cancellationToken) =>
         SendOfRuntime is { } send
-            ? send(client, request, cancellationToken)
-            : client.SendAsync(request, cancellationToken).GetAwaiter().GetResult();
+            ? send(client, request, option, cancellationToken)
+            : client.SendAsync(request, option, cancellationToken).GetAwaiter().GetResult();
 }
 
 /// <summary>The handler of the runtime with the proxy rules of .NET.</summary>

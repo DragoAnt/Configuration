@@ -239,6 +239,16 @@ Two or more keys read each other with `config(...)`. The path starts and ends wi
 
 **Or:** move the common part to a new key, and read it from both.
 
+## Config chain
+
+`K100: the chain of config() that starts at 'K1' has more than 100 keys.`
+
+A key reads another key with `config(...)`, that key reads the next one, and so on. The error has the key where the library stopped, and the first key of the chain. A fallback does not hide this mistake.
+
+**Fix:** write the value into a key that is nearer to the start of the chain.
+
+**Or:** let the keys read one common key, not each other.
+
 ## Not local
 
 `Database: ~{stand} is not allowed in the environment 'Production'. Local environments: Development.`

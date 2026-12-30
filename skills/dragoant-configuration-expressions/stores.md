@@ -111,6 +111,7 @@ It reads the key-value engine of version 2.
 | status 404, but not that the secret is missing | correct `Address`, `Mount` or `Namespace` |
 | not from a key-value engine of version 2 | correct `Address` or `Mount`: something else answers there |
 | the Vault server cannot be reached | check the address, the network and the certificate |
+| the answer of the Vault server is larger than 4 MB | check the address; a secret must have only small values |
 
 More: [Vault](https://dragoant.github.io/Configuration/vault/).
 
@@ -232,6 +233,7 @@ No setup. `~{env(NAME)}` reads a variable of the process, `~{file(path)}` a text
 | has no value | the variable or the file does not exist; an IDE that was open before does not see a new variable |
 | the content root is not set | set `o.ContentRoot`, or use an absolute path |
 | the path is a folder, the file is larger than 1 MB, the file is not text | correct the path or save the file as UTF-8 |
+| its path is wrong or cannot be reached | correct the path; for a network path check the server and the share |
 
 Keep a file with a password out of the repository. More: [Environment](https://dragoant.github.io/Configuration/environment/).
 

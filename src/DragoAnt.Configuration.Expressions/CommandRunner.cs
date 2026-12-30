@@ -9,7 +9,7 @@ internal sealed record CommandResult(int ExitCode, string Output, string Error);
 internal static class CommandRunner
 {
     private static readonly TimeSpan PipeLimit = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan CancellationCheck = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan CheckInterval = TimeSpan.FromMilliseconds(50);
     private static readonly Encoding StrictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     public static string? Run(ExpressionContext context, string fileName, IEnumerable<string> arguments) =>
@@ -32,13 +32,11 @@ internal static class CommandRunner
         var file = CommandFinder.Find(fileName, Environment.GetEnvironmentVariable("PATH"))
             ?? throw Errors.CommandNotFound(fileName);
 
-        var hasRoot = !string.IsNullOrEmpty(context.ContentRoot);
-        if (hasRoot && !Directory.Exists(context.ContentRoot))
-            throw Errors.ContentRootMissing(context.ContentRoot!);
-
         var start = new ProcessStartInfo(file)
         {
-            WorkingDirectory = hasRoot ? context.ContentRoot : Path.GetDirectoryName(file),
+            WorkingDirectory = string.IsNullOrEmpty(context.ContentRoot)
+                ? Path.GetDirectoryName(file)
+                : context.RequireExistingContentRoot(),
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardInput = true,
@@ -49,18 +47,26 @@ internal static class CommandRunner
             start.ArgumentList.Add(argument);
         start.Isolate();
 
-        using var process = Process.Start(start)!;
+        using var process = Start(context, fileName, start);
         process.StandardInput.Close();
         var output = new PipeReader(process.StandardOutput.BaseStream);
         var error = new PipeReader(process.StandardError.BaseStream);
         try
         {
-            WaitForExit(process, cancellationToken);
+            WaitForExit(process, CheckSize, cancellationToken);
+            CheckSize();
             if (process.ExitCode != 0 && !readsFailure)
                 return new(process.ExitCode, "", "");
 
             WaitForPipes(output, error);
-            return new(process.ExitCode, output.Decode(StrictUtf8), error.Decode(process.StandardError.CurrentEncoding));
+            var result = new CommandResult(
+                process.ExitCode,
+                output.Decode(StrictUtf8),
+                error.Decode(process.StandardError.CurrentEncoding));
+
+            // Last: a child that still writes can reach the limit at any time, and then the text is empty.
+            CheckSize();
+            return result;
         }
         catch (DecoderFallbackException)
         {
@@ -74,18 +80,44 @@ internal static class CommandRunner
             output.StopCollecting();
             error.StopCollecting();
         }
+
+        void CheckSize()
+        {
+            if (output.IsTooLarge || error.IsTooLarge)
+                throw context.Fail($"the command '{fileName}' wrote more than 16 MB.", "make the command write only the value.");
+        }
+    }
+
+    private static Process Start(ExpressionContext context, string fileName, ProcessStartInfo start)
+    {
+        try
+        {
+            return Process.Start(start)!;
+        }
+        catch (Win32Exception)
+        {
+            throw context.Fail(
+                $"the command '{fileName}' cannot be started.",
+                $"check that '{start.FileName}' is a program for this system, and that this user may execute it and open the folder it runs in; "
+                + "to use another program with this name, put its folder before this one in PATH.");
+        }
     }
 
     // Not WaitForExitAsync: it needs a free thread of the pool to end.
-    private static void WaitForExit(Process process, CancellationToken cancellationToken)
+    private static void WaitForExit(Process process, Action check, CancellationToken cancellationToken)
     {
-        while (!process.WaitForExit(CancellationCheck))
+        try
         {
-            if (!cancellationToken.IsCancellationRequested)
-                continue;
-
+            while (!process.WaitForExit(CheckInterval))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                check();
+            }
+        }
+        catch (Exception error) when (error is OperationCanceledException or ExpressionException)
+        {
             Stop(process);
-            throw new OperationCanceledException(cancellationToken);
+            throw;
         }
     }
 
@@ -117,9 +149,11 @@ internal static class CommandRunner
     private sealed class PipeReader
     {
         private const char ByteOrderMark = '\uFEFF';
+        private const int SizeLimit = 16 * 1024 * 1024;
 
         private readonly object _gate = new();
         private MemoryStream? _collected = new();
+        private volatile bool _isTooLarge;
 
         // An own thread: a busy thread pool must not cut the output at the limit.
         public PipeReader(Stream stream) => End = Task.Factory.StartNew(
@@ -129,6 +163,8 @@ internal static class CommandRunner
             TaskScheduler.Default);
 
         public Task End { get; }
+
+        public bool IsTooLarge => _isTooLarge;
 
         public string Decode(Encoding encoding)
         {
@@ -164,7 +200,15 @@ internal static class CommandRunner
         private void Append(byte[] bytes, int count)
         {
             lock (_gate)
+            {
+                if (_collected?.Length + count > SizeLimit)
+                {
+                    _collected = null;
+                    _isTooLarge = true;
+                }
+
                 _collected?.Write(bytes, 0, count);
+            }
         }
     }
 }

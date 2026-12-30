@@ -37,6 +37,8 @@ On a host you do not set `o.ContentRoot`: the host knows it.
 
 The repository is searched from the [content root](environments.md#content-root) upwards, as git does. A worktree and a submodule work too. The files are read directly, and the command `git` is needed only for a repository in the reftable format.
 
+**The folders above the project must be trusted.** Whoever can create a `.git` folder in one of them, for example in `C:\` or `/tmp`, chooses the branch when your project has no repository. Git itself refuses the repository of another user, the library does not. When you expect no repository, give the branch with the variable `DA_EXPRESSIONS_GIT_BRANCH`.
+
 The branch and the worktree are read once. When you switch the branch, restart the application.
 
 The log shows the results of these functions, see [Logging](logging.md#results).

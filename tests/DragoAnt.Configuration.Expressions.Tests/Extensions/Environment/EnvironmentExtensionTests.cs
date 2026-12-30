@@ -145,7 +145,7 @@ public sealed class EnvironmentExtensionTests : IDisposable
     {
         using var locked = new FileStream(Write("hunter2.txt", "hunter2"u8), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
-        _values.Fail("~{file('hunter2.txt') ?? dev}").Should().Contain("the file cannot be read");
+        _values.Fail("~{file('hunter2.txt') ?? dev}").Should().Contain("the file cannot be read").And.Contain("locks it");
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class EnvironmentExtensionTests : IDisposable
     {
         Deny(Write("hunter2.txt", "hunter2"u8));
 
-        _values.Fail("~{file('hunter2.txt') ?? dev}").Should().Contain("the file cannot be read");
+        _values.Fail("~{file('hunter2.txt') ?? dev}").Should().Contain("the file cannot be read").And.Contain("the right to read it");
     }
 
     [Fact]
@@ -232,11 +232,14 @@ public sealed class EnvironmentExtensionTests : IDisposable
     [Theory]
     [InlineData("a|b")]
     [InlineData("<a>")]
-    public void A_name_that_windows_does_not_allow_is_an_error(string name)
+    [InlineData("db?.txt")]
+    [InlineData(@"\\localhost\contoso-missing\db.txt")]
+    public void A_path_that_windows_cannot_open_is_an_error_about_the_path(string path)
     {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses these names.");
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses these paths.");
 
-        _values.Fail($"~{{file('{name}') ?? dev}}").Should().Contain("the file cannot be read");
+        _values.Fail($"~{{file('{path}') ?? dev}}").Should()
+            .Contain("its path is wrong or cannot be reached").And.NotContain("the right to read").And.NotContain("locks");
     }
 
     [Fact]

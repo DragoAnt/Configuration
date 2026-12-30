@@ -93,6 +93,7 @@ app.Run();
 | the server cannot be reached | check the address, the network and the certificate of the server |
 | the server answered with a redirect | set the address of the server that has the secrets; the token is not sent to another address |
 | the answer is not from a key-value engine of version 2 | check `Address` and `Mount`; `vault secrets list -detailed` shows the version |
+| the answer is larger than 4 MB | check the address, and store only small values in the secret |
 | the path has an empty part, '.' or '..' | write it like `app/db` |
 
 ## Containers and CI
@@ -104,3 +105,4 @@ Give `VAULT_ADDR` and `VAULT_TOKEN` as variables, and [turn the expressions on](
 - **A mount of version 1 looks like a missing secret.** The server answers that there is nothing, so you get "has no value", or the text after `??`. Check the version with `vault secrets list -detailed`.
 - Only the key-value engine is supported, not other engines of Vault.
 - An older version of a secret cannot be chosen.
+- The largest answer of the server is 4 MB. A larger one is an error.

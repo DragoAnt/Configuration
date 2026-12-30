@@ -40,7 +40,7 @@ internal sealed class FakeVault : IAsyncDisposable
 
     /// <summary>Sends the start of an answer and nothing more.</summary>
     public static Task<FakeVault> StartWithoutEnd(string body) => Task.FromResult(new FakeVault(
-        $"HTTP/1.1 200 Test\r\nContent-Length: 1000\r\n\r\n{body}",
+        $"HTTP/1.1 200 Test\r\nContent-Length: {Encoding.UTF8.GetByteCount(body) + 1000}\r\n\r\n{body}",
         isComplete: false));
 
     public ValueTask DisposeAsync()

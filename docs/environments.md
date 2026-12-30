@@ -77,6 +77,7 @@ The content root is the folder of the application. [Git](git.md) looks for the r
 
 - A host sets it. You can set `o.ContentRoot` to another folder.
 - Without a host, set `o.ContentRoot` to an absolute path. Without it, Git and a relative path are an [error](errors.md#content-root).
+- A relative `o.ContentRoot` is an error for Git, for a relative path in `file` and for a [started command](functions.md#commands).
 - The current folder is never used, because it can belong to another repository.
 - A content root that is a link is followed as text: the library goes up through the path as it is written, not through the target of the link.
 
