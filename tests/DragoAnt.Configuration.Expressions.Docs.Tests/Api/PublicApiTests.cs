@@ -10,11 +10,11 @@ public sealed class PublicApiTests
     [
         "argument-count", "bad-name", "bad-timeout", "command-not-found", "computed-key", "config-chain", "content-root", "cycle",
         "empty-variable-name", "expressions-missing", "extension-not-added", "fallback-arguments", "fallback-owner", "fallback-unknown",
-        "format-failed", "function-failed", "function-stopped", "later-override", "later-source", "must-be-last", "name-conflict",
-        "no-login", "no-value", "not-local", "not-the-root", "permissions-unknown", "preset-key", "preset-list", "preset-text",
-        "presets-off", "reads-itself", "rename", "reserved-name", "schema-in-schema", "section-name", "several-logins",
-        "source-inserted", "syntax", "ticket-settings", "timeout", "unknown-format", "unknown-function", "unknown-preset",
-        "unknown-setting", "unused-variable",
+        "format-failed", "function-failed", "function-stopped", "key-not-set", "later-override", "later-source", "must-be-last",
+        "name-conflict", "no-login", "no-value", "not-local", "not-the-root", "permissions-unknown", "preset-key", "preset-list",
+        "preset-text", "presets-off", "reads-itself", "rename", "reserved-name", "schema-in-schema", "section-name", "several-logins",
+        "several-presets", "source-inserted", "store-unavailable", "syntax", "ticket-settings", "timeout", "unknown-format",
+        "unknown-function", "unknown-preset", "unknown-setting", "unused-variable",
     ];
 
     [Fact]

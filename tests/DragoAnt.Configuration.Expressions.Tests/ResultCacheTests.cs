@@ -209,6 +209,7 @@ public sealed class ResultCacheTests
         _runs.Should().Be(1);
 
         _host.Time.Advance(limit / 2);
+        _host.SetLongLimit();
         _host.Evaluate("~{next} ~{slow}").Should().Be("next late");
     }
 

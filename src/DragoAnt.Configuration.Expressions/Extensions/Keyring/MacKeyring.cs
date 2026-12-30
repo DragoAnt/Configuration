@@ -38,14 +38,14 @@ internal static partial class MacKeyring
         // Neither -w nor -g: they read the password.
         var result = CommandRunner.RunWithExitCode(context, command, ["find-generic-password", "-s", service]);
         if (result.ExitCode == NotFound)
-            throw Errors.NoLogin(exists: false, StoreFix(exists: false));
+            throw KeyringExtension.NoEntry(StoreFix(exists: false));
 
         RequireSuccess(context, result);
         var account = Account().Match(result.Output);
         var login = account.Groups["hexadecimal"] is { Success: true } hexadecimal
             ? DecodeHexadecimal(context, hexadecimal.Value)
             : account.Groups["text"].Value;
-        return login.Length > 0 ? login : throw Errors.NoLogin(exists: true, StoreFix(exists: true));
+        return login.Length > 0 ? login : throw Errors.NoLogin(StoreFix(exists: true));
     }
 
     // A new entry does not replace one without a login.

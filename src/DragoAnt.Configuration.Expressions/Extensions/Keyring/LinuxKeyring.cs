@@ -38,8 +38,10 @@ internal static class LinuxKeyring
         var inError = ValuesOf(ServiceAttribute, search.Error);
         var (text, services) = inError.Count > 0 ? (search.Error, inError) : (search.Output, ValuesOf(ServiceAttribute, search.Output));
         var logins = ValuesOf(UserAttribute, text).FindAll(login => login.Length > 0);
+        if (services.Count == 0 && search.Output.Length == 0)
+            throw KeyringExtension.NoEntry(StoreFix(exists: false));
         if (logins.Count == 0)
-            throw Errors.NoLogin(services.Count > 0, StoreFix(services.Count > 0));
+            throw Errors.NoLogin(StoreFix(exists: true));
 
         return logins.Count == services.Count && logins.TrueForAll(login => login == logins[0])
             ? logins[0]
@@ -58,19 +60,10 @@ internal static class LinuxKeyring
         $"run {(exists ? "secret-tool clear service NAME, then " : "")}"
         + $"secret-tool store --label=NAME service NAME username LOGIN in a terminal; {KeyringExtension.StoreHint}";
 
-    private static CommandResult Run(ExpressionContext context, string command, string[] arguments)
-    {
-        try
-        {
-            return CommandRunner.RunWithExitCode(context, command, arguments);
-        }
-        catch (ExpressionException error) when (Errors.IsCommandNotFound(error))
-        {
-            throw context.Fail(
-                $"the command '{Command}' is not found.",
-                $"install the package libsecret-tools (Debian, Ubuntu) or libsecret (Fedora, Alpine), see {KeyringExtension.Page}.");
-        }
-    }
+    private static CommandResult Run(ExpressionContext context, string command, string[] arguments) => context.WithTool(
+        Command,
+        $"install the package libsecret-tools (Debian, Ubuntu) or libsecret (Fedora, Alpine), see {KeyringExtension.Page}.",
+        () => CommandRunner.RunWithExitCode(context, command, arguments));
 
     private static Exception Failed(ExpressionContext context, CommandResult result, string? user)
     {

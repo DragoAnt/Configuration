@@ -30,6 +30,7 @@ catch (ExpressionException error)
 - On a host, one exception has all mistakes, one in each line. The [log](logging.md#entries) has the same text in one entry with the level `Critical`.
 - An environment variable that nothing in the application names is plain text, so it never has an error. See [Environment variables that are not yours](containers.md#environment-variables-that-are-not-yours).
 - An error cannot be switched off. Only for [unused variables](#unused-variable) there is a switch.
+- To get the mistakes as a list and not as an exception, or only those of one section, call [`FindExpressionMistakes`](builder.md#find-the-mistakes).
 
 **For a program or an agent**, the type `ExpressionException` has the same without the text around it:
 
@@ -38,6 +39,15 @@ catch (ExpressionException error)
 | `Code` | the id of the mistake, which is also the last part of the link, such as `no-value`. It stays the same when the text changes. With several mistakes it is the id of the first one. |
 | `Mistakes` | every mistake with `Code`, `Key`, `Source` and `Message`. `Key` is null when the mistake is in a call and not in a value, and `Source` is null when the mistake has none. |
 | `Keys` | the keys with a mistake. It is empty when the registration is wrong. |
+
+These ids say what a program can do when a secret does not come:
+
+| Id | What it means | What a program can do |
+| --- | --- | --- |
+| [`key-not-set`](#key-not-set) | `config` or `var` names a key that nobody sets, often a typo | stop: the settings are wrong |
+| [`no-value`](#no-value) | the store works and has nothing with this name | ask for the value, or skip a live test |
+| [`store-unavailable`](#store-unavailable) | this machine cannot use the store: no tool, no keyring or no login | ask for the login, or skip a live test |
+| [`function-stopped`](#function-stopped) | the store is there, but it is locked or refused | show the text after `Fix:` |
 
 A few mistakes in the arguments of a call are an `ArgumentException` of .NET: [Bad name](#bad-name), [Bad timeout](#bad-timeout), [Section name](#section-name) and [Preset key](#preset-key). They have the id in `error.Data["Code"]`.
 
@@ -105,7 +115,7 @@ The name of a variable in `o.AddVar` is a configuration key, so `Db:Host` and `D
 
 `FunctionTimeout` is zero, less than zero, or more than 24 days. The type of this exception is `ArgumentOutOfRangeException`.
 
-**Fix:** set a time such as `TimeSpan.FromSeconds(30)`.
+**Fix:** set a time such as `TimeSpan.FromSeconds(30)`. For a function that waits for a person, set `Timeout.InfiniteTimeSpan`, which has no limit.
 
 **Or:** on an extension, set `null` to use the time of the options.
 
@@ -229,6 +239,20 @@ The key that chooses the preset has a name that is not in the section `Configura
 
 **Or:** add the preset to a source that is added before the expressions.
 
+## Several presets
+
+`ConfigurationExpressions:Preset: this value has a comma, but only one preset can be chosen.`
+
+One configuration has one preset. Three texts look like more than one, and each is an error:
+
+- the value that chooses has a comma, such as `stage,feature`. The value is not shown.
+- the key that chooses has keys below it, such as a list. This counts for a source before and after the expressions.
+- the name of a preset has a comma. The check finds it also when nobody chooses this preset.
+
+**Fix:** write the name of one preset, or give the preset a name without a comma.
+
+**Or:** put the values that both presets need into the settings outside of the presets.
+
 ## Preset key
 
 The value that chooses the preset reads the preset: with `~{preset}`, or with `config(...)` and a key that the preset changes. The error comes too when the preset has a value for the key that chooses.
@@ -265,7 +289,7 @@ A preset has a list that is shorter than the list below it, or an empty value (`
 
 `ConnectionStrings:Main: ~{1pass(op://dev/retail/password)} failed: 1Password did not give the value.`
 
-The function stopped with a text of its author. All built-in extensions use this, for example for a store that is locked or a login that is missing.
+The function stopped with a text of its author. All built-in extensions use this, for example for a store that is locked or a request that is refused. A store that this machine cannot use at all is [Store unavailable](#store-unavailable).
 
 **Fix:** do what the error says after `Fix:`.
 
@@ -273,13 +297,33 @@ The function stopped with a text of its author. All built-in extensions use this
 
 The error is kept for the [timeout](functions.md#timeout), 30 seconds by default. Then the next read tries again.
 
+## Store unavailable
+
+`Main: ~{1pass(op://dev/retail/password)} failed: the command 'op' is not found.`
+
+This machine cannot use the store at all. The built-in extensions have this error in these cases:
+
+| Extension | Case |
+| --- | --- |
+| [Keyring](keyring.md) | the system has no keyring, `secret-tool` is not installed (Linux), or the logon session has no Windows credentials, as over a network logon |
+| [1Password](1password.md), [Docker](docker.md), [Kubernetes](kubernetes.md) | `op`, `docker` or `kubectl` is not installed or not in `PATH` |
+| [Azure](azure.md) | nobody is logged in |
+
+`??` replaces this error only with `FallbackOnFailure`. A [fallback in code](functions.md#fallbacks) replaces it always.
+
+**Fix:** do what the error says after `Fix:`. After you install a tool, restart the terminal and the IDE.
+
+**Or:** in a program, look at `Code` and [ask for the login](functions.md#ask-for-a-missing-login), or [skip the live test](testing.md#skip-a-live-test-without-a-login).
+
+AWS is not in the table: its SDK gives the same error for a missing login and for a wrong profile, so it is [Function stopped](#function-stopped). Your own function throws this error with [`ctx.Unavailable(problem, fix)`](functions.md#unavailable).
+
 ## No login
 
-`Main: ~{keyring-user(my-db)} failed: the entry of the keyring does not exist.`
+`Main: ~{keyring-user(my-db)} failed: the entry of the keyring has no login.`
 
-`keyring-user` found no entry with this name, or the entry has no login. `??` replaces this error only with `FallbackOnFailure`. The text after `failed:` never shows the name of the entry, its login or its password.
+`keyring-user` found the entry, but the entry has no login. `??` replaces this error only with `FallbackOnFailure`. The text after `failed:` never shows the name of the entry or its password. An entry that does not exist is [No value](#no-value).
 
-**Fix:** run the command in the error, with the name of the entry for `NAME` and the login for `LOGIN`. It stores the login and asks for the password. When the entry has no login, the command for macOS and Linux removes it first, so have its password ready.
+**Fix:** run the command in the error, with the name of the entry for `NAME` and the login for `LOGIN`. It stores the login and asks for the password. The command for macOS and Linux removes the old entry first, so have its password ready.
 
 **Or:** write the login as plain text, and read only the password with `~{keyring(my-db)}`. See [The login](keyring.md#the-login).
 
@@ -407,7 +451,21 @@ An error for an inner expression names the inner one. Give it its own `??`.
 
 For `~{branch}` and `~{ticket}` the error names the key `ConfigurationExpressions:GitBranch` and the reason: there is no git repository, `HEAD` is detached, or the branch has no ticket. For a ticket that is in the branch, set [`TicketStyles` or `TicketProjects`](git.md#ticket).
 
-For `config` and `var` the error names the missing key: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`. Add this key to a configuration source. With another [section name](syntax.md#the-section-of-the-package) the error shows that one. When the code [declares the variable](syntax.md#declare-a-variable), the error also shows its description.
+For `~{keyring-user(my-db)}` the error has the command that stores the entry. It never shows the name of the entry.
+
+A key that `config` or `var` does not find is another error, [Key not set](#key-not-set).
+
+## Key not set
+
+`Main: ~{var(Domain)} has no value: the key ConfigurationExpressions:Vars:Domain is not set.`
+
+`config` or `var` reads a key that no source has. Often the name has a typo. So this error has its own id, and nobody takes it for a secret that is missing in a store.
+
+**Fix:** correct the name, or add the key to a configuration source: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`. With another [section name](syntax.md#the-section-of-the-package) the error shows that one. When the code [declares the variable](syntax.md#declare-a-variable), the error also shows its description.
+
+**Or:** add a fallback: `~{var(Domain) ?? localhost}`.
+
+When the name is in quotes or comes from another expression, the error does not show the key, because it can be a secret.
 
 ## Unused variable
 
@@ -464,11 +522,11 @@ A format cannot use the value. The error names the format, not the value:
 
 `Main: ~{1pass(op://dev/retail/password)} took longer than 30 s.`
 
-The function did not end in its time. A second text is `was not called: a function of the same extension took longer than 30 s`: after a timeout the other functions of the extension wait too.
+The function did not end in its time. A value that comes later is not used. A second text is `was not called: a function of the same extension took longer than 30 s`: after a timeout the other functions of the extension wait too.
 
 **Fix:** check what the function waits for. Often a window asks for your approval behind the IDE.
 
-**Or:** set a longer `FunctionTimeout` on the extension or on the options. See [Timeout](functions.md#timeout).
+**Or:** set a longer `FunctionTimeout` on the extension or on the options. A function that waits for a person can have no limit. See [Timeout](functions.md#timeout).
 
 After the time of the timeout the next read tries again.
 
@@ -478,4 +536,4 @@ A function reads a key of the configuration, and the value of that key needs the
 
 **Fix:** do not read this key inside the function.
 
-**Or:** when the function does not read it, another thread runs the same call and takes too long. Check what it waits for, or set a longer `FunctionTimeout`.
+**Or:** when the function does not read it, another thread runs the same call and takes too long. Check what it waits for, or set a longer `FunctionTimeout`. Without a limit (`Timeout.InfiniteTimeSpan`) the second thread waits for the result, and this error does not come.

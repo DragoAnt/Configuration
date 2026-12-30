@@ -221,6 +221,8 @@ catch (ExpressionException error)
 - `AddFunc` takes 0 to 3 text arguments, `AddFuncAny` takes any number. The number is checked before a function runs.
 - A function is synchronous. It can run on several threads. Pass `ctx.CancellationToken` to everything that can wait.
 - `ctx.RunCommand("git", "config", "user.name")` returns the output, or `null` when the exit code is not 0. A command that is not found or cannot be started, an output that is not UTF-8 and an output of more than 16 MB are errors, and a `.cmd` or `.bat` file is not started.
+- `ctx.Unavailable(problem, fix)` is the same as `ctx.Fail` for a store that this machine cannot use at all, such as a tool that is not installed. Its code is `store-unavailable`.
+- A function that asks a person needs `FunctionTimeout = Timeout.InfiniteTimeSpan`. With a limit, an answer that comes later is not used.
 - `ctx.Fail(problem, fix)` shows both texts, so they must not have a secret. The message of any other exception is never shown, only its type.
 
 ## A package for the company

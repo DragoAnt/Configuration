@@ -223,7 +223,7 @@ public sealed class UnknownVariableTests : IDisposable
         var error = Fail(Build(($"{Vars}:Srver", "x"), ("A", "~{var(Server)}"), ("ConfigurationExpressions:Var", "x")));
 
         error.Mistakes.Select(mistake => (mistake.Code, mistake.Key)).Should().BeEquivalentTo([
-            ("unused-variable", $"{Vars}:Srver"), ("unknown-setting", "ConfigurationExpressions:Var"), ("no-value", (string?)"A")]);
+            ("unused-variable", $"{Vars}:Srver"), ("unknown-setting", "ConfigurationExpressions:Var"), ("key-not-set", (string?)"A")]);
     }
 
     [Fact]

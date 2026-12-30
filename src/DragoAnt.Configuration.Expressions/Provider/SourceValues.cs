@@ -22,6 +22,9 @@ internal sealed class SourceValues(
     public IEnumerable<IConfigurationProvider> ProvidersBefore =>
         providers().TakeWhile(provider => provider != owner).Where(IsSource).Prepend(options.Defaults);
 
+    /// <summary>All sources that this provider knows; a source after the expressions counts for the choice too.</summary>
+    public IEnumerable<IConfigurationProvider> Providers => ProvidersBefore.Concat(ProvidersAfter);
+
     private IEnumerable<IConfigurationProvider> ProvidersAfter =>
         providers().SkipWhile(provider => provider != owner).Where(IsSource);
 

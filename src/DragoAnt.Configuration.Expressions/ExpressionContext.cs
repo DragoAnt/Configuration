@@ -68,6 +68,19 @@ public class ExpressionContext
     /// <summary>Reads a setting in the section of the package, with its expressions replaced.</summary>
     internal string? ReadSetting(string name) => _readSetting?.Invoke(name);
 
+    /// <summary>Runs the tool of a store; without the tool this machine cannot use the store.</summary>
+    internal T WithTool<T>(string command, string fix, Func<T> run)
+    {
+        try
+        {
+            return run();
+        }
+        catch (ExpressionException error) when (Errors.IsCommandNotFound(error))
+        {
+            throw Unavailable($"the command '{command}' is not found.", fix);
+        }
+    }
+
     internal string RequireExistingContentRoot()
     {
         var root = RequireContentRoot();
@@ -96,6 +109,20 @@ public class ExpressionContext
         ArgumentException.ThrowIfNullOrWhiteSpace(problem);
         ArgumentException.ThrowIfNullOrWhiteSpace(fix);
         return Errors.FunctionStopped(problem, fix);
+    }
+
+    /// <summary>Makes an exception that says that this machine cannot use the store at all; throw it.</summary>
+    /// <remarks>
+    /// For a tool that is not installed or a login that nobody made. It is a failure as with <see cref="Fail"/>, with the code
+    /// <c>store-unavailable</c>, so a program can ask for the login or skip a test. A store that is locked or refuses is not this case:
+    /// <see href="https://dragoant.github.io/Configuration/functions/#unavailable"/>
+    /// </remarks>
+    /// <example><code>throw ctx.Unavailable("the contoso tool is not installed.", "install it, then restart the terminal.");</code></example>
+    public Exception Unavailable(string problem, string fix)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(problem);
+        ArgumentException.ThrowIfNullOrWhiteSpace(fix);
+        return Errors.StoreUnavailable(problem, fix);
     }
 
     /// <summary>Runs a command without a shell and returns its output without the last line break, or null when the exit code is not 0.</summary>

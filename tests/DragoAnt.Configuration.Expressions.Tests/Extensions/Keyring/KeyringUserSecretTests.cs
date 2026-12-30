@@ -93,9 +93,11 @@ public sealed class KeyringUserSecretTests : IDisposable
             Configure(keyring);
             keyring.FallbackOnFailure = true;
         }).Should().Be("none");
-        _reader.Entries.Should().Contain(entry => entry.Id == 3, "the reason of the fallback is in the log");
+        var isLogged = _reader.Entries.Any(entry => entry.Id == 3);
 
-        return _reader.Fail(text, Configure);
+        var message = _reader.Fail(text, Configure);
+        isLogged.Should().Be(!message.EndsWith("#no-value", StringComparison.Ordinal), "only a failure has its reason in the log");
+        return message;
 
         void Configure(KeyringExtension keyring)
         {

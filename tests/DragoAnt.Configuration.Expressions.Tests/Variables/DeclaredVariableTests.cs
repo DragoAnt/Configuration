@@ -88,7 +88,7 @@ public sealed class DeclaredVariableTests
     {
         var error = Fail(Build(o => o.AddVar("Host", "the server of the database"), ("Main", "~{var(Host)}")));
 
-        error.Code.Should().Be("no-value");
+        error.Code.Should().Be("key-not-set");
         error.Message.Should().Contain($"the key {Vars}:Host is not set. It is: the server of the database.").And
             .Contain($"Fix: add {Vars}:Host");
     }

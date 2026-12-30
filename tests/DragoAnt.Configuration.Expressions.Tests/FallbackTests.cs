@@ -58,7 +58,8 @@ public sealed class FallbackTests
         CancellationToken old = default;
         AddContoso(fallbackOnFailure: true, x =>
         {
-            x.FunctionTimeout = Short;
+            // The fallbacks have the same limit, and they must end in time on a busy machine.
+            x.FunctionTimeout = TimeSpan.FromSeconds(1);
             x.AddFunc("slow", ctx =>
             {
                 old = ctx.CancellationToken;

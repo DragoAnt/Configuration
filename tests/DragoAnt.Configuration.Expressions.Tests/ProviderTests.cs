@@ -263,7 +263,7 @@ public abstract class ProviderTests : IDisposable
 
         root["Db"].Should().Be("f1.~{contoso}");
 
-        ProviderOf(root).ReferencedKeys.Should().Equal("Vars:Domain");
+        ProviderOf(root).Evaluator.ReferencedKeysOf(null).Should().Equal("Vars:Domain");
     }
 
     [Fact]

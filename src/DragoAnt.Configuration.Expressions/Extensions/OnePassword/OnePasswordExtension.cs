@@ -39,19 +39,10 @@ public sealed class OnePasswordExtension : ExpressionExtension<ExpressionContext
             + "it prints the reason, or the value when it works.");
     }
 
-    private static string? Run(ExpressionContext context, string[] arguments)
-    {
-        try
-        {
-            return context.RunCommand(Command, arguments);
-        }
-        catch (ExpressionException error) when (Errors.IsCommandNotFound(error))
-        {
-            throw context.Fail(
-                $"the command '{Command}' is not found.",
-                $"install the command-line tool of 1Password, then restart the terminal and the IDE, see {Page}.");
-        }
-    }
+    private static string? Run(ExpressionContext context, string[] arguments) => context.WithTool(
+        Command,
+        $"install the command-line tool of 1Password, then restart the terminal and the IDE, see {Page}.",
+        () => context.RunCommand(Command, arguments));
 
     /// <summary>The names of the functions of this extension, for a fallback or a test.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/1password/#the-first-value"/></remarks>

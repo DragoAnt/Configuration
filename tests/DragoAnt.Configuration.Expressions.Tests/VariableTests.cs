@@ -66,7 +66,7 @@ public sealed class VariableTests
 
         error.Keys.Should().Equal("Main");
         error.Message.Should().StartWith("Main: ~{var(Domain)} has no value").And.Contain("ConfigurationExpressions:Vars:Domain").And
-            .Contain("Fix: add ConfigurationExpressions:Vars:Domain").And.Contain("test.json").And.EndWith("#no-value");
+            .Contain("Fix: add ConfigurationExpressions:Vars:Domain").And.Contain("test.json").And.EndWith("#key-not-set");
     }
 
     [Fact]

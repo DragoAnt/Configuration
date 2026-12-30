@@ -57,6 +57,21 @@ public static class ExpressionConfigurationExtensions
         ExpressionVerifier.Verify(configuration);
     }
 
+    /// <summary>Reads the values of one section, or all values, and returns every mistake instead of an exception.</summary>
+    /// <remarks>
+    /// The section is a key and everything below it; the functions of other sections do not run, unless a value of this section reads them.
+    /// Without a section it is the same check as <see cref="VerifyExpressions"/>, and only that one looks for unused variables:
+    /// <see href="https://dragoant.github.io/Configuration/builder/#find-the-mistakes"/>
+    /// </remarks>
+    /// <example><code>foreach (var mistake in root.FindExpressionMistakes("Contoso")) Console.Error.WriteLine(mistake.Message);</code></example>
+    public static IReadOnlyList<ExpressionMistake> FindExpressionMistakes(this IConfigurationRoot configuration, string? section = null)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        if (section is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(section);
+        return ExpressionVerifier.Find(configuration, section);
+    }
+
     internal static IConfigurationBuilder AddExpressions(
         IConfigurationBuilder builder,
         Action<ExpressionOptions> configure,

@@ -79,6 +79,18 @@ To find the real error:
 2. Run the test again.
 3. Or start the application itself, with `dotnet run`, and read the message in the console.
 
+## Keep local settings out of the tests
+
+A test project gets a copy of the settings files of the application, and an application that runs in a test is often in the environment `Development` too. Then the test needs the logins of your machine, and a build server has none. When a file is only for the start on your machine, do not copy it. Write this into the project file of the application:
+
+```xml
+<ItemGroup>
+  <Content Update="appsettings.Development.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+</ItemGroup>
+```
+
+`dotnet run` reads the file from the folder of the project, so it still works there.
+
 ## Test your own functions
 
 Test a function through a small configuration. The key, the expression and the error are then the same as in the application:
@@ -107,6 +119,42 @@ public static class ContosoExpressions
 - Two configurations share no result, so tests do not change each other.
 - A test of a function that uses `~{branch}` or `~{ticket}` needs no repository: put the key `ConfigurationExpressions:GitBranch` into the values of the test.
 - Only `~{worktree}` and `~{port(...)}` need a folder with a repository as `o.ContentRoot`. [Add functions to an extension](extensions.md#add-functions-to-an-extension) shows how to make one.
+
+## Skip a live test without a login
+
+A live test runs against a real account. On a machine without the login it should skip and not fail. Check only its section, so the stores of the other accounts are not asked:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection(
+    [
+        new("Orders:Password", "~{password(orders)}"),
+        new("Retail:Password", "~{config(Retail:Pasword)}"),
+    ])
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .AddFunc("password", (ctx, name) => throw ctx.Unavailable("nobody is logged in.", "run 'contoso login'.")))
+    .Build();
+
+Console.WriteLine(Decide("Orders"));
+// skip
+Console.WriteLine(Decide("Retail"));
+// fail
+
+string Decide(string section)
+{
+    var mistakes = configuration.FindExpressionMistakes(section);
+    if (mistakes.Count == 0)
+        return "run";
+    return mistakes.All(mistake => mistake.Code is "no-value" or "store-unavailable") ? "skip" : "fail";
+}
+```
+
+- With xUnit v3, skip with `Assert.Skip(mistakes[0].Message)`. The message never has a secret.
+- Every other id is a real mistake, such as [`key-not-set`](errors.md#key-not-set) for a typo or [`function-stopped`](errors.md#function-stopped) for a locked store. So the test fails and nobody misses it.
+- AWS cannot tell a missing login from a wrong profile, so there it is `function-stopped`.
 
 ## Check the settings files in CI
 

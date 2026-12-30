@@ -74,8 +74,9 @@ internal static partial class Errors
     public static ArgumentOutOfRangeException BadTimeout() => WithCode(
         "bad-timeout",
         code => new ArgumentOutOfRangeException(null, Text(
-            "FunctionTimeout must be more than zero and at most 24 days.",
-            "set a time in this range, such as FunctionTimeout = TimeSpan.FromSeconds(30).",
+            "FunctionTimeout must be more than zero and at most 24 days, or Timeout.InfiniteTimeSpan.",
+            "set a time in this range, such as FunctionTimeout = TimeSpan.FromSeconds(30), or Timeout.InfiniteTimeSpan for a function "
+            + "that waits for a person.",
             code)));
 
     public static ExpressionException BadTicketPattern(string pattern) => InCall(

@@ -46,6 +46,7 @@ Console.WriteLine(configuration["Orders"]);
 On a host, write `builder.AddConfigurationExpressions(o => o.UsePresets().AddExtension<GitExtension>())`. The extension is for `~{branch}` in the preset `feature`. `slug` makes the branch right for an address: `feature/abc-50` becomes `feature-abc-50`.
 
 - No value or an empty value for the key chooses no preset. Upper and lower case do not matter.
+- One configuration has one preset. For several at the same time, see [Several environments in one process](builder.md#several-environments-in-one-process).
 - A key that exists only in the preset appears too, also in a section and in options.
 - An empty value or `null` in a preset replaces the value below it.
 - Presets with plain values work in every environment. An expression in a preset is replaced only in a [local environment](environments.md).
@@ -125,6 +126,7 @@ A new preset in `secrets.json` works too.
 | Mistake | Error |
 | --- | --- |
 | the name does not exist | [Unknown preset](errors.md#unknown-preset), with all names |
+| a comma in the choice or in the name of a preset, or a list under the key that chooses | [Several presets](errors.md#several-presets): only one can be chosen |
 | a variable in a preset has a typo in its name | [Unused variable](errors.md#unused-variable), also when the preset is not chosen |
 | a list over a longer list, or `null` over a section | [Preset list](errors.md#preset-list) |
 | the key that chooses reads the preset | [Preset key](errors.md#preset-key) |

@@ -44,9 +44,7 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider
 
     public PresetSection Presets => _options.Section.Presets;
 
-    public IReadOnlyCollection<string> ReferencedKeys => _evaluator.ReferencedKeys;
-
-    public IReadOnlyCollection<ComputedRead> ComputedReads => _evaluator.ComputedReads;
+    public TemplateEvaluator Evaluator => _evaluator;
 
     public string Mode => _settings().Mode.ToString();
 

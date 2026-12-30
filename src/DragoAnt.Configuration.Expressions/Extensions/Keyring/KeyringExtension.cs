@@ -72,9 +72,12 @@ public sealed class KeyringExtension : ExpressionExtension<ExpressionContext>
         throw NoKeyring(context);
     }
 
-    private static Exception NoKeyring(ExpressionContext context) => context.Fail(
+    internal static Exception NoKeyring(ExpressionContext context) => context.Unavailable(
         "this system has no keyring that can be read.",
         $"use another function here, see {Page}.");
+
+    /// <summary>Ends keyring-user without a value; the error, when there is no fallback, says how to store the entry.</summary>
+    internal static Exception NoEntry(string fix) => new NoValueException((place, _) => Errors.NoKeyringEntry(place, fix));
 
     /// <summary>The names of the functions of this extension, for a fallback or a test.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/keyring/#the-first-value"/></remarks>
@@ -93,8 +96,8 @@ public sealed class KeyringExtension : ExpressionExtension<ExpressionContext>
 
         /// <summary><c>~{keyring-user(name)}</c> is the login of the same entry.</summary>
         /// <remarks>
-        /// An entry that does not exist or has no login is an error, and <c>??</c> hides it only with <c>FallbackOnFailure</c>:
-        /// <see href="https://dragoant.github.io/Configuration/keyring/#the-login"/>
+        /// An entry that does not exist has no value. An entry without a login is an error, and <c>??</c> hides it only with
+        /// <c>FallbackOnFailure</c>: <see href="https://dragoant.github.io/Configuration/keyring/#the-login"/>
         /// </remarks>
         /// <example><code>"Db": "User Id=~{keyring-user(my-db) | conn}; Password=~{keyring(my-db) | conn}"</code></example>
         public const string KeyringUser = "keyring-user";

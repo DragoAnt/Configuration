@@ -6,6 +6,7 @@ public string ExpressionContext.RequireContentRoot()
 public string? ExpressionContext.ReadVariable(string name)
 public Exception ExpressionContext.NoValue()
 public Exception ExpressionContext.Fail(string problem, string fix)
+public Exception ExpressionContext.Unavailable(string problem, string fix)
 public string? ExpressionContext.RunCommand(string fileName, params string[] arguments)
 
 sealed class ExpressionException : InvalidOperationException in DragoAnt.Configuration.Expressions
@@ -80,6 +81,7 @@ static class ExpressionConfigurationExtensions in Microsoft.Extensions.Configura
 public static IConfigurationBuilder ExpressionConfigurationExtensions.AddExpressions(this IConfigurationBuilder builder, ExpressionMode mode, Action<ExpressionOptions> configure)
 public static IConfigurationBuilder ExpressionConfigurationExtensions.AddExpressions(this IConfigurationBuilder builder, Action<ExpressionOptions> configure)
 public static void ExpressionConfigurationExtensions.VerifyExpressions(this IConfiguration configuration)
+public static IReadOnlyList<ExpressionMistake> ExpressionConfigurationExtensions.FindExpressionMistakes(this IConfigurationRoot configuration, string? section = null)
 
 static class ExpressionHostExtensions in Microsoft.Extensions.Hosting
 public static IHostApplicationBuilder ExpressionHostExtensions.AddConfigurationExpressions(this IHostApplicationBuilder builder, Action<ExpressionOptions> configure)

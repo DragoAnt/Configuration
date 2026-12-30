@@ -198,6 +198,70 @@ catch (ExpressionException error)
 
 **Warning:** both texts are shown, so never put a secret into them. For every other exception the error shows only its type, because its message can contain a secret.
 
+## Unavailable
+
+`ctx.Unavailable(problem, fix)` says that this machine cannot use the store at all: a tool is not installed, or nobody is logged in. It is a failure like `Fail`, with its own id:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Db", "~{store}")])
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .AddFunc("store", ctx => throw ctx.Unavailable("nobody is logged in to the contoso store.", "run 'contoso login'.")))
+    .Build();
+
+try
+{
+    _ = configuration["Db"];
+}
+catch (ExpressionException error)
+{
+    Console.WriteLine(error.Code);
+    // store-unavailable
+}
+```
+
+Use it only when you are sure. For a store that is locked, or that refuses a login, use `Fail`. A program can then ask for the login, or a live test can skip itself. See [Store unavailable](errors.md#store-unavailable).
+
+## Ask for a missing login
+
+A tool with a window or a terminal can ask a person when the store has nothing or cannot be used. Put the question into a fallback in code:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection(
+    [
+        new("Orders", "User Id=app;Password=~{password(orders) | conn}"),
+        new("Retail", "User Id=app;Password=~{password(retail) | conn}"),
+    ])
+    .AddExpressions(ExpressionMode.Expand, o =>
+    {
+        o.FunctionTimeout = Timeout.InfiniteTimeSpan;
+        o.AddFunc("password", (ctx, name) => name == "orders" ? "abc-50" : null);
+        o.AddFallback("password", (ctx, name) => Ask(name));
+    })
+    .Build();
+
+Console.WriteLine(configuration["Orders"]);
+// User Id=app;Password=abc-50
+Console.WriteLine(configuration["Retail"]);
+// User Id=app;Password=typed-for-retail
+
+static string? Ask(string name) => $"typed-for-{name}";
+```
+
+- The fallback gets the same arguments as the function. It runs when the function has no value and when it fails, so also for a locked store.
+- `Timeout.InfiniteTimeSpan` gives the person all the time. With a limit, an answer that comes later is not used.
+- When the person closes the question, return `null`. Then the value is the text after `??`, or an error.
+- The answer stays as long as the configuration lives. The question comes once for each name, also with several threads.
+- For a function of an extension, add the fallback in the callback of `AddExtension`: `keyring.AddFallbackAny(KeyringExtension.Names.Keyring, (ctx, arguments) => Ask(arguments[0]))`. Set `keyring.FunctionTimeout` there, so the other functions keep their limit.
+- To know before you ask which values are missing, use [`FindExpressionMistakes`](builder.md#find-the-mistakes). When the person stores the value in the keyring instead, build a new configuration: "no value" is kept as long as the configuration lives.
+
 ## Timeout
 
 A function has 30 seconds. Change it for all functions or for one extension:
@@ -207,13 +271,21 @@ o.FunctionTimeout = TimeSpan.FromMinutes(1);
 o.AddExtension<OnePasswordExtension>(op => op.FunctionTimeout = TimeSpan.FromMinutes(2));
 ```
 
-- The time must be more than zero and at most 24 days and 20 hours.
+- The time must be more than zero and at most 24 days and 20 hours, or `Timeout.InfiniteTimeSpan`, which has no limit.
 - The timeout cancels `ctx.CancellationToken`. Pass the token to everything that waits. A function that ignores the token is not stopped.
+- **A value that comes after the timeout is not used.** The call is a timeout, also when the function returns later. "No value" after the timeout counts as a timeout too. Only an error of the function itself, such as `ctx.Fail(...)`, keeps its text.
 - `ctx.RunCommand` uses the token: at the timeout it stops the command and its child processes. When a command ends but a child process still writes, its output is waited for at most 1 second.
 - A fallback in code gets the same time again.
 - After a timeout, the other functions of the same extension are not called for as long as the timeout is. So you do not wait 30 seconds for each password. Functions of `o.AddFunc` do not block each other. But one such function blocks itself: after a timeout of `~{slow(a)}`, `~{slow(b)}` is not called for the same time either.
 - The timeout is also the time that a failure is kept. After it, the next read tries again.
 - When another thread already runs the same call, a read waits for its result: at most the timeout and 5 seconds, or twice the timeout and 5 seconds with a fallback in code. After that it is an [error](errors.md#reads-itself).
+
+**Without a limit,** for a function that waits for a person:
+
+- The token is never cancelled.
+- A second thread that reads the same expression waits and gets the same result.
+- A failure is kept for 30 seconds.
+- A function that reads its own key is still an error. But two functions that read each other on two threads wait for ever, because nothing ends them. So a function without a limit should not read the configuration.
 
 ## Commands
 
@@ -268,6 +340,7 @@ The first parameter of a function has these members:
 | `ReadVariable(name)` | the value of a [variable](syntax.md#variables) with its expressions replaced, or its default, or `null`; the variable then counts as used |
 | `NoValue()` | an exception that means [no value](#no-value) |
 | `Fail(problem, fix)` | an exception with [your text](#fail) |
+| `Unavailable(problem, fix)` | the same for a store that this machine [cannot use](#unavailable) |
 
 The context does not say which key is read, because the same result is used for all keys.
 

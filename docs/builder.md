@@ -61,6 +61,77 @@ catch (ExpressionException error)
 - An unknown key in the section `ConfigurationExpressions` is an error too, and with `ExpressionMode.Expand` also a variable that nobody uses. See [Check of the names](variables.md#check-of-the-names).
 - Of the [presets](presets.md), only the values of the chosen one are checked. The names of the variables are checked in all of them.
 
+## Find the mistakes
+
+`FindExpressionMistakes()` is the same check, but it returns the mistakes and throws nothing. With a section it checks only that part:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection(
+    [
+        new("Orders:Db", "~{password(orders)}"),
+        new("Retail:Db", "~{password(retail)}"),
+        new("Retail:Queue", "~{config(Retail:Qeue)}"),
+    ])
+    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("password", (ctx, name) => null))
+    .Build();
+
+foreach (var mistake in configuration.FindExpressionMistakes("Retail"))
+    Console.WriteLine($"{mistake.Key}: {mistake.Code}");
+// Retail:Db: no-value
+// Retail:Queue: key-not-set
+Console.WriteLine(configuration.FindExpressionMistakes().Count);
+// 3
+```
+
+- The section is the key itself and everything below it. The functions of other sections do not run, unless a value of the section reads them. A mistake there has its own key.
+- A wrong choice of the [preset](presets.md) is a mistake for every section, because every value needs the preset.
+- The check of [unused variables](errors.md#unused-variable) belongs only to the check without a section: a variable that this section does not use can be used by another one.
+- A section that does not exist has no mistakes.
+- A configuration without expressions is a mistake in the list too, with `Key` null.
+- A result and "no value" stay as long as the configuration lives. After somebody has stored a missing value, build a new configuration and check again.
+
+## Several environments in one process
+
+A tool can open several environments at the same time. Build one configuration for each, and put the choice of the [preset](presets.md) into a source in memory. It is the last source before the expressions, so it wins over the files:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var stage = Open("stage", "db-stage");
+var feature = Open("feature", "db-~{x}");
+
+Console.WriteLine(stage["Orders"]);
+// https://stage.contoso.example/db-stage
+Console.WriteLine(feature["Orders"]);
+// https://feature.contoso.example/db-~{x}
+
+static IConfigurationRoot Open(string preset, string typed) => new ConfigurationBuilder()
+    .AddInMemoryCollection(
+    [
+        new("Orders", "https://~{var(Host)}/~{var(Database)}"),
+        new("ConfigurationExpressions:Vars:Database", "db"),
+        new("ConfigurationExpressions:Presets:stage:ConfigurationExpressions:Vars:Host", "stage.contoso.example"),
+        new("ConfigurationExpressions:Presets:feature:ConfigurationExpressions:Vars:Host", "feature.contoso.example"),
+    ])
+    .AddInMemoryCollection(
+    [
+        new("ConfigurationExpressions:Preset", preset),
+        new("ConfigurationExpressions:Vars:Database", typed.Replace("~{", "~{{")),
+    ])
+    .AddExpressions(ExpressionMode.Expand, o => o.UsePresets())
+    .Build();
+```
+
+- In a real tool the first source is your settings file.
+- **Double the `~{` in a text that a person typed.** `typed.Replace("~{", "~{{")` makes `~{{` of it, and the value has `~{` again. Without it, the text could run a function.
+- Each configuration has its own results. The functions of one do not run for the other, and a password that both need is read twice.
+- To change the environment, build a new configuration. To check one before you use it, call [`FindExpressionMistakes`](#find-the-mistakes).
+
 ## Call it once and last
 
 The expressions work for the sources that are added before them. So call `AddExpressions` once, after the last source.

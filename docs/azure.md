@@ -94,7 +94,7 @@ The setting is used at the first call. A later change does nothing.
 
 | You see | Do |
 | --- | --- |
-| no login was found | run `az login` |
+| no login was found | run `az login`; the id is [`store-unavailable`](errors.md#store-unavailable) |
 | the login was refused | run `az login` again, with the right account |
 | status 403: no access, or the secret is disabled | ask for the right to read secrets, or enable the secret |
 | the secret is deleted | run `az keyvault secret recover --vault-name contoso-dev --name db-password` |

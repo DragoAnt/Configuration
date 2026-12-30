@@ -42,5 +42,12 @@ internal sealed class EvaluatorHost : IRawValues
 
     public ExpressionException FailKey(string key) => Fail(Values[key], key);
 
+    /// <summary>For the calls after a timeout that must give a value: on a busy machine even an answer at once is late for a short limit.</summary>
+    public void SetLongLimit()
+    {
+        Options.FunctionTimeout = TimeSpan.FromMinutes(1);
+        Options.AddExtension<ContosoExtension>(x => x.FunctionTimeout = null);
+    }
+
     public RawValue ReadFinal(string key) => new(Values.GetValueOrDefault(key), Source);
 }

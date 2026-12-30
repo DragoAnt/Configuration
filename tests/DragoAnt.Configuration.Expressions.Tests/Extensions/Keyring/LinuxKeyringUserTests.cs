@@ -71,12 +71,15 @@ public sealed class LinuxKeyringUserTests : IDisposable
     }
 
     [Fact]
-    public void A_missing_entry_is_an_error_with_the_command_that_stores_it()
+    public void A_missing_entry_has_no_value_and_its_error_has_the_command_that_stores_it()
     {
-        _reader.Fail(TextWithFallback, UseFake).Should()
-            .Contain("the entry of the keyring does not exist.").And
+        _reader.Read(TextWithFallback, UseFake).Should().Be("dev");
+        _reader.Entries.Should().OnlyContain(entry => entry.Id != 3, "a missing entry is no failure");
+
+        _reader.Fail(Text, UseFake).Should()
+            .Contain("has no value: the entry of the keyring does not exist.").And
             .Contain("run secret-tool store --label=NAME service NAME username LOGIN in a terminal").And
-            .Contain("https://dragoant.github.io/Configuration/errors/#no-login");
+            .Contain("https://dragoant.github.io/Configuration/errors/#no-value");
     }
 
     [Theory]
@@ -125,6 +128,7 @@ public sealed class LinuxKeyringUserTests : IDisposable
         _reader.Read(Text, UseFake).Should().Be("Robin Poe");
         _reader.Fail("~{keyring-user(no-user)}", UseFake).Should().Contain("has no login.");
         _reader.Fail("~{keyring-user(missing)}", UseFake).Should().Contain("does not exist.");
+        _reader.Read("~{keyring-user(missing) ?? dev}", UseFake).Should().Be("dev");
         _reader.Fail("~{keyring-user(many)}", UseFake).Should().Contain("different logins for this service");
 
         await container.Store("no-user", "app", "hunter2", cancellation);

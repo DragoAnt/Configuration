@@ -37,7 +37,11 @@ The function takes another number of arguments. **Fix:** change them. An argumen
 
 ### no-value
 
-The function ran and there is nothing: a missing variable, file or entry, or no branch. **Fix:** add the value where the function reads it, or write `??` with a fallback. A missing value inside an argument needs its own `??` there. For `config` and `var` the error names the key to add: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`. For `~{branch}` and `~{ticket}` it names the key `ConfigurationExpressions:GitBranch` and the reason, such as a detached `HEAD`.
+The function ran and there is nothing: a missing variable, file or entry, or no branch. **Fix:** add the value where the function reads it, or write `??` with a fallback. A missing value inside an argument needs its own `??` there. For `~{keyring-user(name)}` the error has the command that stores the entry: give it to the user, because it asks for the password. For `~{branch}` and `~{ticket}` it names the key `ConfigurationExpressions:GitBranch` and the reason, such as a detached `HEAD`.
+
+### key-not-set
+
+`config` or `var` reads a key that no source has, often because of a typo. It is never a secret that is missing in a store. **Fix:** correct the name, or add the key that the error names: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`. A name in quotes or from another expression is not shown. `??` replaces it.
 
 ### unused-variable
 
@@ -77,9 +81,13 @@ The function or its fallback threw an exception. Only the type is shown. **Fix:*
 
 An extension says what is wrong and how to correct it. **Fix:** do what the text after `Fix:` says. The errors of each store are in `stores.md`. When the fix is a command that prints a secret, ask the user to run it.
 
+### store-unavailable
+
+This machine cannot use the store at all: a tool such as `op`, `docker`, `kubectl` or `secret-tool` is not installed, the system has no keyring, or nobody is logged in to Azure. `??` does not replace it, unless the extension has `FallbackOnFailure = true`. **Fix:** do what the text after `Fix:` says, then restart the terminal and the IDE. A login is for the user. Your own function throws it with `ctx.Unavailable(problem, fix)`.
+
 ### no-login
 
-`~{keyring-user(name)}` found no entry with this name, or the entry has no login. `??` does not replace it, unless the extension has `FallbackOnFailure = true`. **Fix:** give the user the command in the error, and write the name of the entry for `NAME`. The user writes the login for `LOGIN`. It asks for the password, so the user runs it, not you. When it first removes the old entry, tell the user to have the password ready.
+The entry of `~{keyring-user(name)}` exists, but it has no login. `??` does not replace it, unless the extension has `FallbackOnFailure = true`. **Fix:** give the user the command in the error, and write the name of the entry for `NAME`. The user writes the login for `LOGIN`. It asks for the password, so the user runs it, not you. When the command first removes the old entry, tell the user to have the password ready.
 
 ### several-logins
 
@@ -91,7 +99,7 @@ The format that the error names cannot use the value: `slug` found no ASCII lett
 
 ### timeout
 
-The function took longer than `FunctionTimeout`, 30 seconds by default, often because a store waits for the user. Then the other functions of the same extension are not called until the same time is over. **Fix:** unlock the store. When it is only slow, set `FunctionTimeout` on the extension or on the options.
+The function took longer than `FunctionTimeout`, 30 seconds by default, often because a store waits for the user. Then the other functions of the same extension are not called until the same time is over. **Fix:** unlock the store. When it is only slow, set `FunctionTimeout` on the extension or on the options. A value that comes after the time is not used. A function that asks a person can have `Timeout.InfiniteTimeSpan`.
 
 ### reads-itself
 
@@ -118,6 +126,10 @@ A source has `ConfigurationExpressions:Preset` or `ConfigurationExpressions:Pres
 ### unknown-preset
 
 The key that chooses the preset, `ConfigurationExpressions:Preset` or the one in `UsePresets(key)`, has a name that is not in `ConfigurationExpressions:Presets`. The error lists the names, but does not show the wrong one. **Fix:** use one of them, or leave the value empty for no preset.
+
+### several-presets
+
+Only one preset can be chosen. The value that chooses has a comma, the key that chooses has keys below it, such as a list, or the name of a preset has a comma. **Fix:** write one name, and give each preset a name without a comma. Put the values that two presets need outside of the presets.
 
 ### preset-key
 
@@ -195,7 +207,7 @@ A fallback and its function take a different number of arguments. **Fix:** give 
 
 ### bad-timeout
 
-`FunctionTimeout` is zero, negative or longer than 24 days. **Fix:** set a time like `TimeSpan.FromSeconds(30)`.
+`FunctionTimeout` is zero, negative or longer than 24 days. **Fix:** set a time like `TimeSpan.FromSeconds(30)`, or `Timeout.InfiniteTimeSpan` for a function that waits for a person.
 
 ### ticket-settings
 

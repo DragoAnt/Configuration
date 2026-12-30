@@ -201,11 +201,13 @@ public sealed class TemplateEvaluatorTests
     {
         _host.Values["A"] = "~{config(B)}";
         _host.Values["B"] = "1";
-        _host.Evaluator.ReferencedKeys.Should().BeEmpty();
+        _host.Evaluator.ReferencedKeysOf(null).Should().BeEmpty();
 
         _host.Evaluate("~{config(A)}~{config(a)}~{config(C) ?? x}");
 
-        _host.Evaluator.ReferencedKeys.Should().BeEquivalentTo("A", "B", "C");
+        _host.Evaluator.ReferencedKeysOf(null).Should().BeEquivalentTo("A", "B", "C");
+        _host.Evaluator.ReferencedKeysOf(key => key == "Main").Should().HaveCount(3, "the read of Main started all of them");
+        _host.Evaluator.ReferencedKeysOf(key => key == "A").Should().BeEmpty();
     }
 
     [Fact]

@@ -43,7 +43,7 @@ For a container of each branch, put the branch into the name: `~{docker(contoso-
 | docker shows no IPv4 host port for this container and port | start Docker and the container, and publish the port; `docker ps` shows both |
 | the container name is not valid | use letters, digits, `_`, `.` and `-`, and start with a letter or a digit |
 | the port is not a number from 1 to 65535 | write the port inside the container: `5432` |
-| the command 'docker' is not found | install Docker and restart the terminal and the IDE |
+| the command 'docker' is not found | install Docker and restart the terminal and the IDE; the id is [`store-unavailable`](errors.md#store-unavailable) |
 
 A stopped or missing container is an error, not "no value". `??` hides it only with [`FallbackOnFailure`](functions.md#fallbacks).
 

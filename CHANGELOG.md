@@ -24,6 +24,9 @@
 - `GitContext` extends `ExpressionContext`, so `ctx.Expression.RunCommand(...)` is now `ctx.RunCommand(...)`. `ctx.Branch` is `null` without a branch; before, it ended the function with no value. `ctx.Worktree` is new and follows the same rule.
 - The constructor of `ExpressionOptions` is internal. You get the options in the callback of `AddExpressions` or `AddConfigurationExpressions`.
 - The last part of the link in some errors has a new name: `failed-by-author` is `function-stopped`, `command-timeout` is `bad-timeout`, and `source-added-later` is `source-inserted`.
+- `config` with a key that nobody sets has the new id `key-not-set`. It was `no-value`, which now only means that a function or a store has nothing.
+- A store that this machine cannot use has the new id `store-unavailable`: `op`, `secret-tool`, `docker` or `kubectl` is not installed, or the system has no keyring. Before, it was `failed-by-author` or `command-not-found`. A locked store is `function-stopped`.
+- A value that a function returns after its timeout is not used. The call is the error `timeout`, and a fallback counts as after every timeout. In beta 1 the late value was used.
 
 New and fixed:
 
@@ -34,7 +37,12 @@ New and fixed:
 - The doc comment of every public member says what happens in the special cases, and links to its section of the documentation.
 - The page [Local settings in secrets.json](https://dragoant.github.io/Configuration/secrets-json/): how the user secrets file holds the settings of one machine without a plain secret, so that an agent may read and edit it.
 - The skill has `check-secrets.cs`. It says which keys of a `secrets.json` can have a plain secret, and never shows a value. The skill tells an agent to run it first and to put local settings into this file.
-- `~{keyring-user(my-db)}` gives the login of a keyring entry, so a connection string needs neither the login nor the password as plain text.
+- `~{keyring-user(my-db)}` gives the login of a keyring entry, so a connection string needs neither the login nor the password as plain text. An entry that does not exist has no value, the same as with `keyring`, so `??` works. An entry without a login is the error `no-login`.
+- `ctx.Unavailable(problem, fix)` ends your own function with the id `store-unavailable`.
+- `FunctionTimeout` can be `Timeout.InfiniteTimeSpan`, for a function that waits for a person. A second thread that reads the same expression waits and gets the same result.
+- `FindExpressionMistakes()` is the check of `VerifyExpressions()`, but it returns the mistakes. `FindExpressionMistakes("Contoso")` checks only one section, and the functions of other sections do not run.
+- A function can read a variable with `ctx.ReadVariable` on another thread.
+- Two recipes: [several environments in one process](https://dragoant.github.io/Configuration/builder/#several-environments-in-one-process) and [ask for a missing login](https://dragoant.github.io/Configuration/functions/#ask-for-a-missing-login).
 - A timeout while the Vault server sends its answer is always shown as a timeout.
 - A command that writes more than 16 MB is always the same error, also when its exit code is not 0.
 - Arguments that are too long for the system have their own error text.
@@ -44,7 +52,7 @@ New and fixed:
 - `~{var(Domain)}` reads the key `ConfigurationExpressions:Vars:Domain`, so a value is written once and used in many settings.
 - `~{ticket}` in the Git extension gives the id of the task in the branch, and the formats `lower` and `upper` change its letters. `TicketStyles`, `TicketProjects` and `TicketPattern` say how your team writes an id.
 - An expression can have up to 8 formats, such as `~{ticket | lower | conn}`.
-- `UsePresets()` lays one named section of `ConfigurationExpressions:Presets` over the other values, and `~{preset}` gives its name. The key `ConfigurationExpressions:Preset` chooses it, or another key with `UsePresets(key)`. One of these keys without `UsePresets()` is an error at the start.
+- `UsePresets()` lays one named section of `ConfigurationExpressions:Presets` over the other values, and `~{preset}` gives its name. The key `ConfigurationExpressions:Preset` chooses it, or another key with `UsePresets(key)`. One of these keys without `UsePresets()` is an error at the start. Only one preset can be chosen: a comma in the choice or in the name of a preset, and a list under the key, are the error `several-presets`.
 - A variable that no expression uses, and an unknown key in the section `ConfigurationExpressions`, are errors at the start. The error shows the source, the nearest name and all known names. `o.AllowUnusedVars = true` allows unused variables.
 - `o.AddVar(name, description, defaultValue)` declares a variable that code reads, also in an extension.
 - `ctx.ReadVariable(name)` reads a variable inside a function, with its expressions replaced. The variable then counts as used.
@@ -55,6 +63,12 @@ New and fixed:
 - A second call that throws also restores the settings of the extensions.
 - A failed start of the host writes one entry with the level `Critical` to the log, with the id, the key, the source and the link of each mistake.
 - An error is always one line for each mistake, and more fixes name the exact line to write.
+
+### DragoAnt.Configuration.Expressions.Azure
+
+**Breaking:**
+
+- Without any login, `azure-secret` has the new id `store-unavailable`. Before, it was `failed-by-author`. A login that is refused is `function-stopped`.
 
 ## 0.1.0-beta.1
 

@@ -87,7 +87,8 @@ A fallback in code for `keyring` needs `AddFallbackAny`, because the function ta
 | macOS | the account of the entry |
 | Linux | the attribute `username` of the entry |
 
-- **An entry that does not exist or has no login is an [error](errors.md#no-login)**, and `??` hides it only with `FallbackOnFailure`. The error has the command that stores the entry.
+- **An entry that does not exist has no value**, the same as with `keyring`. So `??` works for both: `~{keyring-user(my-db) ?? app}`. Without `??` it is an [error](errors.md#no-value) with the command that stores the entry.
+- **An entry without a login is an [error](errors.md#no-login)**, and `??` hides it only with `FallbackOnFailure`. The error has the command that stores the login.
 - **Different logins for one name are an [error](errors.md#several-logins) on Linux.** An entry without a login next to one with a login counts too. macOS gives the first entry and does not say that there are more. On Windows a name has only one entry.
 - **The login is not a secret, but the library does not print it**, not in the log and not in an error.
 - **The password is not needed for it.** On macOS the library does not read it. On Linux, `secret-tool` always prints it next to the login, and the library does not keep or show this output.
@@ -122,7 +123,8 @@ On Windows an entry is found by its name, `contoso`. When that entry has another
 | has no value | check the name, or the service and the user; upper and lower case can matter |
 | it has 3 arguments | write `~{keyring(name)}` or `~{keyring(service, user)}`; quote a name that has a comma |
 | the name is empty, the service or the user is empty | write the missing text |
-| the entry of the keyring does not exist, or has no login | run the command in the error, see [No login](errors.md#no-login) |
+| has no value: the entry of the keyring does not exist | run the command in the error, or add a fallback with `??` |
+| the entry of the keyring has no login | run the command in the error, see [No login](errors.md#no-login) |
 | the keyring has entries with different logins (Linux) | keep one of them, see [Several logins](errors.md#several-logins) |
 | the keyring is locked (Linux) | unlock it with Passwords and Keys (seahorse), or log in to the desktop again |
 | the keyring did not give the entry (Linux) | run `secret-tool lookup service <name>` in a terminal, for two arguments with `username <user>` after it: it prints the reason, or the password |
@@ -131,6 +133,9 @@ On Windows an entry is found by its name, `contoso`. When that entry has another
 | Windows did not give the entry | look for it under Windows Credentials, Generic Credentials, as the user who runs the application |
 | the entry has no text that can be read (Windows), the entry is not text in UTF-8 (macOS) | store the password again as text |
 | this system has no keyring that can be read | use another function there, such as [`file` or `env`](environment.md) |
+| this logon session has no Windows credentials | run the application in the session of a user, not over a network logon |
+
+A missing `secret-tool`, a system without a keyring and a session without credentials have the id `store-unavailable`, so a program can tell them from a locked keyring. See [Store unavailable](errors.md#store-unavailable).
 
 ## Containers and CI
 

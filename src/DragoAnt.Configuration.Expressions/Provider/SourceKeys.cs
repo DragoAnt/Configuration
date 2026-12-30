@@ -10,6 +10,11 @@ internal static class SourceKeys
     public static IEnumerable<string> Of(IConfigurationProvider provider) =>
         Walk(ChildrenOf(provider, null), key => ChildrenOf(provider, key));
 
+    /// <summary>Says if a key is the section itself or below it.</summary>
+    public static bool IsIn(string section, string key) =>
+        key.StartsWith(section, StringComparison.OrdinalIgnoreCase)
+        && (key.Length == section.Length || key[section.Length] == ':');
+
     /// <summary>These items and everything below them, each one before its children.</summary>
     public static IEnumerable<T> Walk<T>(IEnumerable<T> first, Func<T, IEnumerable<T>> childrenOf)
     {

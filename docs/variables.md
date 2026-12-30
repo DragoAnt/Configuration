@@ -89,7 +89,7 @@ catch (ExpressionException error)
 
 | Name | Error |
 | --- | --- |
-| a variable that an expression uses, but nobody sets | [No value](errors.md#no-value) |
+| a variable that an expression uses, but nobody sets | [Key not set](errors.md#key-not-set) |
 | a variable that is set, but no expression uses it and nobody declared it | [Unused variable](errors.md#unused-variable) |
 | a key directly in the section that the package does not know, such as `Var` | [Unknown setting](errors.md#unknown-setting) |
 

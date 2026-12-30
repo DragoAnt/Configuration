@@ -47,6 +47,21 @@ public sealed class ReadVariableTests
             ("Db", "~{stand2}"))["Db"].Should().Be("db1");
 
     [Fact]
+    public void It_works_on_another_thread_too()
+    {
+        var root = Build(
+            o => o.AddFunc("own", ctx => Task.Factory.StartNew(
+                () => ctx.ReadVariable("Host"),
+                TestContext.Current.CancellationToken,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default).Result),
+            ($"{Vars}:Host", "~{stand}"),
+            ("Db", "~{own}"));
+
+        root["Db"].Should().Be("abc-50");
+    }
+
+    [Fact]
     public void The_variable_counts_as_used_and_another_one_does_not()
     {
         var error = Fail(Build(_ => { }, ($"{Vars}:Host", "db1"), ($"{Vars}:Hots", "db2"), ("Db", "~{read(Host)}")));

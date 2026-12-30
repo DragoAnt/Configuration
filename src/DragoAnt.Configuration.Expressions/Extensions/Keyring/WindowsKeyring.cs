@@ -11,6 +11,7 @@ internal static class WindowsKeyring
 {
     private const int Generic = 1;
     private const int NotFound = 1168;
+    private const int NoSuchLogonSession = 1312;
 
     public static string? Read(ExpressionContext context, string service, string? user)
     {
@@ -22,21 +23,26 @@ internal static class WindowsKeyring
 
     public static string ReadUser(ExpressionContext context, string service)
     {
-        var entry = Find(context, service);
-        return entry?.User is { Length: > 0 } user ? user : throw Errors.NoLogin(
-            exists: entry is not null,
-            $"run cmdkey /generic:NAME /user:LOGIN /pass in a terminal; {KeyringExtension.StoreHint}");
+        const string fix = $"run cmdkey /generic:NAME /user:LOGIN /pass in a terminal; {KeyringExtension.StoreHint}";
+        var entry = Find(context, service) ?? throw KeyringExtension.NoEntry(fix);
+        return entry.User is { Length: > 0 } user ? user : throw Errors.NoLogin(fix);
     }
+
+    internal static Exception Failed(ExpressionContext context, int error) => error == NoSuchLogonSession
+        ? context.Unavailable(
+            "this logon session has no Windows credentials.",
+            $"run the application in the session of a user and not over a network logon, or use another function here, see {KeyringExtension.Page}.")
+        : context.Fail(
+            $"Windows did not give the entry (error {error}).",
+            "look for the entry under Windows Credentials, Generic Credentials: run control /name Microsoft.CredentialManager "
+            + "as the user who runs the application.");
 
     private static Entry? Find(ExpressionContext context, string target)
     {
         if (!CredRead(target, Generic, 0, out var memory))
         {
             var error = Marshal.GetLastPInvokeError();
-            return error == NotFound ? null : throw context.Fail(
-                $"Windows did not give the entry (error {error}).",
-                "look for the entry under Windows Credentials, Generic Credentials: run control /name Microsoft.CredentialManager "
-                + "as the user who runs the application.");
+            return error == NotFound ? null : throw Failed(context, error);
         }
 
         try

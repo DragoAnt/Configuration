@@ -16,6 +16,7 @@ internal static partial class Errors
     public const string FormatCode = "format-failed";
 
     private const string CommandNotFoundCode = "command-not-found";
+    private const string KeyNotSetCode = "key-not-set";
 
     private const string Page = "https://dragoant.github.io/Configuration/errors/#";
 
@@ -66,6 +67,29 @@ internal static partial class Errors
         "unknown-preset",
         isMistake: true);
 
+    public static ExpressionException PresetChoiceWithComma(string key, string source) => InValue(
+        key,
+        source,
+        "this value has a comma, but only one preset can be chosen.",
+        "write the name of one preset, and put the values that both need into the settings outside of the presets.",
+        "several-presets",
+        isMistake: true);
+
+    public static ExpressionException PresetChoiceWithKeys(string key, string source) => InValue(
+        key,
+        source,
+        "this key has keys below it, such as a list, but only one preset can be chosen.",
+        $"write the name of one preset as the value of {key}, and remove the keys below it.",
+        "several-presets",
+        isMistake: true);
+
+    public static ExpressionException PresetNameWithComma(string key, string source) => InValue(
+        key,
+        source,
+        "the name of this preset has a comma; a choice with a comma is an error, because only one preset can be chosen.",
+        "give the preset a name without a comma.",
+        "several-presets");
+
     public static ExpressionException PresetList(string key, string source, int length, int lengthBelow) => InValue(
         key,
         source,
@@ -97,11 +121,11 @@ internal static partial class Errors
     public static ExpressionException FunctionStopped(string problem, string fix) =>
         InContext(new(problem, fix, "function-stopped") { IsByAuthor = true });
 
+    public static ExpressionException StoreUnavailable(string problem, string fix) =>
+        InContext(new(problem, fix, "store-unavailable") { IsByAuthor = true });
+
     // The name of the entry can be a secret: it is an argument that is quoted or that another function gave.
-    public static ExpressionException NoLogin(bool exists, string fix) => InContext(new(
-        $"the entry of the keyring {(exists ? "has no login" : "does not exist")}.",
-        fix,
-        "no-login"));
+    public static ExpressionException NoLogin(string fix) => InContext(new("the entry of the keyring has no login.", fix, "no-login"));
 
     public static ExpressionException SeveralLogins() => InContext(new(
         "the keyring has entries with different logins for this service.",
@@ -240,6 +264,18 @@ internal static partial class Errors
         place,
         $"has no value: the key {key} is not set.{(description is null ? "" : $" It is: {description.TrimEnd().TrimEnd('.')}.")}",
         $"add {key} to a configuration source, or add a fallback with ??.",
+        KeyNotSetCode);
+
+    public static ExpressionException HiddenKeyNotSet(ErrorPlace place) => InExpression(
+        place,
+        "has no value: the key is not set. The key is not shown, because it can be a secret.",
+        "correct the name or add the key to a configuration source, or add a fallback with ??.",
+        KeyNotSetCode);
+
+    public static ExpressionException NoKeyringEntry(ErrorPlace place, string fix) => InExpression(
+        place,
+        "has no value: the entry of the keyring does not exist.",
+        $"{fix} Or add a fallback with ??.",
         "no-value");
 
     public static ExpressionException EmptyVariableName(ErrorPlace place, string section) => InExpression(
@@ -287,14 +323,21 @@ internal static partial class Errors
         "check what that function waits for, or set a longer FunctionTimeout on the extension or on the options.",
         "timeout");
 
-    public static ExpressionException ReadsItself(ErrorPlace place, TimeSpan limit) => InExpression(
-        place,
-        "reads itself, because its function reads a key that needs the same call, "
-        + $"or a parallel call of the same function takes longer than {Seconds(limit)} s.",
-        "do not read this key inside the function; if the function does not read it, check what it waits for, "
-        + "or set a longer FunctionTimeout on its extension or on the options.",
-        "reads-itself",
-        isMistake: true);
+    // Without a limit a second thread waits, so only the function itself can be the reason.
+    public static ExpressionException ReadsItself(ErrorPlace place, TimeSpan limit)
+    {
+        var (otherReason, otherFix) = limit == Timeout.InfiniteTimeSpan
+            ? ("", "")
+            : ($", or a parallel call of the same function takes longer than {Seconds(limit)} s",
+                "; if the function does not read it, check what it waits for, "
+                + "or set a longer FunctionTimeout on its extension or on the options");
+        return InExpression(
+            place,
+            $"reads itself, because its function reads a key that needs the same call{otherReason}.",
+            $"do not read this key inside the function{otherFix}.",
+            "reads-itself",
+            isMistake: true);
+    }
 
     public static string LinkTo(string code) => Page + code;
 

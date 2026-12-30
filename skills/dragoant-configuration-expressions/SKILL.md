@@ -196,7 +196,7 @@ The category is `DragoAnt.Configuration.Expressions`, the level is `Information`
 
 An environment variable without `__` in its name, such as `MY_DB`, is never replaced when no other source has the key and no expression reads it: every read gives its text. Use a key with a section, `Db__Main`, or put the key into `appsettings.json` too.
 
-A configuration without a host has no check at the start. Call `configuration.VerifyExpressions()`.
+A configuration without a host has no check at the start. Call `configuration.VerifyExpressions()`. `configuration.FindExpressionMistakes("Contoso")` returns the mistakes of one section and throws nothing: use it in a tool that asks for a missing login, and in a live test that skips without one.
 
 When it fails, there is one line for each mistake. A failed start of a host also writes these lines to the log, in one entry with the level `Critical`. For each line:
 

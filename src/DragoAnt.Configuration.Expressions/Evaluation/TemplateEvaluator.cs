@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using DragoAnt.Configuration.Expressions.Parsing;
 using DragoAnt.Configuration.Expressions.Registration;
 
@@ -31,13 +30,13 @@ internal sealed class TemplateEvaluator(
     private static int _nesting;
 
     private readonly FunctionCaller _caller = new(options, cache, replaced);
-    private readonly ConcurrentDictionary<string, bool> _referencedKeys = new(StringComparer.OrdinalIgnoreCase);
+    private readonly NotedReads<string> _referencedKeys = new(StringComparer.OrdinalIgnoreCase);
+    private readonly NotedReads<ComputedRead> _computedReads = new(EqualityComparer<ComputedRead>.Default);
 
-    private readonly ConcurrentDictionary<ComputedRead, bool> _computedReads = new();
+    /// <summary>The keys that the values of these readers have read; without a condition those of all values.</summary>
+    public IReadOnlyCollection<string> ReferencedKeysOf(Func<string, bool>? isReader) => _referencedKeys.By(isReader);
 
-    public IReadOnlyCollection<string> ReferencedKeys => [.. _referencedKeys.Keys];
-
-    public IReadOnlyCollection<ComputedRead> ComputedReads => [.. _computedReads.Keys];
+    public IReadOnlyCollection<ComputedRead> ComputedReadsOf(Func<string, bool>? isReader) => _computedReads.By(isReader);
 
     public string Evaluate(string key, RawValue raw, IRawValues values) => Evaluate(key, raw, values, null);
 
@@ -215,8 +214,10 @@ internal sealed class TemplateEvaluator(
         if (result.NoValueError is { } noValue)
             throw noValue(place, options.Section);
 
-        if (!Names.ReadsKey(part.Name) || HidesArguments(part))
+        if (!Names.ReadsKey(part.Name))
             throw Errors.NoValue(place);
+        if (HidesArguments(part))
+            throw Errors.HiddenKeyNotSet(place);
 
         var key = KeyOf(part.Name, Replace(part.Arguments[0].Value, origin));
         var variable = options.Section.FindVariable(key) is { } name ? registry.FindVariable(name) : null;
@@ -282,14 +283,15 @@ internal sealed class TemplateEvaluator(
     /// <summary>Remembers the key for the check, and returns the expression that computed it, or null for a key that can be shown.</summary>
     private ComputingExpression? Note(string key, ExpressionPart part, Origin origin)
     {
+        var reader = KeysInReading().FirstOrDefault() ?? origin.Key;
         if (!CanBeComputed(key, part))
         {
-            _referencedKeys.TryAdd(key, true);
+            _referencedKeys.Add(key, reader);
             return null;
         }
 
         var computing = origin.Computing ?? new(origin.Key, part.ToMaskedText(origin.Prefix));
-        _computedReads.TryAdd(new(key, computing.Key, computing.Text), true);
+        _computedReads.Add(new(key, computing.Key, computing.Text), reader);
         return computing;
     }
 
@@ -298,8 +300,9 @@ internal sealed class TemplateEvaluator(
         part.Arguments.Any(argument => argument.Value.HasExpressions)
         && (Names.ReadsKey(part.Name) || options.Section.FindVariable(key) is not null);
 
+    // A function can read a variable on another thread, and that one has no list yet.
     private IEnumerable<string> KeysInReading() =>
-        _reading!.Where(entry => entry.Evaluator == this).Select(entry => entry.Key);
+        (_reading ?? []).Where(entry => entry.Evaluator == this).Select(entry => entry.Key);
 
     private SettingValue ReadKey(string key, Origin origin, ComputingExpression? computing)
     {

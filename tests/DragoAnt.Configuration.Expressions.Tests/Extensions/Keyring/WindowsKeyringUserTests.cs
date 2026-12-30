@@ -28,13 +28,14 @@ public sealed class WindowsKeyringUserTests : IDisposable
     }
 
     [Fact]
-    public void A_missing_entry_is_an_error_with_the_command_that_stores_it()
+    public void A_missing_entry_has_no_value_and_its_error_has_the_command_that_stores_it()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), OnlyWindows);
 
-        _reader.Fail(TextWithFallback).Should()
-            .Contain("the entry of the keyring does not exist.").And.Contain(StoreCommand).And
-            .Contain("https://dragoant.github.io/Configuration/errors/#no-login");
+        _reader.Read(TextWithFallback).Should().Be("dev");
+        _reader.Fail($"~{{keyring-user({_service})}}").Should()
+            .Contain("has no value: the entry of the keyring does not exist.").And.Contain(StoreCommand).And
+            .Contain("https://dragoant.github.io/Configuration/errors/#no-value");
     }
 
     [Fact]
@@ -44,6 +45,6 @@ public sealed class WindowsKeyringUserTests : IDisposable
         using var entry = new WindowsCredential(_service, "", Encoding.Unicode.GetBytes("hunter2"));
 
         _reader.Fail(TextWithFallback).Should()
-            .Contain("the entry of the keyring has no login.").And.Contain(StoreCommand);
+            .Contain("the entry of the keyring has no login.").And.Contain(StoreCommand).And.EndWith("#no-login");
     }
 }

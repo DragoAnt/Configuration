@@ -1,4 +1,5 @@
 using DragoAnt.Configuration.Expressions.Evaluation;
+using DragoAnt.Configuration.Expressions.Presets;
 using DragoAnt.Configuration.Expressions.Provider;
 using DragoAnt.Configuration.Expressions.Registration;
 using Microsoft.Extensions.Configuration;
@@ -55,10 +56,24 @@ internal sealed class NameCheck
             .Select(found => Errors.UnknownSetting(found.Key, SourceOf(found.Provider), NearName.Find(found.Name, names), names));
     }
 
+    /// <summary>Names that would look like several presets; a wrong name is a mistake also when nobody chooses it.</summary>
+    public IEnumerable<ExpressionException> FindPresetNamesWithComma() =>
+        from provider in _options.PresetKey is null ? [] : _withPresets
+        from name in PresetSection.Children(provider, Section.Presets.Path).Order(ConfigurationKeyComparer.Instance)
+        where name.Contains(PresetSection.Separator, StringComparison.Ordinal)
+        select Errors.PresetNameWithComma(Section.Presets.KeyOf(name, null), SourceOf(provider));
+
     /// <summary>A choice and presets that nothing reads; an empty choice chooses nothing, so it is no mistake.</summary>
     public IEnumerable<ExpressionException> FindKeysWithoutPresets()
     {
-        var choices = _keys.Where(found => PackageSection.IsPreset(found.Inner) && found.HasText);
+        // A list has a key for each of its values, and it is one mistake.
+        var choices = _keys
+            .Where(found => found.HasText && !string.Equals(found.Key, _options.PresetKey, StringComparison.OrdinalIgnoreCase))
+            .Select(found => (found.Key, found.Provider, Below: PackageSection.FindLengthBelowPreset(found.Inner)))
+            .Where(found => found.Below is not null)
+            .Select(found => (Key: found.Key[..^found.Below!.Value], found.Provider))
+            .GroupBy(found => (found.Key.ToUpperInvariant(), found.Provider))
+            .Select(same => same.First());
         if (_options.PresetKey is null)
         {
             return choices.Select(found => Errors.PresetsOff(found.Key, SourceOf(found.Provider)))

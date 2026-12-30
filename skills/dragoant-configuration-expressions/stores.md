@@ -5,6 +5,7 @@ Each section has the setup, the first value and the errors of one store. The set
 What is the same for all of them:
 
 - **No value** means that the store answered and has no such entry. `??` replaces it. **A failure** means that the store did not answer or refused. `??` does not replace it, unless the extension has `FallbackOnFailure = true`.
+- **The store cannot be used on this machine** is a failure with the code `store-unavailable`: `op`, `docker`, `kubectl` or `secret-tool` is not installed, the system has no keyring, or nobody is logged in to Azure. A locked store is `function-stopped`.
 - A result stays as long as the configuration lives, in an application until it ends. A failure is tried again after the timeout: 30 seconds, or `FunctionTimeout` of the extension.
 - A command such as `op` must be in `PATH`. After an installation, restart the terminal and the IDE. A `.cmd` or `.bat` file is not started.
 - Errors and logs never have the value.
@@ -79,15 +80,15 @@ Linux needs the command `secret-tool`: the package `libsecret-tools` on Debian a
 { "Main": "Server=db;User Id=~{keyring-user(my-db) | conn}; Password=~{keyring(my-db) | conn}" }
 ```
 
-A missing entry is no value for `keyring`, but an error for `keyring-user`. `??` replaces this error only with `FallbackOnFailure = true`.
+A missing entry is no value for `keyring` and for `keyring-user`, so `??` works for both. An entry without a login is an error of `keyring-user`, and `??` replaces it only with `FallbackOnFailure = true`.
 
 **Two arguments**, `~{keyring(contoso, Robin Poe)}`, are the service and the user. Use them when one service has several users, or when the Python tool keyring made the entry: `keyring set contoso "Robin Poe"`. With one argument and several users, Linux gives any one of the entries.
 
 | Error | Do |
 | --- | --- |
-| has no value | the name, or the service or the user, is different: look at the entry, or add it |
+| has no value | the name, or the service or the user, is different: look at the entry, or the user adds it; for `keyring-user` the error has the command |
 | it has 3 arguments | write one or two; quote a name that has a comma |
-| the entry does not exist, or has no login | the user runs the command in the error, see `no-login` in `errors.md` |
+| the entry has no login | the user runs the command in the error, see `no-login` in `errors.md` |
 | entries with different logins (Linux) | the user removes the ones that are not used, see `several-logins` in `errors.md` |
 | the keyring is locked (Linux) | the user unlocks it, for example with Passwords and Keys |
 | the keychain did not give the entry (macOS) | the user runs `security unlock-keychain` and allows the access |
@@ -133,6 +134,7 @@ It gives the port of the host that leads to a TCP port of a running container, f
 | --- | --- |
 | docker shows no IPv4 host port for this container and port | start Docker and the container, and publish the port; `docker ps` shows both |
 | the container name is not valid, the port is not a number | correct the argument |
+| the command 'docker' is not found | install it, then restart the terminal and the IDE |
 
 The port stays until the process ends. After a new start of the container, restart the application. More: [Docker](https://dragoant.github.io/Configuration/docker/).
 
@@ -150,6 +152,7 @@ A context without a namespace gives `default`. The other argument is `~{kube(con
 | --- | --- |
 | kubectl shows no current context | the user chooses one with `kubectl config use-context`, or corrects `KUBECONFIG` |
 | kube does not know this argument | write `namespace` or `context` |
+| the command 'kubectl' is not found | install it, then restart the terminal and the IDE |
 
 More: [Kubernetes](https://dragoant.github.io/Configuration/kubernetes/).
 
@@ -184,7 +187,7 @@ builder.Build().Run();
 | Error | Do |
 | --- | --- |
 | has no value | the secret, the field or the parameter does not exist in this account and region, or the field is `null` |
-| the call of AWS failed with ... | the user logs in again; check `Profile` and `Region` |
+| the call of AWS failed with ... | the user logs in again; check `Profile` and `Region`. A missing login is `function-stopped` here, because the SDK does not tell it from a wrong profile |
 | the secret is not a JSON object | write `~{aws-secret(name)}` for the whole secret |
 | the secret is binary | store it as a text |
 

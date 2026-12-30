@@ -86,6 +86,31 @@ Console.WriteLine(Read("~{ticket(main) ?? dev}"));
 - Test no value and the failure too. Catch `ExpressionException` and compare `Keys` or a part of `Message`.
 - For a function that uses the branch, add the key `ConfigurationExpressions:GitBranch` to the values of the test. It needs no repository, and each test can have its own branch, also in parallel. Do not use the environment variable for this: it belongs to the whole process.
 
+## Skip a live test without a login
+
+A live test checks only its own section and skips when every mistake there has the code `no-value` or `store-unavailable`:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Orders:Password", "~{password(orders)}"), new("Retail:Password", "~{password(retail)}")])
+    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("password", (ctx, name) => name == "orders" ? "test" : null))
+    .Build();
+
+foreach (var section in new[] { "Orders", "Retail" })
+{
+    var mistakes = configuration.FindExpressionMistakes(section);
+    var skips = mistakes.Count > 0 && mistakes.All(mistake => mistake.Code is "no-value" or "store-unavailable");
+    Console.WriteLine($"{section}: {(skips ? "skip" : "run")}");
+    // Orders: run
+    // Retail: skip
+}
+```
+
+Do not skip on another code: `key-not-set` is a typo, and `function-stopped` is a locked store or a refused login.
+
 ## Check the settings files
 
 This finds a wrong name, a wrong number of arguments and a syntax error, without a store:

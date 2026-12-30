@@ -7,6 +7,8 @@ namespace DragoAnt.Configuration.Expressions;
 /// <content>How the package itself changes and reads the options.</content>
 public sealed partial class ExpressionOptions
 {
+    internal static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
+
     internal bool IsLocal(string environmentName) =>
         ExpandsEverywhere || LocalEnvironments.Contains(environmentName);
 
@@ -54,7 +56,9 @@ public sealed partial class ExpressionOptions
     }
 
     internal static TimeSpan CheckTimeout(TimeSpan time) =>
-        time > TimeSpan.Zero && time.TotalMilliseconds <= int.MaxValue ? time : throw Errors.BadTimeout();
+        time == Timeout.InfiniteTimeSpan || (time > TimeSpan.Zero && time.TotalMilliseconds <= int.MaxValue)
+            ? time
+            : throw Errors.BadTimeout();
 
     internal void Add(
         string name,

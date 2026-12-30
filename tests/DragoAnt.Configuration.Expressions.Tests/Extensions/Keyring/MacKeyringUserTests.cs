@@ -52,13 +52,14 @@ public sealed class MacKeyringUserTests : IDisposable
     }
 
     [Fact]
-    public void A_missing_entry_is_an_error_with_the_command_that_stores_it()
+    public void A_missing_entry_has_no_value_and_its_error_has_the_command_that_stores_it()
     {
         _entry = new(44, "", "The specified item could not be found in the keychain.");
 
-        _reader.Fail(TextWithFallback, UseFake).Should()
-            .Contain("the entry of the keyring does not exist.").And
-            .Contain("run security add-generic-password -s NAME -a LOGIN -w in a terminal");
+        _reader.Read(TextWithFallback, UseFake).Should().Be("dev");
+        _reader.Fail(Text, UseFake).Should()
+            .Contain("has no value: the entry of the keyring does not exist.").And
+            .Contain("run security add-generic-password -s NAME -a LOGIN -w in a terminal").And.EndWith("#no-value");
     }
 
     [Fact]
@@ -92,6 +93,7 @@ public sealed class MacKeyringUserTests : IDisposable
         var service = $"da-config-test-{Guid.NewGuid():N}";
         var text = $"~{{keyring-user({service})}}";
         _reader.Fail(text).Should().Contain("does not exist.");
+        _reader.Read($"~{{keyring-user({service}) ?? dev}}").Should().Be("dev");
         Security("add-generic-password", "-s", service, "-a", login, "-w", "hunter2").Should().Be(0);
         try
         {

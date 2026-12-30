@@ -12,7 +12,7 @@ public sealed class CommandTimeoutTests
     private int _runs;
 
     public static TheoryData<TimeSpan> WrongTimes =>
-        [TimeSpan.Zero, TimeSpan.FromTicks(-1), Timeout.InfiniteTimeSpan, Longest + TimeSpan.FromMilliseconds(1), TimeSpan.MaxValue];
+        [TimeSpan.Zero, TimeSpan.FromTicks(-1), TimeSpan.FromMilliseconds(-2), Longest + TimeSpan.FromMilliseconds(1), TimeSpan.MaxValue];
 
     [Fact]
     public void The_time_of_an_extension_replaces_the_one_of_the_options()
@@ -64,6 +64,7 @@ public sealed class CommandTimeoutTests
         _runs.Should().Be(1);
 
         _host.Time.Advance(TimeSpan.FromTicks(1));
+        _host.SetLongLimit();
         _host.Evaluate("~{next} ~{slow}").Should().Be("next late");
     }
 
@@ -102,7 +103,7 @@ public sealed class CommandTimeoutTests
             });
         });
         _ = _host.Evaluator;
-        var first = Read(() => _host.Evaluate("~{busy}"));
+        var first = Read(() => _host.Fail("~{busy}").Message);
         started.Wait(cancellation);
 
         try
@@ -116,14 +117,14 @@ public sealed class CommandTimeoutTests
             release.Set();
         }
 
-        (await first).Should().Be("done");
+        (await first).Should().Contain("took longer than 0.05 s");
 
         Task<string> Read(Func<string> read) =>
             Task.Factory.StartNew(read, cancellation, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     [Fact]
-    public async Task A_parallel_call_gets_the_result_of_a_call_that_ends_just_after_its_time()
+    public async Task A_parallel_call_gets_the_timeout_of_a_call_that_ends_just_after_its_time()
     {
         var cancellation = TestContext.Current.CancellationToken;
         using var started = new ManualResetEventSlim();
@@ -136,15 +137,15 @@ public sealed class CommandTimeoutTests
         });
         _ = _host.Evaluator;
         var first = Task.Factory.StartNew(
-            () => _host.Evaluate("~{late}"),
+            () => _host.Fail("~{late}").Message,
             cancellation,
             TaskCreationOptions.LongRunning,
             TaskScheduler.Default);
         started.Wait(cancellation);
 
-        _host.Evaluate("~{late}").Should().Be("done");
+        _host.Fail("~{late}").Message.Should().Contain("took longer than 0.05 s");
 
-        (await first).Should().Be("done");
+        (await first).Should().Contain("took longer than 0.05 s");
     }
 
     [Fact]
@@ -235,7 +236,7 @@ public sealed class CommandTimeoutTests
         foreach (var set in new Action[] { () => extension.FunctionTimeout = time, () => options.FunctionTimeout = time })
         {
             set.Should().Throw<ArgumentOutOfRangeException>().Which.Message.Should()
-                .Contain("FunctionTimeout must be more than zero and at most 24 days.").And.Contain("Fix: ").And.EndWith("#bad-timeout");
+                .Contain("FunctionTimeout must be more than zero and at most 24 days, or Timeout.InfiniteTimeSpan.").And.Contain("Fix: ").And.EndWith("#bad-timeout");
         }
 
         extension.FunctionTimeout.Should().Be(Short);

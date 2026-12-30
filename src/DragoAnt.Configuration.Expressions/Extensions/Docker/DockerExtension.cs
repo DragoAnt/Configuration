@@ -37,7 +37,11 @@ public sealed class DockerExtension : ExpressionExtension<ExpressionContext>
                 "use the TCP port inside the container, like 5432.");
         }
 
-        return FindPort(context.RunCommand("docker", "port", container, $"{number}/tcp")) ?? throw context.Fail(
+        var output = context.WithTool(
+            "docker",
+            "install Docker, then restart the terminal and the IDE, see https://dragoant.github.io/Configuration/docker/.",
+            () => context.RunCommand("docker", "port", container, $"{number}/tcp"));
+        return FindPort(output) ?? throw context.Fail(
             "docker shows no IPv4 host port for this container and port.",
             "start Docker and the container, and publish the port; 'docker ps' shows the running containers and their ports.");
     }

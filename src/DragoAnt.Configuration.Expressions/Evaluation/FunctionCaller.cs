@@ -88,13 +88,14 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
         var token = CancellationToken.None;
         try
         {
-            using var deadline = new Deadline(limit);
-            token = deadline.Token;
-            return new(invoke(createContext(token), arguments));
+            using var deadline = limit == Timeout.InfiniteTimeSpan ? null : new Deadline(limit);
+            token = deadline?.Token ?? CancellationToken.None;
+            var value = invoke(createContext(token), arguments);
+            return token.IsCancellationRequested ? TookTooLong(limit, part) : new(value);
         }
         catch (Exception error) when (Unwrap(error) is NoValueException noValue)
         {
-            return new(null) { NoValueError = noValue.Error };
+            return token.IsCancellationRequested ? TookTooLong(limit, part) : new(null) { NoValueError = noValue.Error };
         }
         catch (Exception error) when (FindMistake(error) is { } mistake)
         {
@@ -106,10 +107,7 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
         }
         catch (Exception) when (token.IsCancellationRequested)
         {
-            return new(null, new($"took longer than {Errors.Seconds(limit)} s{part}", place => Errors.TookTooLong(place, part, limit))
-            {
-                IsTimeout = true,
-            });
+            return TookTooLong(limit, part);
         }
         catch (Exception error)
         {
@@ -117,6 +115,10 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
             return new(null, new($"failed{part} with {type}", place => Errors.FunctionFailed(place, part, type)));
         }
     }
+
+    private static Result TookTooLong(TimeSpan limit, string part) => new(
+        null,
+        new($"took longer than {Errors.Seconds(limit)} s{part}", place => Errors.TookTooLong(place, part, limit)) { IsTimeout = true });
 
     // Task.Result and Task.Wait wrap the exception. "No value" counts only alone: it must not hide the failure of another task.
     private static Exception Unwrap(Exception error)

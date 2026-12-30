@@ -138,6 +138,8 @@ The variable `AWS_ENDPOINT_URL` of the AWS SDK works too.
 | took longer than 30 s | check the network and the login, or set a longer [`FunctionTimeout`](functions.md#timeout) |
 | has no value | check the name and the region: a secret belongs to one region |
 
+A missing login has the id `function-stopped`, not [`store-unavailable`](errors.md#store-unavailable): the SDK gives the same error for a missing login, a wrong profile and a missing region.
+
 An error shows only the code of AWS, never its message. `??` hides an error only with [`FallbackOnFailure`](functions.md#fallbacks). A server error is tried one more time.
 
 ## Containers and CI

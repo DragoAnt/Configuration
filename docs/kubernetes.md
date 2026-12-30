@@ -42,7 +42,7 @@ A context without a namespace gives `default`, the same as `kubectl` uses.
 | --- | --- |
 | kubectl shows no current context | choose one with `kubectl config use-context`, or correct the file that the variable `KUBECONFIG` names |
 | kube does not know this argument | write `namespace` or `context`, in lower case |
-| the command 'kubectl' is not found | install it and restart the terminal and the IDE |
+| the command 'kubectl' is not found | install it and restart the terminal and the IDE; the id is [`store-unavailable`](errors.md#store-unavailable) |
 
 `??` hides these errors only with [`FallbackOnFailure`](functions.md#fallbacks).
 

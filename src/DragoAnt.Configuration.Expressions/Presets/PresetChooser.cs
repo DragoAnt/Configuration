@@ -13,11 +13,8 @@ internal sealed record ChosenPreset(string Name, IReadOnlyList<PresetProblem> Pr
     {
         foreach (var problem in Problems)
         {
-            if (key.StartsWith(problem.Key, StringComparison.OrdinalIgnoreCase)
-                && (key.Length == problem.Key.Length || key[problem.Key.Length] == ':'))
-            {
+            if (SourceKeys.IsIn(problem.Key, key))
                 throw problem.Error();
-            }
         }
     }
 }
@@ -26,6 +23,7 @@ internal sealed record ChosenPreset(string Name, IReadOnlyList<PresetProblem> Pr
 internal sealed class PresetChooser(ExpressionOptions options, SourceValues plain, TemplateEvaluator evaluator)
 {
     private Checked? _last;
+    private CheckedKey? _lastKey;
     private int _version;
 
     private PresetSection Section => options.Section.Presets;
@@ -34,6 +32,7 @@ internal sealed class PresetChooser(ExpressionOptions options, SourceValues plai
 
     public ChosenPreset? Choose(string presetKey)
     {
+        ThrowWhenItHasKeysBelow(presetKey);
         var raw = plain.ReadFinal(presetKey);
         if (string.IsNullOrEmpty(raw.Text))
             return null;
@@ -42,6 +41,8 @@ internal sealed class PresetChooser(ExpressionOptions options, SourceValues plai
         var name = evaluator.Evaluate(presetKey, raw, values);
         if (name.Length == 0)
             return null;
+        if (name.Contains(PresetSection.Separator, StringComparison.Ordinal))
+            throw Errors.PresetChoiceWithComma(presetKey, raw.Source);
 
         IConfigurationProvider[] providers = [.. plain.ProvidersBefore];
         var preset = Find(name, providers) ?? throw UnknownPreset(presetKey, raw, name, NamesIn(providers));
@@ -64,6 +65,22 @@ internal sealed class PresetChooser(ExpressionOptions options, SourceValues plai
     private static ExpressionException UnknownPreset(string presetKey, RawValue raw, string name, IReadOnlyList<string> names) =>
         Errors.UnknownPreset(presetKey, raw.Source, TemplateParser.NeedsParsing(raw.Text!) ? null : NearName.Find(name, names), names);
 
+    // Each read asks for the preset, so the keys are not listed again until a source changes.
+    private void ThrowWhenItHasKeysBelow(string presetKey)
+    {
+        IConfigurationProvider[] providers = [.. plain.Providers];
+        var last = Volatile.Read(ref _lastKey);
+        if (last is null || last.Key != presetKey || !last.Sources.AreSame(Volatile.Read(ref _version), providers))
+        {
+            var sources = Sources.Of(Volatile.Read(ref _version), providers);
+            last = new(presetKey, Array.Find(providers, provider => PresetSection.Children(provider, presetKey).Count > 0), sources);
+            Volatile.Write(ref _lastKey, last);
+        }
+
+        if (last.WithKeysBelow is { } wrong)
+            throw Errors.PresetChoiceWithKeys(presetKey, new RawValue(null, wrong).Source);
+    }
+
     private ChosenPreset? Find(string name, IConfigurationProvider[] providers)
     {
         var version = Volatile.Read(ref _version);
@@ -71,14 +88,13 @@ internal sealed class PresetChooser(ExpressionOptions options, SourceValues plai
         if (Volatile.Read(ref _last) is { } last && last.IsFor(section, name, version, providers))
             return last.Preset;
 
-        // The tokens come before the values, so a change during the check is seen by the next read.
-        IChangeToken[] tokens = [.. providers.Select(provider => provider.GetReloadToken())];
+        var sources = Sources.Of(version, providers);
         var declared = NamesIn(providers).FirstOrDefault(each => string.Equals(each, name, StringComparison.OrdinalIgnoreCase));
         if (declared is null)
             return null;
 
         var preset = new ChosenPreset(declared, PresetRules.FindProblems(section, declared, providers));
-        Volatile.Write(ref _last, new(section, preset, version, providers, tokens));
+        Volatile.Write(ref _last, new(section, preset, sources));
         return preset;
     }
 
@@ -90,19 +106,25 @@ internal sealed class PresetChooser(ExpressionOptions options, SourceValues plai
             .Order(ConfigurationKeyComparer.Instance),
     ];
 
-    private sealed record Checked(
-        PresetSection Section,
-        ChosenPreset Preset,
-        int Version,
-        IConfigurationProvider[] Providers,
-        IChangeToken[] Tokens)
+    /// <summary>The state of the sources for which a check still counts.</summary>
+    private sealed record Sources(int Version, IConfigurationProvider[] Providers, IChangeToken[] Tokens)
+    {
+        // Call it before the values are read, so a change during the check is seen by the next read.
+        public static Sources Of(int version, IConfigurationProvider[] providers) =>
+            new(version, providers, [.. providers.Select(provider => provider.GetReloadToken())]);
+
+        public bool AreSame(int version, IConfigurationProvider[] providers) =>
+            Version == version && Providers.SequenceEqual(providers) && !Tokens.Any(token => token.HasChanged);
+    }
+
+    private sealed record CheckedKey(string Key, IConfigurationProvider? WithKeysBelow, Sources Sources);
+
+    private sealed record Checked(PresetSection Section, ChosenPreset Preset, Sources Sources)
     {
         public bool IsFor(PresetSection section, string name, int version, IConfigurationProvider[] providers) =>
             Section == section
-            && Version == version
             && string.Equals(Preset.Name, name, StringComparison.OrdinalIgnoreCase)
-            && Providers.SequenceEqual(providers)
-            && !Tokens.Any(token => token.HasChanged);
+            && Sources.AreSame(version, providers);
     }
 
     /// <summary>The values without a preset; it remembers what the choice read.</summary>

@@ -102,6 +102,8 @@ The calls on `o`. "In an extension" says if the callback of `AddExtension` has t
 | `UsePresets` | lays one preset over the other values | no | [Presets](presets.md) |
 | `ExpandEverywhere` | replaces expressions in every environment | no | [Add a local environment](environments.md#add-a-local-environment) |
 
+The calls on a built configuration are `VerifyExpressions()`, which [throws the mistakes](builder.md#verify), and `FindExpressionMistakes(section)`, which [returns them](builder.md#find-the-mistakes).
+
 The members of the first parameter of a function are in [Context](functions.md#context), and those of a Git function in [Git](git.md#context). What a program can read from an error is in [Read an error](errors.md#read-an-error).
 
 ## Limits
@@ -111,7 +113,7 @@ The members of the first parameter of a function are in [Context](functions.md#c
 | formats in one expression | 8 |
 | [expressions inside of each other](syntax.md#nesting) | 16 levels |
 | [keys that read each other](syntax.md#read-another-key) with `config` or `var` | 32 expressions |
-| [timeout](functions.md#timeout) | 24 days and 20 hours |
+| [timeout](functions.md#timeout) | 24 days and 20 hours, or no limit with `Timeout.InfiniteTimeSpan` |
 | output of a [command](functions.md#commands) | 16 MB |
 | [file](environment.md#file) | 1 MB |
 | answer of a [Vault server](vault.md#limits) | 4 MB |

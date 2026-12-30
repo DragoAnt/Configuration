@@ -43,11 +43,12 @@ public sealed partial class ExpressionOptions
 
     /// <summary>The time that one call of a function has before its token is cancelled: 30 seconds by default.</summary>
     /// <remarks>
-    /// A failure is kept for the same time, then the next read tries again. An extension can have its own time.
-    /// Zero, less, or 25 days and more throws: <see href="https://dragoant.github.io/Configuration/functions/#timeout"/>
+    /// A failure is kept for the same time, then the next read tries again, and a value that comes after the time is not used. An extension
+    /// can have its own time. <see cref="Timeout.InfiniteTimeSpan"/> has no limit, for a function that waits for a person. Any other time
+    /// of zero, less, or 25 days and more throws: <see href="https://dragoant.github.io/Configuration/functions/#timeout"/>
     /// </remarks>
     /// <example><code>o.FunctionTimeout = TimeSpan.FromMinutes(1);</code></example>
-    public TimeSpan FunctionTimeout { get; set => field = CheckTimeout(value); } = TimeSpan.FromSeconds(30);
+    public TimeSpan FunctionTimeout { get; set => field = CheckTimeout(value); } = DefaultTimeout;
 
     /// <summary>Where the log goes; null by default.</summary>
     /// <remarks>

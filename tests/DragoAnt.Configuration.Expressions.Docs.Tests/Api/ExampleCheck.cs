@@ -44,6 +44,7 @@ internal static class ExampleCheck
             protected static ExpressionException error = null!;
             protected static ExpressionMistake mistake = null!;
             protected static IConfiguration configuration = null!;
+            protected static IConfigurationRoot root = null!;
             protected static IHost host = null!;
             protected static string[] args = [];
             protected static bool isLocal = true;
