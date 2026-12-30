@@ -92,10 +92,6 @@ A source that was added after the expressions has a value with an expression. It
 
 A source was inserted before the expressions after the call of `AddExpressions`. **Fix:** add it before the call, or call `AddExpressions` again after it.
 
-### stream-source
-
-A second call must move the expressions behind new sources and load every source again, but a stream can be read only once. **Fix:** call it only once, after the last source, or read a file instead of the stream.
-
 ### expressions-missing
 
 `VerifyExpressions()` was called on a configuration without expressions. **Fix:** call `AddExpressions` or `AddConfigurationExpressions` first.

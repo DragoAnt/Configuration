@@ -119,14 +119,6 @@ With `ConfigurationBuilder`, a source was inserted before the expressions after 
 
 **Or:** call `AddExpressions` again after you insert it. See [Without a host](builder.md#sources-that-come-later).
 
-## Stream source
-
-With `ConfigurationManager`, a second call must move the expressions behind the new sources. This loads every source again, but a stream can be read only once.
-
-**Fix:** add the expressions once, after the last source.
-
-**Or:** read a file instead of the stream. See [Stream sources](builder.md#stream-sources).
-
 ## Expressions missing
 
 `VerifyExpressions()` was called on a configuration that has no expressions. This is also so when only an inner configuration, added with `AddConfiguration`, has them.

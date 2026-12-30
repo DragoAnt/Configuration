@@ -118,6 +118,6 @@ A container usually has no keyring. Use [`file` or `env`](containers.md) there.
 
 ## Limits
 
-- **Windows does not say how a text was stored.** The library decides between UTF-8 and UTF-16. A text without ASCII characters, for example Chinese, Japanese or Hindi, may be read wrongly: 你好 in UTF-16 comes back as four other characters. Add an ASCII letter or digit to such a password.
+- **Windows does not say how a text was stored.** The library decides between UTF-8 and UTF-16. A text without ASCII characters, for example Chinese, Japanese or Hindi, may be read wrongly: 你好 in UTF-16 comes back as four other characters. Add an ASCII letter or digit to such a password. A UTF-8 text that a program stored with a final zero byte may also be read wrongly.
 - **KeePassXC** can be the Secret Service on Linux. When it is locked, an entry may look missing instead of locked. This was not tested.
 - Every program that runs as you can read the keyring when it is open. [Security](concepts/security.md) says more.

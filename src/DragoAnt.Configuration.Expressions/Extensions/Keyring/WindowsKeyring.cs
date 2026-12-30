@@ -45,10 +45,10 @@ internal static class WindowsKeyring
         }
     }
 
-    // Windows does not say how the text was written, and some programs also store the zero byte that ends a text in C.
+    // Windows does not say how the text was written. A final zero ends a text in C only when the length is odd: with an even length it is UTF-16.
     private static string Decode(ExpressionContext context, byte[] blob)
     {
-        if ((DecodeUtf8(blob) ?? (blob is [.., 0] ? DecodeUtf8([.. blob.Take(blob.Length - 1)]) : null)) is { } text)
+        if ((DecodeUtf8(blob) ?? (blob.Length % 2 == 1 && blob[^1] == 0 ? DecodeUtf8([.. blob.Take(blob.Length - 1)]) : null)) is { } text)
             return text;
 
         return blob.Length % 2 == 0 ? Encoding.Unicode.GetString(blob) : throw context.Fail(
