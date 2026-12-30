@@ -10,10 +10,12 @@
   <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
     <ExtensionsConfigurationVersion>8.0.0</ExtensionsConfigurationVersion>
     <ExtensionsHostingVersion>8.0.1</ExtensionsHostingVersion>
+    <MvcTestingVersion>8.0.34</MvcTestingVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <ExtensionsConfigurationVersion>10.0.16</ExtensionsConfigurationVersion>
     <ExtensionsHostingVersion>10.0.16</ExtensionsHostingVersion>
+    <MvcTestingVersion>10.0.16</MvcTestingVersion>
   </PropertyGroup>
 
   <Import Project="Sdk.props" Sdk="DragoAnt.Build.Sdk" />
