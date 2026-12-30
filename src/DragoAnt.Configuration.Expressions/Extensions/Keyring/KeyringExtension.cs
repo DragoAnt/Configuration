@@ -48,8 +48,12 @@ public sealed class KeyringExtension : ExpressionExtension<ExpressionContext>
     public static class Names
     {
         /// <summary>The password of a user for a service: <c>~{keyring(service, user)}</c>.</summary>
-        /// <remarks><see href="https://dragoant.github.io/Configuration/keyring/"/></remarks>
-        /// <example><code>"Password": "~{keyring(contoso, Robin Poe)}"</code></example>
+        /// <remarks>
+        /// <see href="https://dragoant.github.io/Configuration/keyring/"/>.
+        /// A password with <c>;</c> or <c>"</c> needs <c>| conn</c> in a connection string:
+        /// <see href="https://dragoant.github.io/Configuration/formats/"/>.
+        /// </remarks>
+        /// <example><code>"Db": "Server=db;Password=~{keyring(contoso, Robin Poe) | conn}"</code></example>
         public const string Keyring = "keyring";
     }
 }

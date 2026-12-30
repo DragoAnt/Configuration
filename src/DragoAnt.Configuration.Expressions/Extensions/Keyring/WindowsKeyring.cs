@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
+using System.Text.Unicode;
 
 namespace DragoAnt.Configuration.Expressions;
 
@@ -16,7 +17,7 @@ internal static class WindowsKeyring
         var entry = Find(context, service);
         if (entry?.User != user)
             entry = Find(context, $"{user}@{service}");
-        return entry?.Password;
+        return entry is null ? null : Decode(context, entry.Blob);
     }
 
     private static Entry? Find(ExpressionContext context, string target)
@@ -36,13 +37,27 @@ internal static class WindowsKeyring
             var blob = new byte[credential.BlobSize];
             if (blob.Length > 0)
                 Marshal.Copy(credential.Blob, blob, 0, blob.Length);
-            var encoding = blob.Length % 2 == 0 ? Encoding.Unicode : Encoding.UTF8;
-            return new(Marshal.PtrToStringUni(credential.UserName), encoding.GetString(blob));
+            return new(Marshal.PtrToStringUni(credential.UserName), blob);
         }
         finally
         {
             CredFree(memory);
         }
+    }
+
+    // Windows does not say how the text was written; the zero bytes of UTF-16 are control characters in UTF-8.
+    private static string Decode(ExpressionContext context, byte[] blob)
+    {
+        if (Utf8.IsValid(blob))
+        {
+            var text = Encoding.UTF8.GetString(blob);
+            if (!text.Any(char.IsControl))
+                return text;
+        }
+
+        return blob.Length % 2 == 0 ? Encoding.Unicode.GetString(blob) : throw context.Fail(
+            "the entry has no text that can be read.",
+            "store the password again as text, for example in the Windows Credential Manager.");
     }
 
     [DllImport("advapi32.dll", EntryPoint = "CredReadW", SetLastError = true, CharSet = CharSet.Unicode, ExactSpelling = true)]
@@ -54,7 +69,7 @@ internal static class WindowsKeyring
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern void CredFree(nint credential);
 
-    private sealed record Entry(string? User, string Password);
+    private sealed record Entry(string? User, byte[] Blob);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Credential

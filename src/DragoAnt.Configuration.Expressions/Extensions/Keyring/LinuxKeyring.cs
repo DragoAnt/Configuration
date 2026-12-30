@@ -6,7 +6,8 @@ internal static class LinuxKeyring
 
     public static string? Read(ExpressionContext context, string command, string service, string user)
     {
-        string[] attributes = ["service", service, "username", user];
+        // Without "--" a user like -h is an option, and the help text would be the value.
+        string[] attributes = ["--", "service", service, "username", user];
         var result = Run(context, command, ["lookup", .. attributes]);
         if (result.ExitCode == 0)
             return result.Output;

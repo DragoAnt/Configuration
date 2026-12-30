@@ -11,7 +11,9 @@ internal static class CommandRunner
     private static readonly TimeSpan PipeLimit = TimeSpan.FromSeconds(1);
 
     public static string? Run(ExpressionContext context, string fileName, IEnumerable<string> arguments) =>
-        Run(context, fileName, arguments, readsFailure: false) is { ExitCode: 0 } result ? result.Output : null;
+        Run(context, fileName, arguments, readsFailure: false) is { ExitCode: 0 } result
+            ? WithoutLastLineBreak(result.Output)
+            : null;
 
     public static CommandResult RunWithExitCode(ExpressionContext context, string fileName, IEnumerable<string> arguments) =>
         Run(context, fileName, arguments, readsFailure: true);
@@ -52,7 +54,7 @@ internal static class CommandRunner
                 return new(process.ExitCode, "", "");
 
             WaitForPipes(output, error);
-            return new(process.ExitCode, WithoutLastLineBreak(output.Text), error.Text);
+            return new(process.ExitCode, output.Text, error.Text);
         }
         finally
         {

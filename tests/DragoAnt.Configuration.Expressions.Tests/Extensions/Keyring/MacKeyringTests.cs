@@ -91,14 +91,17 @@ public sealed class MacKeyringTests : IDisposable
     [InlineData("a space at the end ")]
     [InlineData("c3bc")]
     [InlineData("back\\slash \"quote\"")]
+    [InlineData("a line break at the end\n")]
     public void A_real_entry_is_read(string password)
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "Needs the macOS Keychain.");
         var service = $"da-config-test-{Guid.NewGuid():N}";
+        var text = $"~{{keyring({service}, Robin Poe)}}";
+        _reader.Fail(text).Should().Contain("has no value.");
         Security("add-generic-password", "-s", service, "-a", "Robin Poe", "-w", password).Should().Be(0);
         try
         {
-            _reader.Read($"~{{keyring({service}, Robin Poe)}}").Should().Be(password);
+            _reader.Read(text).Should().Be(password);
             _reader.Read($"~{{keyring({service}, other) ?? dev}}").Should().Be("dev");
         }
         finally

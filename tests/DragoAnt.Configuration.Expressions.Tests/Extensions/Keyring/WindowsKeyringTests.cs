@@ -58,13 +58,33 @@ public sealed class WindowsKeyringTests : IDisposable
         _reader.Read($"~{{keyring({_service}, {User}) ?? dev}}").Should().Be("dev");
     }
 
-    [Fact]
-    public void An_entry_with_an_odd_length_is_read_as_utf8()
+    [Theory]
+    [InlineData("ab;cd")]
+    [InlineData("ü")]
+    [InlineData("пароль")]
+    [InlineData("密码")]
+    [InlineData("8 signs.")]
+    [InlineData("9 signs..")]
+    public void An_entry_is_read_as_utf8_and_as_utf16(string password)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), OnlyWindows);
-        using var entry = new WindowsCredential(_service, User, "ab;ü"u8.ToArray());
+        using var utf8 = new WindowsCredential(_service, User, Encoding.UTF8.GetBytes(password));
+        using var utf16 = new WindowsCredential($"{_service}-16", User, Encoding.Unicode.GetBytes(password));
 
-        _reader.Read(Text).Should().Be("ab;ü");
+        _reader.Read(Text).Should().Be(password);
+        _reader.Read($"~{{keyring({_service}-16, {User})}}").Should().Be(password);
+    }
+
+    [Theory]
+    [InlineData(0xFF)]
+    [InlineData(0x00)]
+    [InlineData(0x07)]
+    public void An_odd_length_that_is_not_utf8_text_is_an_error(byte wrong)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), OnlyWindows);
+        using var entry = new WindowsCredential(_service, User, [.. "hunter2"u8, wrong, wrong]);
+
+        _reader.Fail($"~{{keyring({_service}, {User}) ?? dev}}").Should().Contain("the entry has no text that can be read.");
     }
 
     [Fact]

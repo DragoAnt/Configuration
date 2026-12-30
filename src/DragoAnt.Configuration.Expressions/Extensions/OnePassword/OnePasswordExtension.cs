@@ -56,8 +56,12 @@ public sealed class OnePasswordExtension : ExpressionExtension<ExpressionContext
     public static class Names
     {
         /// <summary>The field that a secret reference names: <c>~{1pass(op://vault/item/field)}</c>.</summary>
-        /// <remarks><see href="https://dragoant.github.io/Configuration/1password/"/></remarks>
-        /// <example><code>"Password": "~{1pass(op://dev/retail/password)}"</code></example>
+        /// <remarks>
+        /// <see href="https://dragoant.github.io/Configuration/1password/"/>.
+        /// A password with <c>;</c> or <c>"</c> needs <c>| conn</c> in a connection string:
+        /// <see href="https://dragoant.github.io/Configuration/formats/"/>.
+        /// </remarks>
+        /// <example><code>"Db": "Server=db;Password=~{1pass(op://dev/retail/password) | conn}"</code></example>
         public const string OnePass = "1pass";
     }
 }

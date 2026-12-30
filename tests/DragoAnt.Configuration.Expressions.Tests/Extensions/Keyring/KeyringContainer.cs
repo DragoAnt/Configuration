@@ -46,7 +46,7 @@ internal sealed class KeyringContainer : IAsyncDisposable
 
     public async Task Store(string service, string user, string password, CancellationToken cancellation) =>
         (await Run(
-            """printf %s "$3" | secret-tool store --label=test service "$1" username "$2" """,
+            """printf %s "$3" | secret-tool store --label=test -- service "$1" username "$2" """,
             [service, user, password],
             cancellation)).Should().Be(new Reply(0));
 

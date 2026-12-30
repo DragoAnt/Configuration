@@ -29,12 +29,12 @@ public sealed class CommandRunnerTests : IDisposable
     }
 
     [Fact]
-    public void The_exit_code_can_be_read_with_both_outputs()
+    public void The_exit_code_can_be_read_with_both_outputs_unchanged()
     {
-        using var command = new FakeCommand("contoso", arguments => new(int.Parse(arguments[0]), "out \n", "error"));
+        using var command = new FakeCommand("contoso", arguments => new(int.Parse(arguments[0]), "out \n", "error\n"));
 
-        CommandRunner.RunWithExitCode(Context(), command.File, ["0"]).Should().Be(new CommandResult(0, "out ", "error"));
-        CommandRunner.RunWithExitCode(Context(), command.File, ["44"]).Should().Be(new CommandResult(44, "out ", "error"));
+        CommandRunner.RunWithExitCode(Context(), command.File, ["0"]).Should().Be(new CommandResult(0, "out \n", "error\n"));
+        CommandRunner.RunWithExitCode(Context(), command.File, ["44"]).Should().Be(new CommandResult(44, "out \n", "error\n"));
     }
 
     [Fact]

@@ -22,6 +22,7 @@ public sealed class LinuxKeyringTests : IDisposable
     [InlineData("ab;cd")]
     [InlineData("ü")]
     [InlineData("a space at the end ")]
+    [InlineData("a line break at the end\n")]
     [InlineData("")]
     public void The_output_is_the_value(string password)
     {
@@ -29,7 +30,8 @@ public sealed class LinuxKeyringTests : IDisposable
 
         _reader.Read(Text, UseFake).Should().Be(password);
 
-        _secretTool.Calls.Should().ContainSingle().Which.Should().Equal("lookup", "service", "contoso", "username", "Robin Poe");
+        _secretTool.Calls.Should().ContainSingle().Which.Should()
+            .Equal("lookup", "--", "service", "contoso", "username", "Robin Poe");
     }
 
     [Fact]
@@ -62,7 +64,7 @@ public sealed class LinuxKeyringTests : IDisposable
         _reader.Fail(TextWithFallback, UseFake).Should().Contain("the keyring is locked.").And.Contain("Fix: unlock it");
 
         _secretTool.Calls.Should().HaveCount(2);
-        _secretTool.Calls[1].Should().Equal("search", "service", "contoso", "username", "Robin Poe");
+        _secretTool.Calls[1].Should().Equal("search", "--", "service", "contoso", "username", "Robin Poe");
     }
 
     [Fact]
@@ -90,7 +92,7 @@ public sealed class LinuxKeyringTests : IDisposable
         var cancellation = TestContext.Current.CancellationToken;
         await using var container = await KeyringContainer.StartNew(cancellation);
         _answer = arguments => container.SecretTool(arguments, cancellation).GetAwaiter().GetResult();
-        string[] passwords = ["hunter2", "ab;cd", "ü", "a space at the end "];
+        string[] passwords = ["hunter2", "ab;cd", "ü", "a space at the end ", "a line break at the end\n"];
 
         foreach (var password in passwords)
         {
@@ -99,6 +101,14 @@ public sealed class LinuxKeyringTests : IDisposable
 
             _reader.Read($"~{{keyring({service}, Robin Poe)}}", UseFake).Should().Be(password);
             _reader.Read($"~{{keyring({service}, other) ?? dev}}", UseFake).Should().Be("dev");
+        }
+
+        // Without "--" the tool prints its help for these names, with exit code 0.
+        foreach (var (service, user) in new[] { ("contoso", "-h"), ("--help", "Robin Poe") })
+        {
+            _reader.Read($"~{{keyring({service}, {user}) ?? dev}}", UseFake).Should().Be("dev");
+            await container.Store(service, user, "hunter2", cancellation);
+            _reader.Read($"~{{keyring({service}, {user})}}", UseFake).Should().Be("hunter2");
         }
     }
 

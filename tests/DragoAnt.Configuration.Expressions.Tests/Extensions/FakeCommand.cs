@@ -12,7 +12,6 @@ internal sealed class FakeCommand : IDisposable
 {
     private readonly ConcurrentQueue<string[]> _calls = new();
     private readonly CancellationTokenSource _end = new();
-    private readonly string _pipeName = $"expressions-{Guid.NewGuid():N}";
     private readonly Func<string[], Reply?> _answer;
     private readonly Task _listener;
 
@@ -30,7 +29,7 @@ internal sealed class FakeCommand : IDisposable
             System.IO.File.Copy(file, Path.Combine(Folder, copy == program ? name + Path.GetExtension(program) : copy));
         }
 
-        System.IO.File.WriteAllText(Path.Combine(Folder, "pipe.txt"), _pipeName);
+        System.IO.File.WriteAllText(Path.Combine(Folder, "pipe.txt"), PipeName);
         File = Path.Combine(Folder, name + Path.GetExtension(program));
         _listener = Task.Factory.StartNew(Listen, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
@@ -38,6 +37,8 @@ internal sealed class FakeCommand : IDisposable
     public string Folder { get; }
 
     public string File { get; }
+
+    public string PipeName { get; } = Guid.NewGuid().ToString("N");
 
     public IReadOnlyList<string[]> Calls => [.. _calls];
 
@@ -56,7 +57,7 @@ internal sealed class FakeCommand : IDisposable
             while (true)
             {
                 using var pipe = new NamedPipeServerStream(
-                    _pipeName,
+                    PipeName,
                     PipeDirection.InOut,
                     NamedPipeServerStream.MaxAllowedServerInstances,
                     PipeTransmissionMode.Byte,

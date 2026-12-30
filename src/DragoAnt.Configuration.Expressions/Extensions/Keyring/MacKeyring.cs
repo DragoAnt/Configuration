@@ -17,15 +17,17 @@ internal static partial class MacKeyring
             return null;
 
         RequireSuccess(context, result);
-        if (!CanBeHexadecimal(result.Output))
-            return result.Output;
+        // The tool adds one line break; one of the password itself comes as hexadecimal text.
+        var output = result.Output.EndsWith('\n') ? result.Output[..^1] : result.Output;
+        if (!CanBeHexadecimal(output))
+            return output;
 
         var details = CommandRunner.RunWithExitCode(context, command, [.. entry, "-g"]);
         RequireSuccess(context, details);
         var hexadecimal = HexadecimalPassword().Match(details.Error);
         return hexadecimal.Success
             ? Encoding.UTF8.GetString(Convert.FromHexString(hexadecimal.Groups[1].Value))
-            : result.Output;
+            : output;
     }
 
     private static void RequireSuccess(ExpressionContext context, CommandResult result)
