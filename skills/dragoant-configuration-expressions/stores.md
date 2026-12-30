@@ -5,7 +5,7 @@ Each section has the setup, the first value and the errors of one store. The set
 What is the same for all of them:
 
 - **No value** means that the store answered and has no such entry. `??` replaces it. **A failure** means that the store did not answer or refused. `??` does not replace it, unless the extension has `FallbackOnFailure = true`.
-- A result stays until the process ends. A failure is tried again after the timeout: 30 seconds, or `FunctionTimeout` of the extension.
+- A result stays as long as the configuration lives, in an application until it ends. A failure is tried again after the timeout: 30 seconds, or `FunctionTimeout` of the extension.
 - A command such as `op` must be in `PATH`. After an installation, restart the terminal and the IDE. A `.cmd` or `.bat` file is not started.
 - Errors and logs never have the value.
 
@@ -79,7 +79,7 @@ Linux needs the command `secret-tool`: the package `libsecret-tools` on Debian a
 { "Main": "Server=db;User Id=~{keyring-user(my-db) | conn}; Password=~{keyring(my-db) | conn}" }
 ```
 
-A missing entry is no value for `keyring`, but an error for `keyring-user`, also with `??`.
+A missing entry is no value for `keyring`, but an error for `keyring-user`. `??` replaces this error only with `FallbackOnFailure = true`.
 
 **Two arguments**, `~{keyring(contoso, Robin Poe)}`, are the service and the user. Use them when one service has several users, or when the Python tool keyring made the entry: `keyring set contoso "Robin Poe"`. With one argument and several users, Linux gives any one of the entries.
 

@@ -102,9 +102,10 @@ You need the 1Password app and its command-line tool `op`. [1Password](1password
 
 ## Write a value once
 
-Two connection strings often have the same server, database and password. Put these values into the section `ConfigurationExpressions:Vars`, and use them with `~{var(...)}`:
+Two connection strings often have the same server, database and password. Put these values into the section `ConfigurationExpressions:Vars` of `appsettings.Development.json`, and use them with `~{var(...)}`:
 
 ```jsonc
+// appsettings.Development.json
 {
   "ConfigurationExpressions": {
     "Vars": {
@@ -120,7 +121,13 @@ Two connection strings often have the same server, database and password. Put th
 }
 ```
 
-The password comes from the [keyring](keyring.md) of the system, so `Program.cs` needs that extension too:
+The password comes from the [keyring](keyring.md) of the system. Store it there first, or the application does not start. The command asks for the password. On Windows:
+
+```powershell
+cmdkey /generic:contoso /user:app /pass
+```
+
+[Store a value](keyring.md#store-a-value) has the commands for macOS and Linux. `Program.cs` needs the extension too:
 
 <!-- no-run: needs a web host, a git repository and an entry in the keyring -->
 ```csharp
@@ -136,7 +143,14 @@ app.MapGet("/", (IConfiguration configuration) => configuration["ConfigurationEx
 app.Run();
 ```
 
-To use another server on one machine only, run `dotnet user-secrets init` once and add one line to the `secrets.json` of the project:
+To use another server on one machine only, write it into the user secrets file of the project:
+
+```sh
+dotnet user-secrets init
+dotnet user-secrets set "ConfigurationExpressions:Vars:Server" localhost
+```
+
+The file `secrets.json` then has this line:
 
 ```jsonc
 {
@@ -144,7 +158,7 @@ To use another server on one machine only, run `dotnet user-secrets init` once a
 }
 ```
 
-Both connection strings now use `localhost`. [Variables](syntax.md#variables) has the rules.
+Both connection strings now use `localhost`. [Variables](variables.md) has the rules.
 
 ## Next steps
 

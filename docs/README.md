@@ -29,6 +29,7 @@ The library is for local development. It has two uses:
 | to choose one of several environments by name | [Presets](presets.md) |
 | to use it in a container or in CI | [Containers and CI](containers.md) |
 | to write tests | [Testing](testing.md) |
+| to look up a function, a format or an option | [Reference](reference.md) |
 | to understand an error | [Errors](errors.md) |
 | to know what it protects from | [Security](concepts/security.md) |
 
@@ -39,14 +40,15 @@ The library is for local development. It has two uses:
 | environment variable, file, user, machine | `~{env(DB_PWD)}` | [Environment](environment.md) |
 | git branch, ticket, worktree, port | `~{branch}` | [Git](git.md) |
 | 1Password | `~{1pass(op://dev/retail/password)}` | [1Password](1password.md) |
-| keyring of Windows, macOS or Linux | `~{keyring(contoso)}` | [Keyring](keyring.md) |
+| keyring of Windows, macOS or Linux, the password and the login | `~{keyring(contoso)}`, `~{keyring-user(contoso)}` | [Keyring](keyring.md) |
 | Vault or OpenBao | `~{vault(app/db, password)}` | [Vault](vault.md) |
 | port of a container | `~{docker(contoso-db, 5432)}` | [Docker](docker.md) |
 | context of kubectl | `~{kube(namespace)}` | [Kubernetes](kubernetes.md) |
-| AWS Secrets Manager, Parameter Store | `~{aws-secret(contoso/db)}` | [AWS](aws.md) |
+| AWS Secrets Manager, Parameter Store | `~{aws-secret(contoso/db)}`, `~{aws-param(/contoso/api/key)}` | [AWS](aws.md) |
 | Azure Key Vault | `~{azure-secret(contoso-dev, db-password)}` | [Azure](azure.md) |
-| a value that many settings use, from the section `ConfigurationExpressions:Vars` | `~{var(Domain)}` | [Variables](syntax.md#variables) |
+| a value that many settings use, from the section `ConfigurationExpressions:Vars` | `~{var(Domain)}` | [Variables](variables.md) |
 | another key of the configuration | `~{config(Section:Key)}` | [Syntax](syntax.md#read-another-key) |
+| the name of the chosen preset | `~{preset}` | [Presets](presets.md#the-name-in-a-value) |
 
 ## Packages
 
@@ -58,17 +60,29 @@ The library is for local development. It has two uses:
 
 An extension does nothing until you add it with `AddExtension`.
 
+## For an AI agent
+
+The [agent skill](https://github.com/DragoAnt/Configuration/tree/main/skills/dragoant-configuration-expressions) tells an agent how to use the library without reading a secret. The first package has it too, in the folder `skills`. Copy it to the place where your agent looks for skills.
+
 ## Supported targets
 
-All three packages have a build for .NET Standard 2.0, .NET 10 and .NET 11. The build for .NET Standard is tested on .NET Framework 4.8 and .NET 9, and was tried by hand in a web host on .NET 8. The functions, the settings and the errors are the same everywhere, but .NET Framework has three differences. `file` cannot read a named pipe there, and a path such as `ab:c` is an error and not a missing file. A proxy variable such as `HTTPS_PROXY` that cannot be read is an error of `vault` there. In a console with UTF-8, a command that reads its input gets a byte order mark and not an empty input. A secure connection uses the TLS versions that your system and your application allow. The library does not change them.
+All three packages have a build for .NET Standard 2.0, .NET 10 and .NET 11. The build for .NET Standard is tested on .NET Framework 4.8 and .NET 9, and was tried by hand in a web host on .NET 8. The functions, the settings and the errors are the same everywhere, with these differences on .NET Framework:
+
+- `file` cannot read a named pipe.
+- A path such as `ab:c` is an error of `file` and not a missing file.
+- A proxy variable such as `HTTPS_PROXY` that cannot be read is an error of `vault`.
+- In a console with UTF-8, a command that reads its input gets a byte order mark and not an empty input.
+
+A secure connection uses the TLS versions that your system and your application allow. The library does not change them.
 
 The examples in these pages use new C#. A .NET Framework project has C# 7.3 by default, so set `<LangVersion>latest</LangVersion>` in the project file, and add `using System;` and `using System.IO;` where an example needs them. These examples do not compile on .NET Framework:
 
 | Example | Why | Use |
 | --- | --- | --- |
-| all with `WebApplication` or `WebApplicationFactory` | ASP.NET Core of today is only for .NET | [`Host.CreateApplicationBuilder`](host.md#a-worker) |
+| all with `WebApplication` or `WebApplicationFactory` | ASP.NET Core of today is only for .NET | [`Host.CreateApplicationBuilder`](host.md) |
 | the repository or folder in [Environment](environment.md), [Git](git.md) and [Your own extension](extensions.md#add-functions-to-an-extension) | `Directory.CreateTempSubdirectory` does not exist | a folder of your own |
-| the ticket from the branch in [Git](git.md#context) | a range such as `["feature/".Length..]` does not exist | `Substring` |
+| the two formats `short` in [Formats](formats.md#formats-of-an-extension) | a range such as `value[..3]` does not exist | `value.Substring(0, 3)` |
+| the message in [Must be last](builder.md#must-be-last) | `Split` with a text does not exist | `IndexOf` and `Substring` |
 
 The build for .NET 11 adds two things for the commands that the library starts, such as `op` or `kubectl`:
 

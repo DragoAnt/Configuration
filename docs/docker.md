@@ -34,7 +34,7 @@ app.MapGet("/", () => "ok");
 app.Run();
 ```
 
-For a container of each branch, put another expression into the name: `~{docker(contoso-db-~{stand}, 5432)}`.
+For a container of each branch, put the branch into the name: `~{docker(contoso-db-~{branch | slug}, 5432)}`. This needs the [`GitExtension`](git.md) too. `slug` is needed, because the name of a container cannot have a `/`.
 
 ## Errors
 

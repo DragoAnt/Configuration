@@ -80,6 +80,11 @@ app.Run();
 
 Start the application and approve the request. The start waits for you until the timeout.
 
+| Setting | What it is | Default |
+| --- | --- | --- |
+| `Account` | the address or the ID of the account, when you have several | none: `op` chooses |
+| `FunctionTimeout` | the [time](functions.md#timeout) that you have to approve | 30 seconds |
+
 | Question | Answer |
 | --- | --- |
 | When does it ask? | When the application starts, because all values are read then. 1Password approves a program or a terminal, not one value. |
@@ -118,7 +123,7 @@ var app = builder.Build();
 app.Run();
 ```
 
-The log has a warning each time. The fallback [stays until the application ends](functions.md#fallbacks), also when you unlock 1Password later.
+The log has one warning for each key and expression. The fallback [stays as long as the configuration lives](functions.md#fallbacks), also when you unlock 1Password later.
 
 ## Errors
 

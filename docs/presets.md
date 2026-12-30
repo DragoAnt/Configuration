@@ -13,7 +13,7 @@ Use presets when one application runs against several environments, and one word
         "ConfigurationExpressions": { "Vars": { "Suffix": ".stage.contoso.example" } }
       },
       "feature": {
-        "ConfigurationExpressions": { "Vars": { "Suffix": "-~{branch}.contoso.example" } }
+        "ConfigurationExpressions": { "Vars": { "Suffix": "-~{branch | slug}.contoso.example" } }
       }
     }
   }
@@ -43,14 +43,14 @@ Console.WriteLine(configuration["Orders"]);
 // https://orders.stage.contoso.example
 ```
 
-On a host, write `builder.AddConfigurationExpressions(o => o.UsePresets())`.
+On a host, write `builder.AddConfigurationExpressions(o => o.UsePresets().AddExtension<GitExtension>())`. The extension is for `~{branch}` in the preset `feature`. `slug` makes the branch right for an address: `feature/abc-50` becomes `feature-abc-50`.
 
 - No value or an empty value for the key chooses no preset. Upper and lower case do not matter.
 - A key that exists only in the preset appears too, also in a section and in options.
 - An empty value or `null` in a preset replaces the value below it.
 - Presets with plain values work in every environment. An expression in a preset is replaced only in a [local environment](environments.md).
-- The values of the other presets are not checked, and their functions do not run. Only the [names of their variables](syntax.md#check-of-the-names) are compared with the known ones. A read of `ConfigurationExpressions:Presets:...` gives the raw text.
-- With another [section name](syntax.md#the-section-of-the-package), all these keys are in that section.
+- The values of the other presets are not checked, and their functions do not run. Only the [names of their variables](variables.md#check-of-the-names) are compared with the known ones. A read of `ConfigurationExpressions:Presets:...` gives the raw text.
+- With another [section name](variables.md#the-section-of-the-package), all these keys are in that section.
 
 ## Who wins
 

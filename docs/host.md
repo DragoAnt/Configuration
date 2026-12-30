@@ -1,32 +1,6 @@
 # With a host
 
-Call `AddConfigurationExpressions` on the builder, after the last configuration source:
-
-<!-- no-run: needs a web host and a git repository -->
-```csharp
-using DragoAnt.Configuration.Expressions;
-
-var builder = WebApplication.CreateBuilder(args);
-builder.Configuration.AddJsonFile("contoso.json", optional: true);
-builder.AddConfigurationExpressions(o => o.AddExtension<GitExtension>());
-
-var app = builder.Build();
-app.Run();
-```
-
-It works with three builders:
-
-| Builder | Example |
-| --- | --- |
-| `WebApplication.CreateBuilder(args)` | above |
-| `Host.CreateApplicationBuilder(args)` | `builder.AddConfigurationExpressions(...)` |
-| `Host.CreateDefaultBuilder(args)` | in the chain, after `ConfigureAppConfiguration` |
-
-The call returns the interface `IHostApplicationBuilder` or `IHostBuilder`. So with the first two builders write it as its own statement, as above.
-
-## A worker
-
-This program needs the package `Microsoft.Extensions.Hosting`. It sets the environment in the code, so that you see a replaced value:
+Call `AddConfigurationExpressions` on the builder, after the last configuration source. This program needs the package `Microsoft.Extensions.Hosting`. It sets the environment in the code, so that you see a replaced value:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
@@ -44,7 +18,38 @@ Console.WriteLine(builder.Configuration["Database"]);
 // retail-abc-50
 ```
 
-`WebApplication.CreateBuilder` and `Host.CreateApplicationBuilder` replace a value as soon as you add the expressions. A read before the call gives the raw text.
+A value is replaced as soon as you add the expressions. A read before the call gives the raw text.
+
+It works with three builders:
+
+| Builder | Where to call it |
+| --- | --- |
+| `Host.CreateApplicationBuilder(args)` | its own statement, as above |
+| `WebApplication.CreateBuilder(args)` | its own statement, as in the [Quickstart](quickstart.md#4-add-the-expressions-to-the-application) |
+| `Host.CreateDefaultBuilder(args)` | in the chain, after `ConfigureAppConfiguration`, as [below](#hostcreatedefaultbuilder) |
+
+The call returns the interface `IHostApplicationBuilder` or `IHostBuilder`. So with the first two builders it cannot stand in the same line as `CreateBuilder`.
+
+## Host.CreateDefaultBuilder
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+using var host = Host.CreateDefaultBuilder(args)
+    .UseEnvironment("Development")
+    .ConfigureAppConfiguration(configuration => configuration
+        .AddInMemoryCollection([new("Database", "retail-~{stand}")]))
+    .AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"))
+    .Build();
+
+Console.WriteLine(host.Services.GetRequiredService<IConfiguration>()["Database"]);
+// retail-abc-50
+```
+
+Here your callback runs in `Build`, not in the call. So a mistake in it, for example a name that is used twice, is an error in `Build`.
 
 ## What the call does
 
@@ -61,7 +66,7 @@ When the host starts, all values are read once, before any hosted service starts
 - In `Development`, an unknown function, a missing value or a store that does not answer stops the start.
 - In every other environment, an expression in a value that counts stops the start.
 - The check runs before the validation of options and before the constructors of your hosted services, so they do not hide other mistakes.
-- A variable that nobody uses and an unknown key in the section `ConfigurationExpressions` stop the start, because they are often a typo. See [Check of the names](syntax.md#check-of-the-names).
+- An unknown key in the section `ConfigurationExpressions` stops the start, because it is often a typo. In a local environment a variable that nobody uses does so too. See [Check of the names](variables.md#check-of-the-names).
 - Of the [presets](presets.md), only the values of the chosen one are checked. The names of the variables are checked in all of them.
 - An environment variable that nothing in the application names, such as a commit message in CI, is plain text and is not checked. See [Environment variables that are not yours](containers.md#environment-variables-that-are-not-yours).
 

@@ -100,9 +100,12 @@ The setting is used at the first call. A later change does nothing.
 | the secret is deleted | run `az keyvault secret recover --vault-name contoso-dev --name db-password` |
 | the vault cannot be reached | check the name of the vault and the network |
 | the vault is not a name and not an https address | write `contoso-dev` or `https://contoso-dev.vault.azure.net` |
+| Key Vault does not allow this name of a secret | use 1 to 127 letters, digits and `-` |
+| the vault answered with another status, or the call of the vault failed with the name of a type | check the name of the vault and the network, and try again |
+| the vault gave an answer without a value | check the name or the address of the vault: something else may answer there |
 | took longer than 30 s | check the network and the login, or set a longer [`FunctionTimeout`](functions.md#timeout) |
 
-`??` does not hide an error. A server error is tried one more time.
+`??` hides an error only with [`FallbackOnFailure`](functions.md#fallbacks). A server error is tried one more time.
 
 ## Containers and CI
 
@@ -113,4 +116,4 @@ The four tools are usually not in a container. Set `Credential` to another class
 - **A deleted secret can look missing.** To see that a secret is deleted, the login needs the right to see deleted secrets. Without it you get "has no value", or the text after `??`.
 - An older version of a secret cannot be chosen.
 - Only secrets, not keys or certificates.
-- A value is read once and stays until the application ends.
+- A value is read once and stays as long as the configuration lives, in an application until it ends.

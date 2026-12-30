@@ -44,7 +44,7 @@ public sealed partial class ExpressionOptions
     /// <summary>The time that one call of a function has before its token is cancelled: 30 seconds by default.</summary>
     /// <remarks>
     /// A failure is kept for the same time, then the next read tries again. An extension can have its own time.
-    /// Zero, less, or more than 24 days throws: <see href="https://dragoant.github.io/Configuration/functions/#timeout"/>
+    /// Zero, less, or 25 days and more throws: <see href="https://dragoant.github.io/Configuration/functions/#timeout"/>
     /// </remarks>
     /// <example><code>o.FunctionTimeout = TimeSpan.FromMinutes(1);</code></example>
     public TimeSpan FunctionTimeout { get; set => field = CheckTimeout(value); } = TimeSpan.FromSeconds(30);
@@ -159,7 +159,7 @@ public sealed partial class ExpressionOptions
     /// <summary>Lays one preset over the other values; the value of <paramref name="key"/> is its name.</summary>
     /// <remarks>
     /// Without a value for the key no preset counts, and a name that no preset has is an error. Of two calls the last one counts.
-    /// An empty key, or a key inside of the section with the presets, throws:
+    /// An empty key throws here. A key inside of the section with the presets throws at the end of the call that adds the expressions:
     /// <see href="https://dragoant.github.io/Configuration/presets/#another-key"/>
     /// </remarks>
     /// <example><code>o.UsePresets("Contoso:Stage");</code></example>

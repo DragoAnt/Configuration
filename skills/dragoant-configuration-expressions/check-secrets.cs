@@ -105,7 +105,7 @@ internal static class SecretsFile
                 throw new CheckException("The file is not a JSON object.");
 
             List<Entry> entries = [];
-            Visit("", document.RootElement, entries);
+            Visit("", "", document.RootElement, entries);
             AddComments(text, entries);
             return entries;
         }
@@ -115,21 +115,24 @@ internal static class SecretsFile
         }
     }
 
-    private static void Visit(string path, JsonElement element, List<Entry> entries)
+    /// <param name="shown">The path without the names that can be a secret themselves.</param>
+    private static void Visit(string path, string shown, JsonElement element, List<Entry> entries)
     {
-        List<(string Name, JsonElement Value)> children = element.ValueKind switch
+        List<(string Name, string Shown, JsonElement Value)> children = element.ValueKind switch
         {
-            JsonValueKind.Object => [.. element.EnumerateObject().Select(each => (each.Name, each.Value))],
-            JsonValueKind.Array => [.. element.EnumerateArray().Select((each, index) => ($"{index}", each))],
+            JsonValueKind.Object => [.. element.EnumerateObject().Select(each => (each.Name, Names.Hide(path, each.Name), each.Value))],
+            JsonValueKind.Array => [.. element.EnumerateArray().Select((each, index) => ($"{index}", $"{index}", each))],
             _ => [],
         };
-        foreach (var (name, value) in children)
-            Visit(path.Length == 0 ? name : $"{path}:{name}", value, entries);
+        var separator = path.Length == 0 ? "" : ":";
+        foreach (var (name, shownName, value) in children)
+            Visit($"{path}{separator}{name}", $"{shown}{separator}{shownName}", value, entries);
         if (children.Count > 0 || path.Length == 0)
             return;
 
-        entries.Add(new(path, element.ValueKind switch
+        entries.Add(new(shown, element.ValueKind switch
         {
+            _ when Names.LookSecret(path) => Kinds.Secret,
             JsonValueKind.String => Value.KindOf(path, element.GetString()!),
             JsonValueKind.Number when Names.SaySecret(path) => Kinds.Secret,
             _ => Kinds.Plain,
@@ -153,17 +156,29 @@ internal static class SecretsFile
 
 internal static class Names
 {
-    private static readonly string[] Secret =
-        ["pass", "pwd", "secret", "token", "key", "cred", "connectionstring", "connstr", "signature", "authorization"];
+    // The names below "ConnectionStrings" are chosen by the code, so they are shown.
+    private static readonly string[] SecretParent = ["pass", "pwd", "secret", "token", "key", "cred", "signature", "authorization"];
+    private static readonly string[] Secret = [.. SecretParent, "connectionstring", "connstr"];
+    private static readonly string[] Harmless = ["keycloak", "keyvault", "keyring", "keyboard", "keyspace", "publickey"];
 
-    private static readonly string[] Harmless = ["keycloak", "keyvault", "keyring", "keyboard", "keyspace"];
+    public static bool SaySecret(string path) => Say(path, Secret);
 
-    public static bool SaySecret(string path) => path.Split(':').Any(name =>
+    public static bool LookSecret(string path) => path.Contains("://") || !path.Split(':').All(part => Value.IsName(part.TrimStart('$')));
+
+    /// <summary>Puts "&lt;name&gt;" in place of each part that looks like a secret or is below a name that says so.</summary>
+    public static string Hide(string parent, string name) => name.Contains("://") ? "<name>" : string.Join(':', name.Split(':').Select(part =>
+    {
+        var isHidden = LookSecret(part) || Say(parent, SecretParent);
+        parent = $"{parent}:{part}";
+        return isHidden ? "<name>" : part;
+    }));
+
+    private static bool Say(string path, string[] words) => path.Split(':').Any(name =>
     {
         var letters = string.Concat(name.Where(char.IsLetterOrDigit)).ToLowerInvariant();
         foreach (var each in Harmless)
             letters = letters.Replace(each, " ");
-        return letters == "sig" || Secret.Any(letters.Contains);
+        return letters == "sig" || words.Any(letters.Contains);
     });
 }
 
@@ -177,12 +192,12 @@ internal static class Value
 
     public static string KindOf(string key, string text)
     {
-        if (IsConstant(text))
+        var isSecret = Names.SaySecret(key);
+        if (isSecret ? string.IsNullOrWhiteSpace(text) : IsConstant(text))
             return Kinds.Plain;
         if (text.Contains(Mark) || TemplateReader.Read(text) is not { } parts)
             return Kinds.Secret;
 
-        var isSecret = Names.SaySecret(key);
         var calls = CallsIn(parts);
         if (calls.Count == 0)
             return !isSecret && IsHarmless(text, isSecret) ? Kinds.Plain : Kinds.Secret;
@@ -236,6 +251,10 @@ internal static class Value
     /// <param name="isSecret">The whole text can be the secret, so a plain part must have a known place in it.</param>
     private static bool IsHarmless(string text, bool isSecret)
     {
+        // A separator in a password would cut the login of an address in two.
+        if (Regex.IsMatch(text, @"://[^/\\#@]*[;,&?][^/\\#@]*@"))
+            return false;
+
         char[] separators = text.Contains("://") ? [';', ',', '&', '?'] : [';', ','];
         var pieces = text.Split(separators).SelectMany(SplitAtSpaces).Select(piece => piece.Trim()).Where(piece => piece.Length > 0).ToList();
         if (isSecret && !pieces.Exists(piece => piece.Contains('=') || piece.Contains("://")))
@@ -245,24 +264,22 @@ internal static class Value
         foreach (var piece in pieces)
         {
             var equals = piece.IndexOf('=');
-            if (piece.Contains("://") && (equals < 0 || equals > piece.IndexOf("://", StringComparison.Ordinal)))
+            var address = piece.IndexOf("://", StringComparison.Ordinal);
+            if (equals <= 0 || (address >= 0 && address < equals))
             {
-                if (!IsHarmlessAddress(piece))
+                if (address < 0)
+                    rest.Add(piece);
+                else if (!IsHarmlessAddress(piece))
                     return false;
+                continue;
             }
-            else if (equals > 0)
-            {
-                var name = piece[..equals].Trim();
-                var value = piece[(equals + 1)..].Trim().Trim('"', '\'', '{', '}');
-                var isSecretPair = Names.SaySecret(name);
-                isSecret |= isSecretPair;
-                if (!IsName(name) || (isSecretPair ? !IsConstant(WithoutMarks(value)) : !IsAddressOrName(value)))
-                    return false;
-            }
-            else
-            {
-                rest.Add(piece);
-            }
+
+            var name = piece[..equals].Trim();
+            var value = piece[(equals + 1)..].Trim().Trim('"', '\'', '{', '}');
+            var isSecretPair = Names.SaySecret(name);
+            isSecret |= isSecretPair;
+            if (!IsName(name) || (isSecretPair ? WithoutMarks(value).Length > 0 : !IsAddressOrName(value)))
+                return false;
         }
 
         // In a text with a password, a piece without a name can be the rest of the password.
@@ -296,16 +313,16 @@ internal static class Value
             && IsName(match.Groups["path"].Value);
     }
 
-    private static bool IsName(string text)
+    public static bool IsName(string text)
     {
         if (IsRandom(text))
             return false;
         if (Regex.IsMatch(text, @"^[\w.+\-]+@[\w\-]+(\.[\w\-]+)+$"))
             return true;
 
-        // app:abc is a login, but localhost:5000 and C:\work are not.
+        // app:abc and app:1abc are logins, but localhost:5000 and C:\work are not.
         return text.All(each => char.IsLetterOrDigit(each) || char.IsWhiteSpace(each) || each == Mark || "_-.:/\\*(),".Contains(each))
-            && !Regex.IsMatch(text, @"^[^\s:/\\]+:[^\s:/\\\d\uE000][^\s:]*$");
+            && !Regex.IsMatch(text, @"^[^\s:/\\]+:(?![/\\]|[\d\uE000]+$)[^\s:]+$");
     }
 
     private static bool IsRandom(string text) =>
@@ -362,40 +379,29 @@ internal sealed class TemplateReader(string text)
     private void ReadDirective()
     {
         var match = Regex.Match(text, @"^~\{ *prefix *\( *(?<prefix>[!#$%&*+\-./;<=>@^_~]) *\) *\}");
-        if (!match.Success)
-            return;
-        _index = match.Length;
-        _prefix = match.Groups["prefix"].Value[0];
+        if (match.Success)
+            (_index, _prefix) = (match.Length, match.Groups["prefix"].Value[0]);
     }
 
     private List<Part> ReadParts(bool isArgument)
     {
         List<Part> parts = [];
         var literal = new StringBuilder();
-        while (_index < text.Length)
+        while (_index < text.Length && !(isArgument && (",(){}'|".Contains(text[_index]) || At("??"))))
         {
             if (Skip($"{_prefix}{{{{"))
-            {
                 literal.Append(_prefix).Append('{');
-            }
-            else if (Skip($"{_prefix}{{"))
+            else if (!Skip($"{_prefix}{{"))
+                literal.Append(text[_index++]);
+            else
             {
                 parts.Add(new(literal.ToString(), null));
                 literal.Clear();
                 parts.Add(new("", ReadCall()));
             }
-            else if (isArgument && (",(){}'|".Contains(text[_index]) || At("??")))
-            {
-                break;
-            }
-            else
-            {
-                literal.Append(text[_index++]);
-            }
         }
 
-        parts.Add(new(literal.ToString(), null));
-        return parts;
+        return [.. parts, new(literal.ToString(), null)];
     }
 
     private Call ReadCall()
@@ -456,7 +462,7 @@ internal sealed class TemplateReader(string text)
     private string ReadQuoted()
     {
         var quoted = new StringBuilder();
-        while (_index < text.Length)
+        while (true)
         {
             if (Skip("''"))
                 quoted.Append('\'');
@@ -464,21 +470,18 @@ internal sealed class TemplateReader(string text)
                 return quoted.ToString();
             else if (Skip($"{_prefix}{{{{"))
                 quoted.Append(_prefix).Append('{');
-            else if (At($"{_prefix}{{"))
+            else if (_index == text.Length || At($"{_prefix}{{"))
                 throw new FormatException();
             else
                 quoted.Append(text[_index++]);
         }
-
-        throw new FormatException();
     }
 
     private string ReadWord()
     {
-        var start = _index;
-        while (_index < text.Length && (char.IsAsciiLetterOrDigit(text[_index]) || text[_index] is '-' or '_'))
-            _index++;
-        return Regex.IsMatch(text[start.._index], "^[a-z0-9]+(-[a-z0-9]+)*$") ? text[start.._index] : throw new FormatException();
+        var word = Regex.Match(text[_index..], "^[a-z0-9]+(-[a-z0-9]+)*(?![A-Za-z0-9_-])");
+        _index += word.Length;
+        return word.Success ? word.Value : throw new FormatException();
     }
 
     private void SkipSpaces() => _index = text.Length - text.AsSpan(_index).TrimStart(' ').Length;

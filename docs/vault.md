@@ -75,12 +75,12 @@ app.Run();
 | --- | --- | --- |
 | `Address` | the address of the server | the variable `VAULT_ADDR` |
 | `Mount` | the path of the key-value engine | `secret` |
-| `Namespace` | the namespace of the secrets, for a server that has them | none |
+| `Namespace` | the namespace of the secrets, for a server that has them | none; the variable `VAULT_NAMESPACE` is not read |
 
 - The newest version of the secret is read.
 - A field that is not a text comes as JSON: `5432`, `true`.
 - A secret, a deleted version or a field that does not exist has no value, so `??` works. A field that is `null` has no value too.
-- Every other problem is an error, and `??` does not hide it.
+- Every other problem is an error, and `??` hides it only with [`FallbackOnFailure`](functions.md#fallbacks).
 
 ## Errors
 
@@ -94,7 +94,12 @@ app.Run();
 | the server answered with a redirect | set the address of the server that has the secrets; the token is not sent to another address |
 | the answer is not from a key-value engine of version 2 | check `Address` and `Mount`; `vault secrets list -detailed` shows the version |
 | the answer is larger than 4 MB | check the address, and store only small values in the secret |
+| the server answered with another status | check the server with `vault status`, and check `Address` and `Mount` |
 | the path has an empty part, '.' or '..' | write it like `app/db` |
+| the mount has an empty part, '.' or '..' | write `Mount` like `secret` or `team/kv` |
+| the namespace or the token has a character that is not allowed | correct `Namespace`; log in again, or correct `VAULT_TOKEN` |
+| the file `.vault-token` was not read, because HOME is not set to an absolute path | correct `HOME`, or set `VAULT_TOKEN` |
+| the file `.vault-token` cannot be read | give this user the right to read it, or set `VAULT_TOKEN` |
 
 ## Containers and CI
 

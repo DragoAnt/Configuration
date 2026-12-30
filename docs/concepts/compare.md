@@ -2,13 +2,13 @@
 
 This page helps you to choose, also when the choice is another package.
 
-**Date:** 2026-12-30. **Our version:** 0.1.0-beta.1. The versions, dates, frameworks and licenses of the others come from their files on nuget.org. "Not checked" means that we did not read it, not that it is missing. Something is wrong? Please [tell us](https://github.com/DragoAnt/Configuration/issues).
+**Date:** 2026-12-30. **Our version:** 0.1.0-beta.2. The versions, dates, frameworks and licenses of the others come from their files on nuget.org. "Not checked" means that we did not read it, not that it is missing. Something is wrong? Please [tell us](https://github.com/DragoAnt/Configuration/issues).
 
 ## Packages
 
 | Package | Version, date | .NET | License | How it works | What changes for you | Agent skill |
 | --- | --- | --- | --- | --- | --- | --- |
-| [DragoAnt.Configuration.Expressions](https://github.com/DragoAnt/Configuration) | 0.1.0-beta.1, the first beta | .NET Standard 2.0, .NET 10, .NET 11 | MIT | a provider at the end replaces `~{...}` when a value is read | one package, one call after the last source | yes |
+| [DragoAnt.Configuration.Expressions](https://github.com/DragoAnt/Configuration) | 0.1.0-beta.2, a beta | .NET Standard 2.0, .NET 10, .NET 11 | MIT | a provider at the end replaces `~{...}` when a value is read | one package, one call after the last source | yes |
 | [ConfigurationSubstitutor](https://github.com/molinch/ConfigurationSubstitutor) | 1.5.1, 2023-03-22 | .NET Standard 2.0, .NET 6 | MIT | Not checked | Not checked | Not checked |
 | [Steeltoe.Configuration.Placeholder](https://steeltoe.io/) | 4.3.1, 2026-11-06 | .NET 8, .NET 10 | Apache-2.0 | Not checked | Not checked | Not checked |
 | [Workleap.Extensions.Configuration.Substitution](https://www.nuget.org/packages/Workleap.Extensions.Configuration.Substitution) | 1.2.39, 2026-12-13 | .NET Standard 2.0, .NET 8 | Apache-2.0 | Not checked | Not checked | Not checked |
@@ -19,7 +19,7 @@ This page helps you to choose, also when the choice is another package.
 
 ## Features
 
-We read these four for the design of this library, in December 2026:
+We looked at these four for the design of this library, in December 2026. We did not look at everything, so some cells say "Not checked":
 
 | Question | This library | ConfigurationSubstitutor | Steeltoe | PetToys | Appy 1Password |
 | --- | --- | --- | --- | --- | --- |

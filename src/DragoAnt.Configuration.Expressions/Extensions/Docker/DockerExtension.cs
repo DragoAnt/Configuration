@@ -55,7 +55,7 @@ public sealed class DockerExtension : ExpressionExtension<ExpressionContext>
     {
         /// <summary>The host port of a TCP port of a container, written as <c>~{docker(container, port)}</c>.</summary>
         /// <remarks>
-        /// A container that is stopped or missing is an error and not "no value", so <c>??</c> does not hide it:
+        /// A stopped or missing container is an error and not "no value", so <c>??</c> hides it only with <c>FallbackOnFailure</c>:
         /// <see href="https://dragoant.github.io/Configuration/docker/#errors"/>
         /// </remarks>
         /// <example><code>"Main": "Host=localhost;Port=~{docker(contoso-db, 5432)}"</code></example>

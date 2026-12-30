@@ -60,7 +60,7 @@ public sealed class OnePasswordExtension : ExpressionExtension<ExpressionContext
     {
         /// <summary>The field that a secret reference names: <c>~{1pass(op://vault/item/field)}</c>.</summary>
         /// <remarks>
-        /// A missing item and a locked 1Password are errors and not "no value", so <c>??</c> does not hide them:
+        /// A missing item and a locked 1Password are errors and not "no value", so <c>??</c> hides them only with <c>FallbackOnFailure</c>:
         /// <see href="https://dragoant.github.io/Configuration/1password/#errors"/>.
         /// A password with <c>;</c> or <c>"</c> needs <c>| conn</c> in a connection string:
         /// <see href="https://dragoant.github.io/Configuration/formats/#the-formats"/>.

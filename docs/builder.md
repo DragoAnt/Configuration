@@ -58,14 +58,14 @@ catch (ExpressionException error)
 - Without this call, a mistake is an error only when its key is read.
 - Call it on the root, not on a section.
 - It runs the functions of all values. It leaves out [environment variables that are not yours](containers.md#environment-variables-that-are-not-yours).
-- A variable that nobody uses and an unknown key in the section `ConfigurationExpressions` are errors too. See [Check of the names](syntax.md#check-of-the-names).
+- An unknown key in the section `ConfigurationExpressions` is an error too, and with `ExpressionMode.Expand` also a variable that nobody uses. See [Check of the names](variables.md#check-of-the-names).
 - Of the [presets](presets.md), only the values of the chosen one are checked. The names of the variables are checked in all of them.
 
 ## Call it once and last
 
 The expressions work for the sources that are added before them. So call `AddExpressions` once, after the last source.
 
-A second call is allowed. It adds functions and formats, and the expressions then also work for the sources that were added in between. `AddExpressions(_ => { })`, without a mode, keeps the mode of the first call. A setting such as `o.FunctionTimeout` or `o.UseTextFormats` keeps its value until a call changes it, and then it counts for all values. When a call throws, nothing of it is added.
+A second call is allowed. It adds functions and formats, and the expressions then also work for the sources that were added in between. `AddExpressions(_ => { })`, without a mode, keeps the mode of the first call; otherwise the mode of the last call counts for all values. A setting such as `o.FunctionTimeout` or `o.UseTextFormats` keeps its value until a call changes it, and then it counts for all values too. When a call throws, nothing of it is added.
 
 **Register before other threads read.** Finish all calls before the configuration is used on more than one thread. The list of functions has no lock, so a call at the same time as a read is not safe. Reads on many threads are fine: a function still runs once.
 

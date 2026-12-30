@@ -54,7 +54,7 @@ It has no value when:
 
 Then give a fallback, `~{branch ?? main}`, or set the key `ConfigurationExpressions:GitBranch`, for example with the variable `ConfigurationExpressions__GitBranch`. The key wins over the repository, see [Containers and CI](containers.md#give-the-branch).
 
-A branch often has a `/`. When a name must not have one, write a [function](#context) that changes it.
+A branch often has a `/`. When a name must not have one, use the format [`slug`](formats.md#the-formats): `~{branch | slug}` gives `feature-abc-50`. For another rule, write a [function](#context).
 
 ## Ticket
 
@@ -136,7 +136,7 @@ o.AddExtension<GitExtension>(git => git.TicketPattern = "task_(?<ticket>[0-9]+)"
 
 ### Ticket from the last commit
 
-With `git.TicketFromCommit = true`, the subject of the last commit is read when the branch has no ticket. The rules are the same, but the id must be at the start of the subject:
+With `git.TicketFromCommit = true`, the subject of the last commit is read when the branch has no ticket. The rules are the same, but the id must be at the start of the subject. Only [`TicketPattern`](#ticket-pattern) can match anywhere in it:
 
 | Style | Subject | `~{ticket}` |
 | --- | --- | --- |
@@ -227,4 +227,4 @@ Console.WriteLine(configuration["Database"]);
 | the base is not a port number | write a whole number: `~{port(5000)}` |
 | the match of TicketPattern took longer than 1 s | write a simpler pattern, without a repetition inside a repetition such as `(a+)+` |
 
-`??` does not hide these errors.
+`??` hides these errors only with [`FallbackOnFailure`](functions.md#fallbacks), then also a wrong base of `port`.

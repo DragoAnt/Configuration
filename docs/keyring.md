@@ -73,7 +73,9 @@ app.MapGet("/", () => "ok");
 app.Run();
 ```
 
-An entry that does not exist has no value, so `??` works: `~{keyring(my-db) ?? dev}`. A locked keyring is an error, and `??` does not hide it.
+An entry that does not exist has no value, so `??` works: `~{keyring(my-db) ?? dev}`. A locked keyring is an error, and `??` hides it only with [`FallbackOnFailure`](functions.md#fallbacks).
+
+A fallback in code for `keyring` needs `AddFallbackAny`, because the function takes one or two arguments: `keyring.AddFallbackAny(KeyringExtension.Names.Keyring, (ctx, arguments) => "dev")`.
 
 ## The login
 
@@ -85,7 +87,7 @@ An entry that does not exist has no value, so `??` works: `~{keyring(my-db) ?? d
 | macOS | the account of the entry |
 | Linux | the attribute `username` of the entry |
 
-- **An entry that does not exist or has no login is an [error](errors.md#no-login)**, and `??` does not hide it. The error has the command that stores the entry.
+- **An entry that does not exist or has no login is an [error](errors.md#no-login)**, and `??` hides it only with `FallbackOnFailure`. The error has the command that stores the entry.
 - **Different logins for one name are an [error](errors.md#several-logins) on Linux.** An entry without a login next to one with a login counts too. macOS gives the first entry and does not say that there are more. On Windows a name has only one entry.
 - **The login is not a secret, but the library does not print it**, not in the log and not in an error.
 - **The password is not needed for it.** On macOS the library does not read it. On Linux, `secret-tool` always prints it next to the login, and the library does not keep or show this output.
@@ -127,7 +129,8 @@ On Windows an entry is found by its name, `contoso`. When that entry has another
 | the command 'secret-tool' is not found (Linux) | install the package from the table above |
 | the keychain did not give the entry (macOS) | run `security unlock-keychain`, and allow the access |
 | Windows did not give the entry | look for it under Windows Credentials, Generic Credentials, as the user who runs the application |
-| the entry has no text that can be read (Windows) | store the password again as text |
+| the entry has no text that can be read (Windows), the entry is not text in UTF-8 (macOS) | store the password again as text |
+| this system has no keyring that can be read | use another function there, such as [`file` or `env`](environment.md) |
 
 ## Containers and CI
 

@@ -34,20 +34,25 @@ An expression is replaced only in a local environment. In a container you have t
 
 `ExpandEverywhere` is a decision in the code. It turns expressions on in production too, so read [Security](concepts/security.md) first. You can make it depend on your own variable:
 
-<!-- no-run: needs a web host -->
 ```csharp
 using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 
-var builder = WebApplication.CreateBuilder(args);
+// Only for this example: docker run sets it with -e CONTOSO_LOCAL_CONTAINER=1.
+Environment.SetEnvironmentVariable("CONTOSO_LOCAL_CONTAINER", "1");
+
+var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = "Production" });
+builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
 builder.AddConfigurationExpressions(o =>
 {
-    o.AddExtension<EnvironmentExtension>();
+    o.AddFunc("stand", _ => "abc-50");
     if (Environment.GetEnvironmentVariable("CONTOSO_LOCAL_CONTAINER") == "1")
         o.ExpandEverywhere();
 });
 
-var app = builder.Build();
-app.Run();
+Console.WriteLine(builder.Configuration["Database"]);
+// retail-abc-50
 ```
 
 ## Read a secret from a file
@@ -77,7 +82,7 @@ Keep `db-password.txt` out of git.
 
 A container has no repository, and CI often checks out a commit without a branch. Then `~{branch}` has no value. Set the key `ConfigurationExpressions:GitBranch`, which is `ConfigurationExpressions__GitBranch` as an environment variable. It wins over the repository, and it needs no repository and no content root. An empty value is ignored.
 
-It is a key like any other, so it can come from every source that is added before the expressions. A standard host reads environment variables. Without a host, call `AddEnvironmentVariables()` first. With another [section name](syntax.md#the-section-of-the-package), the key is in that section.
+It is a key like any other, so it can come from every source that is added before the expressions. A standard host reads environment variables. Without a host, call `AddEnvironmentVariables()` first. With another [section name](variables.md#the-section-of-the-package), the key is in that section.
 
 The key is only for the branch and the [ticket](git.md#ticket) in it. `~{worktree}` has no value without a repository, and `~{port(5000)}` gives `5000`.
 

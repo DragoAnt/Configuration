@@ -93,7 +93,7 @@ public sealed class KeyringExtension : ExpressionExtension<ExpressionContext>
 
         /// <summary><c>~{keyring-user(name)}</c> is the login of the same entry.</summary>
         /// <remarks>
-        /// An entry that does not exist or has no login is an error, also with <c>??</c>:
+        /// An entry that does not exist or has no login is an error, and <c>??</c> hides it only with <c>FallbackOnFailure</c>:
         /// <see href="https://dragoant.github.io/Configuration/keyring/#the-login"/>
         /// </remarks>
         /// <example><code>"Db": "User Id=~{keyring-user(my-db) | conn}; Password=~{keyring(my-db) | conn}"</code></example>
