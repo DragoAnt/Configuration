@@ -16,10 +16,13 @@ internal sealed class EvaluatorHost : IRawValues
 
     public ManualTime Time { get; } = new();
 
+    public TimeSpan? ExtraWait { get; init; }
+
     public TemplateEvaluator Evaluator => _evaluator ??= new(
         Options,
         Options.Registry,
-        new(Time),
+        new(Time, ExtraWait),
+        new(),
         new(Options),
         this,
         () => Settings);

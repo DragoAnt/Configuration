@@ -19,7 +19,7 @@ internal static class VaultClient
             404 when SaysNoSecret(response.Content) => null,
             404 => throw context.Fail(
                 "the Vault server answered with the status 404, but not that the secret is missing.",
-                "check Address and Mount of VaultExtension, and the variable VAULT_ADDR when Address is not set."),
+                "check Address, Mount and Namespace of VaultExtension, and the variable VAULT_ADDR when Address is not set."),
             403 => throw context.Fail(
                 "the Vault server refused the token with the status 403.",
                 "correct or remove the variable VAULT_TOKEN if it is set, because VAULT_TOKEN wins over 'vault login'; "

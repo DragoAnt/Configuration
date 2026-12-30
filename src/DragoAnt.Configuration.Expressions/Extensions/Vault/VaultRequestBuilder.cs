@@ -51,22 +51,29 @@ internal sealed class VaultRequestBuilder(ExpressionContext context, Func<string
 
     private string FindToken()
     {
-        var token = NotBlank(readVariable(TokenVariable)) ?? NotBlank(ReadTokenFile()) ?? throw context.Fail(
-            "there is no Vault token.",
-            $"log in with 'vault login', or set the variable {TokenVariable}.");
+        var home = FindHome();
+        var token = NotBlank(readVariable(TokenVariable)) ?? NotBlank(home is null ? null : ReadTokenFile(home)) ?? throw (home is null
+            ? context.Fail(
+                $"there is no Vault token; the file {TokenFile} was not read, because HOME is not set to an absolute path.",
+                $"correct HOME and log in with 'vault login', or set the variable {TokenVariable}.")
+            : context.Fail(
+                "there is no Vault token.",
+                $"log in with 'vault login', or set the variable {TokenVariable}."));
 
         return IsHeader(token) ? token : throw context.Fail(
             "the Vault token has a character that is not allowed.",
             $"log in again with 'vault login', or correct the variable {TokenVariable}.");
     }
 
-    private string? ReadTokenFile()
+    private string? FindHome()
     {
         // The Vault command also takes HOME first, on Windows too.
         var home = NotBlank(readVariable("HOME")) ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        if (!Path.IsPathFullyQualified(home))
-            return null;
+        return Path.IsPathFullyQualified(home) ? home : null;
+    }
 
+    private string? ReadTokenFile(string home)
+    {
         var file = Path.Combine(home, TokenFile);
         try
         {

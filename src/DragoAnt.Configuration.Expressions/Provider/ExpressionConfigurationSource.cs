@@ -6,7 +6,7 @@ namespace DragoAnt.Configuration.Expressions.Provider;
 
 internal sealed class ExpressionConfigurationSource : IConfigurationSource
 {
-    // ConfigurationManager builds all providers again when a source is removed or inserted; the results and the log must stay.
+    // ConfigurationManager builds all providers again when a source is removed or inserted; the memory must stay.
     private readonly ConditionalWeakTable<IConfigurationRoot, Memory> _memories = [];
 
     public ExpressionOptions Options { get; } = new();
@@ -23,13 +23,13 @@ internal sealed class ExpressionConfigurationSource : IConfigurationSource
         return Create(CreateMemory(), () => settings, () => earlier);
     }
 
-    private Memory CreateMemory() => new(new(), new(Options));
+    private Memory CreateMemory() => new(new(), new(), new(Options));
 
     private ExpressionConfigurationProvider Create(
         Memory memory,
         Func<EvaluationSettings> settings,
         Func<IEnumerable<IConfigurationProvider>> providers) =>
-        new(Options, memory.Results, memory.Log, settings, providers);
+        new(Options, memory.Results, memory.Replaced, memory.Log, settings, providers);
 
     private List<IConfigurationProvider> EarlierProviders(IConfigurationBuilder builder) =>
     [
@@ -40,5 +40,5 @@ internal sealed class ExpressionConfigurationSource : IConfigurationSource
                 : throw Errors.SourceAddedLater(source.GetType().Name)),
     ];
 
-    private sealed record Memory(ResultCache Results, ResolutionLog Log);
+    private sealed record Memory(ResultCache Results, ReplacedFailures Replaced, ResolutionLog Log);
 }

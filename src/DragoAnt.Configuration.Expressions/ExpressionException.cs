@@ -15,4 +15,7 @@ public sealed class ExpressionException : InvalidOperationException
 
     // Set when the context of a function made the error: it does not know the key, so the evaluator adds it.
     internal ErrorDetail? Detail { get; init; }
+
+    // Set when a key needs itself or another thread that does not end: a function passes it on, and no fallback replaces it.
+    internal bool IsMistake { get; init; }
 }

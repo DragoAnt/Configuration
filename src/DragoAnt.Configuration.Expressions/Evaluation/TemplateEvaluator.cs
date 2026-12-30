@@ -14,6 +14,7 @@ internal sealed class TemplateEvaluator(
     ExpressionOptions options,
     FunctionRegistry registry,
     ResultCache cache,
+    ReplacedFailures replaced,
     ResolutionLog log,
     IRawValues values,
     Func<EvaluationSettings> settings)
@@ -25,7 +26,7 @@ internal sealed class TemplateEvaluator(
     [ThreadStatic]
     private static List<ResolutionLog>? _unwritten;
 
-    private readonly FunctionCaller _caller = new(options, cache);
+    private readonly FunctionCaller _caller = new(options, cache, replaced);
     private readonly ConcurrentDictionary<string, bool> _referencedKeys = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly ConcurrentDictionary<ComputedRead, bool> _computedReads = new();
@@ -36,7 +37,7 @@ internal sealed class TemplateEvaluator(
 
     public string Evaluate(string key, RawValue raw) => Evaluate(key, raw, null);
 
-    private string Evaluate(string key, RawValue raw, Computation? computation)
+    private string Evaluate(string key, RawValue raw, string? computingKey)
     {
         if (raw.Text is not { } text || !TemplateParser.NeedsParsing(text))
             return raw.Text ?? "";
@@ -45,7 +46,7 @@ internal sealed class TemplateEvaluator(
         if (parsed.Template is not { } template)
             throw Errors.Syntax(key, raw.Source, parsed.Error!);
 
-        var origin = new Origin(key, raw, parsed.Prefix, computation);
+        var origin = new Origin(key, raw, parsed.Prefix, computingKey);
         var (mode, environmentName) = settings();
         if (mode == ExpressionMode.Verify && template.Parts.OfType<ExpressionPart>().FirstOrDefault() is { } first)
             throw Errors.NotLocal(PlaceOf(first, origin), environmentName, options.LocalEnvironments);
@@ -123,7 +124,7 @@ internal sealed class TemplateEvaluator(
         TimeSpan? time = null;
         var result = function is null
             ? new(ReadConfig(arguments[0], part, origin))
-            : _caller.Call(function, arguments, out time);
+            : _caller.Call(function, arguments, hasText: part.Fallback is not null, out time);
         if (time is { } callTime)
             log.CountCall(callTime);
 
@@ -131,8 +132,6 @@ internal sealed class TemplateEvaluator(
         if (FindFormat(part) is { } format)
             value = Format(format, value, part, origin);
 
-        if (function is not null && result is { Value: null, Failure: not null })
-            _caller.KeepReplacedFailure(function, arguments, result);
         Log(part, function, result, time, origin);
         return value;
     }
@@ -148,20 +147,20 @@ internal sealed class TemplateEvaluator(
 
     private void Log(ExpressionPart part, FunctionEntry? function, Result result, TimeSpan? time, Origin origin)
     {
-        var (key, expression) = origin.Computation ?? new(origin.Key, part.ToMaskedText(origin.Prefix));
+        var expression = part.ToMaskedText(origin.Prefix);
         if (result.Failure is { } failure)
         {
             var kind = result.IsFallback ? FallbackKind.InCode : FallbackKind.InText;
-            log.AddFallback(key, expression, kind, failure.Reason);
+            log.AddFallback(origin.ComputingKey ?? origin.Key, expression, kind, failure.Reason);
             return;
         }
 
-        // The expression with the computation has its own entry.
-        if (origin.Computation is not null)
+        // The expression that computed the key has its own entry.
+        if (origin.ComputingKey is not null)
             return;
 
         var isPublic = function?.Extension is { HasPublicResults: true } && !result.IsFallback && !HidesArguments(part);
-        log.AddReplaced(key, expression, origin.Raw, isPublic ? result.Value : null, time);
+        log.AddReplaced(origin.Key, expression, origin.Raw, isPublic ? result.Value : null, time);
     }
 
     // A public function can return its argument, and that can be a secret of another function.
@@ -176,19 +175,18 @@ internal sealed class TemplateEvaluator(
             return ReadKey(key, origin, null);
         }
 
-        var expression = part.ToMaskedText(origin.Prefix);
-        _computedReads.TryAdd(new(key, origin.Key, expression), true);
+        _computedReads.TryAdd(new(key, origin.Key, part.ToMaskedText(origin.Prefix)), true);
         try
         {
-            return ReadKey(key, origin, origin.Computation ?? new(origin.Key, expression));
+            return ReadKey(key, origin, origin.ComputingKey ?? origin.Key);
         }
-        catch (ExpressionException)
+        catch (ExpressionException error)
         {
-            throw Errors.ComputedKeyFailed(PlaceOf(part, origin));
+            throw Errors.ComputedKeyFailed(PlaceOf(part, origin), error.IsMistake);
         }
     }
 
-    private string? ReadKey(string key, Origin origin, Computation? computation)
+    private string? ReadKey(string key, Origin origin, string? computingKey)
     {
         var path = _reading!.Where(entry => entry.Evaluator == this).Select(entry => entry.Key).ToList();
         var start = path.FindLastIndex(read => string.Equals(read, key, StringComparison.OrdinalIgnoreCase));
@@ -196,7 +194,7 @@ internal sealed class TemplateEvaluator(
             throw Errors.Cycle(origin.Key, origin.Source, path.Skip(start).Append(path[start]));
 
         var raw = values.ReadFinal(key);
-        return raw.Text is null ? null : Evaluate(key, raw, computation);
+        return raw.Text is null ? null : Evaluate(key, raw, computingKey);
     }
 
     private string Format(Func<string, string> format, string value, ExpressionPart part, Origin origin)
@@ -222,10 +220,8 @@ internal sealed class TemplateEvaluator(
         && (part.Format is null || registry.TryGetFormat(part.Format, out _))
         && part.Arguments.SelectMany(argument => argument.Value.Parts).OfType<ExpressionPart>().All(IsKnown);
 
-    /// <summary>The place that computed the key of a value; the log shows it instead of that key.</summary>
-    private sealed record Computation(string Key, string Expression);
-
-    private readonly record struct Origin(string Key, RawValue Raw, char Prefix, Computation? Computation)
+    /// <summary>The value that is evaluated; when an expression computed its key, the log shows the key of that expression.</summary>
+    private readonly record struct Origin(string Key, RawValue Raw, char Prefix, string? ComputingKey)
     {
         public string Source => Raw.Source;
     }

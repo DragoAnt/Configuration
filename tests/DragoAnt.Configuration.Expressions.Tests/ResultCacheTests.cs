@@ -139,8 +139,8 @@ public sealed class ResultCacheTests
         _host.Options.CommandTimeout = TimeSpan.FromSeconds(1);
         _host.Options.AddFunc("read", (_, key) =>
         {
-            Interlocked.Increment(ref _runs);
-            both.SignalAndWait(TimeSpan.FromSeconds(5), cancellation);
+            if (Interlocked.Increment(ref _runs) <= 2)
+                both.SignalAndWait(TimeSpan.FromSeconds(5), cancellation);
             return _host.EvaluateKey(key);
         });
         _host.Values["A"] = "~{read(B)}";
@@ -155,7 +155,7 @@ public sealed class ResultCacheTests
         var messages = await Task.WhenAll(reads).WaitAsync(TimeSpan.FromSeconds(20), cancellation);
 
         messages.Should().AllSatisfy(message => message.Should().Contain("reads itself"));
-        _runs.Should().Be(2);
+        _runs.Should().BeInRange(2, 3, "the error is not kept, so the thread that waits longer can call the function again");
     }
 
     [Fact]

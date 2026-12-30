@@ -319,17 +319,19 @@ public sealed class LoggingTests : IDisposable
     public void A_computed_key_is_not_shown()
     {
         AddStandAndFail();
-        _host.Options.AddFunc("secret", _ => Secret).AddFunc("next", _ => "hunter3");
+        _host.Options.AddFunc("secret", _ => Secret).AddFunc("next", _ => "hunter3")
+            .AddFunc("locked", (_, _) => throw new TimeoutException()).AddFallback("locked", (_, _) => "");
         _host.Values[Secret] = "~{stand}~{config(~{next})}";
-        _host.Values["hunter3"] = "~{fail}~{config(Written)}";
+        _host.Values["hunter3"] = "~{fail}~{locked('hunter4')}~{config(Written)}";
         _host.Values["Written"] = "~{stand}";
 
         _host.Evaluate("~{config(~{secret})}", "Db");
 
+        const string end = "The value stays until the application ends.";
         Texts.Should().Equal(
             "Db: replaced ~{secret} in 0 ms. Source: test.json",
-            "Db: ~{config(~{secret})} uses its fallback in code, because the function failed with InvalidDataException. "
-            + "The value stays until the application ends.",
+            $"Db: ~{{fail}} uses its fallback in code, because the function failed with InvalidDataException. {end}",
+            $"Db: ~{{locked(***)}} uses its fallback in code, because the function failed with TimeoutException. {end}",
             "Written: replaced ~{stand}. Source: test.json",
             "Db: replaced ~{config(~{secret})}. Source: test.json");
     }

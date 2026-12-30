@@ -90,7 +90,7 @@ public sealed class VaultTests : IDisposable
         var reader = Reader(server.Address);
 
         reader.Fail("~{vault(app, password)}").Should()
-            .Contain("the status 404").And.Contain("Address").And.Contain("Mount");
+            .Contain("the status 404").And.Contain("Address").And.Contain("Mount").And.Contain("Namespace");
         var read = () => reader.Read("~{vault(app, password) ?? abc-50}");
         read.Should().Throw<ExpressionException>().Which.Message.Should().Contain("the status 404");
     }
@@ -221,7 +221,8 @@ public sealed class VaultTests : IDisposable
         if (file is not null)
             await File.WriteAllTextAsync(TokenFile, file, TestContext.Current.CancellationToken);
 
-        Reader(server.Address).Fail("~{vault(app, password)}").Should().Contain("vault login").And.Contain("VAULT_TOKEN");
+        Reader(server.Address).Fail("~{vault(app, password)}").Should()
+            .Contain("vault login").And.Contain("VAULT_TOKEN").And.NotContain("HOME");
 
         server.Requests.Should().BeEmpty();
     }
@@ -251,7 +252,8 @@ public sealed class VaultTests : IDisposable
         _variables["VAULT_TOKEN"] = null;
         _variables["HOME"] = home;
 
-        Reader(server.Address).Fail("~{vault(app, password)}").Should().Contain("there is no Vault token");
+        Reader(server.Address).Fail("~{vault(app, password)}").Should()
+            .Contain("there is no Vault token").And.Contain("HOME is not set to an absolute path").And.NotContain(home);
 
         server.Requests.Should().BeEmpty();
     }

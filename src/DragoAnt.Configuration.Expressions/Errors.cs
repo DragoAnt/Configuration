@@ -109,11 +109,12 @@ internal static class Errors
         "add the source before the call of AddConfigurationExpressions, or call it again after the source.",
         "later-override");
 
-    public static ExpressionException ComputedKeyFailed(ErrorPlace place) => InExpression(
+    public static ExpressionException ComputedKeyFailed(ErrorPlace place, bool isMistake) => InExpression(
         place,
         "reads a key that has a wrong value; the key is not shown, because a function computed it.",
         "read that key directly to see its error; the reason can be a cycle: the value of that key reads this one.",
-        "computed-key");
+        "computed-key",
+        isMistake);
 
     public static ExpressionException FailedByAuthor(string problem, string fix) =>
         InContext(new(problem, fix, "failed-by-author") { IsByAuthor = true });
@@ -154,7 +155,8 @@ internal static class Errors
         source,
         $"cycle: {string.Join(" -> ", path)}.",
         "give one of these keys a value that does not read the others.",
-        "cycle");
+        "cycle",
+        isMistake: true);
 
     public static ExpressionException NotLocal(ErrorPlace place, string? environment, IEnumerable<string> local) =>
         environment is null
@@ -215,18 +217,30 @@ internal static class Errors
         + $"or a parallel call of the same function takes longer than {Seconds(limit)} s.",
         "do not read this key inside the function; if the function does not read it, check what it waits for, "
         + "or set a longer CommandTimeout on its extension or on the options.",
-        "reads-itself");
+        "reads-itself",
+        isMistake: true);
 
     public static string LinkTo(string anchor) => Page + anchor;
 
     private static ExpressionException InContext(ErrorDetail detail) =>
         new(Text($"The function failed: {detail.Problem}", detail.Fix, detail.Anchor)) { Detail = detail };
 
-    private static ExpressionException InExpression(ErrorPlace place, string problem, string fix, string anchor) =>
-        InValue(place.Key, place.Source, $"{place.Expression} {problem}", fix, anchor);
+    private static ExpressionException InExpression(
+        ErrorPlace place,
+        string problem,
+        string fix,
+        string anchor,
+        bool isMistake = false) =>
+        InValue(place.Key, place.Source, $"{place.Expression} {problem}", fix, anchor, isMistake);
 
-    private static ExpressionException InValue(string key, string source, string problem, string fix, string anchor) =>
-        new(Text($"{key}: {problem} Source: {source}.", fix, anchor), key);
+    private static ExpressionException InValue(
+        string key,
+        string source,
+        string problem,
+        string fix,
+        string anchor,
+        bool isMistake = false) =>
+        new(Text($"{key}: {problem} Source: {source}.", fix, anchor), key) { IsMistake = isMistake };
 
     public static string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
 

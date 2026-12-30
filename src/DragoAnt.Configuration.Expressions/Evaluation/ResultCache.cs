@@ -1,6 +1,4 @@
 using System.Collections.Concurrent;
-using System.Globalization;
-using System.Text;
 using DragoAnt.Configuration.Expressions.Registration;
 
 namespace DragoAnt.Configuration.Expressions.Evaluation;
@@ -23,13 +21,13 @@ internal sealed class ResultCache(TimeProvider? time = null, TimeSpan? extraWait
         out TimeSpan? time)
     {
         time = null;
-        var entry = EntryOf(function, arguments);
+        var entry = _entries.GetOrAdd(CallId.Of(function, arguments), _ => new());
         if (Find(entry) is { } kept)
             return kept;
 
         // Two functions that read each other on two threads would wait for ever without the limit.
         if (Monitor.IsEntered(entry) || !Monitor.TryEnter(entry, WaitFor(limit, function.Fallback is not null)))
-            return new(null, new("reads itself", place => Errors.ReadsItself(place, limit)));
+            return new(null, new("reads itself", place => Errors.ReadsItself(place, limit)) { IsMistake = true });
 
         try
         {
@@ -40,10 +38,6 @@ internal sealed class ResultCache(TimeProvider? time = null, TimeSpan? extraWait
             Monitor.Exit(entry);
         }
     }
-
-    /// <summary>Keeps a failure for ever, because the text of an expression replaced it.</summary>
-    public void KeepReplacedFailure(FunctionEntry function, IReadOnlyList<string> arguments, Result failure) =>
-        EntryOf(function, arguments).Keep(failure, null);
 
     // The call itself can end at the limit, so a thread that waits for it gives up later.
     private TimeSpan WaitFor(TimeSpan limit, bool hasFallback)
@@ -69,21 +63,12 @@ internal sealed class ResultCache(TimeProvider? time = null, TimeSpan? extraWait
             _timeouts[extensionKey] = period;
 
         var isFinal = result.Value is not null || result.Failure is null;
-        return entry.Keep(result, isFinal ? null : block ?? period);
+        if (result.Failure is not { IsMistake: true })
+            entry.Kept = new(result, isFinal ? null : block ?? period);
+        return result;
     }
 
     private bool IsOver(Period period) => _time.GetElapsedTime(period.Start) >= period.Limit;
-
-    private Entry EntryOf(FunctionEntry function, IReadOnlyList<string> arguments) =>
-        _entries.GetOrAdd(KeyOf(function.Name, arguments), _ => new());
-
-    private static string KeyOf(string name, IReadOnlyList<string> arguments)
-    {
-        var key = new StringBuilder(name);
-        foreach (var argument in arguments)
-            key.Append(CultureInfo.InvariantCulture, $"|{argument.Length}|{argument}");
-        return key.ToString();
-    }
 
     private readonly record struct Period(long Start, TimeSpan Limit);
 
@@ -91,20 +76,12 @@ internal sealed class ResultCache(TimeProvider? time = null, TimeSpan? extraWait
 
     private sealed class Entry
     {
-        private readonly object _gate = new();
         private volatile KeptResult? _kept;
 
-        public KeptResult? Kept => _kept;
-
-        // A text can replace the old failure while the function runs again; what is kept for ever wins.
-        public Result Keep(Result result, Period? period)
+        public KeptResult? Kept
         {
-            lock (_gate)
-            {
-                if (_kept is not { Period: null })
-                    _kept = new(result, period);
-                return _kept.Result;
-            }
+            get => _kept;
+            set => _kept = value;
         }
     }
 }

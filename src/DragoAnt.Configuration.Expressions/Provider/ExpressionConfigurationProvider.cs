@@ -13,13 +13,14 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider, I
     public ExpressionConfigurationProvider(
         ExpressionOptions options,
         ResultCache cache,
+        ReplacedFailures replaced,
         ResolutionLog log,
         Func<EvaluationSettings> settings,
         Func<IEnumerable<IConfigurationProvider>> providers)
     {
         _settings = settings;
         _providers = providers;
-        _evaluator = new(options, options.Registry, cache, log, this, settings);
+        _evaluator = new(options, options.Registry, cache, replaced, log, this, settings);
         Log = log;
     }
 
