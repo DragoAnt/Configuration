@@ -192,7 +192,7 @@ public sealed class LoggingTests : IDisposable
             RecordingLoggerProvider.ExpressionsCategory,
             LogLevel.Warning,
             4,
-            "5 entries are missing in this log: only the first 10000 are written."));
+            "This log has too many replaced expressions: further entries are not written."));
     }
 
     [Fact]
@@ -229,7 +229,7 @@ public sealed class LoggingTests : IDisposable
         entries.Skip(limit).Select(entry => entry.Id).Should().Equal(4, 1);
         entries[limit].Level.Should().Be(LogLevel.Warning);
         entries[limit].Text.Should().Be(
-            $"{(waits ? 5 : 1)} fallback warnings are missing in this log: only the first 1000 are written.");
+            "This log has too many fallback warnings: further entries are not written.");
     }
 
     [Fact]
@@ -254,15 +254,101 @@ public sealed class LoggingTests : IDisposable
     }
 
     [Fact]
-    public void A_logger_can_read_the_configuration()
+    public void A_logger_can_read_the_configuration_on_another_thread_and_wait_for_it()
     {
+        var cancellation = TestContext.Current.CancellationToken;
+        List<bool> ended = [];
         _host.Options.AddFunc("stand", _ => "abc-50");
         _host.Values["Level"] = "~{stand}";
-        _log.OnEntry = _ => _host.EvaluateKey("Level");
+        _log.OnEntry = _ => ended.Add(Task.Factory.StartNew(
+            () => _host.EvaluateKey("Level"),
+            cancellation,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default).Wait(TimeSpan.FromSeconds(5), cancellation));
 
         _host.Evaluate("~{stand}", "Db");
 
-        Texts.Select(text => text[..text.IndexOf(':')]).Should().Equal("Db", "Level");
+        ended.Should().Equal(true, true);
+        Texts.Select(KeyOf).Should().Equal("Db", "Level");
+    }
+
+    [Fact]
+    public void The_logger_runs_after_the_outermost_value_of_the_thread()
+    {
+        List<string> steps = [];
+        var inner = new EvaluatorHost();
+        inner.Options.LoggerFactory = _factory;
+        inner.Options.AddFunc("stand", _ => "");
+        _host.Options
+            .AddFunc("outer", _ =>
+            {
+                inner.Evaluate("~{stand}", "Inner");
+                steps.Add("outer ends");
+                return "";
+            })
+            .AddFunc("last", _ =>
+            {
+                steps.Add("last ends");
+                return "";
+            });
+        _host.Values["Other"] = "~{last}";
+        _log.OnEntry = text => steps.Add(KeyOf(text));
+
+        _host.Evaluate("~{outer}~{config(Other)}~{last}", "Db");
+
+        steps.Should().Equal("outer ends", "last ends", "Inner", "Db", "Other", "Db", "Db");
+    }
+
+    [Fact]
+    public void The_logger_runs_after_a_value_that_throws()
+    {
+        List<string> steps = [];
+        _host.Options.AddFunc("stand", _ => "").AddFunc("fail", _ =>
+        {
+            steps.Add("fail ends");
+            throw new InvalidDataException();
+        });
+        _log.OnEntry = text => steps.Add(KeyOf(text));
+
+        _host.Fail("~{stand}~{fail}", "Db");
+
+        steps.Should().Equal("fail ends", "Db");
+    }
+
+    [Fact]
+    public void A_computed_key_is_not_shown()
+    {
+        AddStandAndFail();
+        _host.Options.AddFunc("secret", _ => Secret).AddFunc("next", _ => "hunter3");
+        _host.Values[Secret] = "~{stand}~{config(~{next})}";
+        _host.Values["hunter3"] = "~{fail}~{config(Written)}";
+        _host.Values["Written"] = "~{stand}";
+
+        _host.Evaluate("~{config(~{secret})}", "Db");
+
+        Texts.Should().Equal(
+            "Db: replaced ~{secret} in 0 ms. Source: test.json",
+            "Db: ~{config(~{secret})} uses its fallback in code, because the function failed with InvalidDataException. "
+            + "The value stays until the application ends.",
+            "Written: replaced ~{stand}. Source: test.json",
+            "Db: replaced ~{config(~{secret})}. Source: test.json");
+    }
+
+    [Fact]
+    public void A_logger_provider_that_reads_a_wrong_expression_does_not_hide_the_other_errors()
+    {
+        var builder = CreateBuilder(("A", "~{none}"), ("B", "~{none}"));
+        builder.AddConfigurationExpressions(o => o.AddFunc("none", _ => null));
+        builder.Services.AddSingleton<ILoggerProvider>(services =>
+        {
+            _ = services.GetRequiredService<IConfiguration>()["B"];
+            return _log;
+        });
+        using var services = builder.Services.BuildServiceProvider();
+
+        var create = () => services.GetServices<IHostedService>().ToList();
+
+        create.Should().Throw<ExpressionException>().Which.Keys.Should().Equal("A", "B");
     }
 
     [Fact]
@@ -367,6 +453,8 @@ public sealed class LoggingTests : IDisposable
 
     private static LogEntry Replaced(string text) =>
         new(RecordingLoggerProvider.ExpressionsCategory, LogLevel.Debug, 1, text);
+
+    private static string KeyOf(string text) => text[..text.IndexOf(':')];
 
     private void AddStandAndFail() => _host.Options
         .AddFunc("stand", _ => "")

@@ -14,6 +14,9 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
         return cache.Get(function, arguments, limit, skipped => Run(function, arguments, limit, skipped), out time);
     }
 
+    public void KeepReplacedFailure(FunctionEntry function, string[] arguments, Result failure) =>
+        cache.KeepReplacedFailure(function, arguments, failure);
+
     private Result Run(FunctionEntry function, string[] arguments, TimeSpan limit, Failure? skipped)
     {
         var (value, failure) = skipped is null ? Invoke(function.Invoke, arguments, limit, InFunction) : (null, skipped);

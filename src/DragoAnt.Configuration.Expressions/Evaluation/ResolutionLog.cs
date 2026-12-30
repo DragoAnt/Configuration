@@ -15,7 +15,7 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
     private const string Category = "DragoAnt.Configuration.Expressions";
 
     private readonly object _gate = new();
-    private readonly SeenEntries _replaced = new("entries", 10_000);
+    private readonly SeenEntries _replaced = new("replaced expressions", 10_000);
     private readonly SeenEntries _fallbacks = new("fallback warnings", 1_000);
     private readonly HashSet<string> _values = new(StringComparer.OrdinalIgnoreCase);
     private readonly Queue<Action<ILogger>> _waiting = new();
@@ -78,15 +78,13 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
     {
         lock (_gate)
         {
-            if (seen.TryAdd(key, expression))
-                _waiting.Enqueue(write);
+            if (seen.Next(key, expression, write) is { } next)
+                _waiting.Enqueue(next);
         }
-
-        Write();
     }
 
     // The logger runs outside of the lock: it can read the configuration, also on another thread.
-    private void Write()
+    public void Write()
     {
         while (TakeNext() is { } next)
         {
@@ -110,13 +108,12 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
     {
         lock (_gate)
         {
-            if (_isWriting || (options.LoggerFactory ?? _hostFactory) is not { } factory)
+            if (_isWriting
+                || (options.LoggerFactory ?? _hostFactory) is not { } factory
+                || !_waiting.TryDequeue(out var entry))
+            {
                 return null;
-
-            if (!_waiting.TryDequeue(out var entry))
-                entry = _replaced.TakeMissing() ?? _fallbacks.TakeMissing();
-            if (entry is null)
-                return null;
+            }
 
             _isWriting = true;
             return (entry, factory);
@@ -145,34 +142,28 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
     [LoggerMessage(3, LogLevel.Warning, "{Key}: {Expression} uses its fallback {Fallback}, because the function {Reason}. The value stays until the application ends.")]
     private static partial void LogFallback(ILogger logger, string key, string expression, string fallback, string reason);
 
-    [LoggerMessage(4, LogLevel.Warning, "{Missing} {Kind} are missing in this log: only the first {Limit} are written.")]
-    private static partial void LogMissing(ILogger logger, int missing, string kind, int limit);
+    [LoggerMessage(4, LogLevel.Warning, "This log has too many {Kind}: further entries are not written.")]
+    private static partial void LogLimit(ILogger logger, string kind);
 
     private sealed class SeenEntries(string kind, int limit)
     {
         private readonly HashSet<(string Key, string Expression)> _seen = [];
-        private int _missing;
-        private bool _isTold;
+        private bool _isLimitTold;
 
-        public bool TryAdd(string key, string expression)
+        /// <summary>Returns the entry when it is new, and once the entry about the limit.</summary>
+        public Action<ILogger>? Next(string key, string expression, Action<ILogger> entry)
         {
-            var entry = (key.ToUpperInvariant(), expression);
-            if (_seen.Count < limit)
-                return _seen.Add(entry);
-
-            if (!_seen.Contains(entry))
-                _missing++;
-            return false;
-        }
-
-        public Action<ILogger>? TakeMissing()
-        {
-            if (_missing == 0 || _isTold)
+            var id = (key.ToUpperInvariant(), expression);
+            if (_isLimitTold || _seen.Contains(id))
                 return null;
+            if (_seen.Count < limit)
+            {
+                _seen.Add(id);
+                return entry;
+            }
 
-            _isTold = true;
-            var missing = _missing;
-            return logger => LogMissing(logger, missing, kind, limit);
+            _isLimitTold = true;
+            return logger => LogLimit(logger, kind);
         }
     }
 }

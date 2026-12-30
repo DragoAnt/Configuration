@@ -32,13 +32,31 @@ internal sealed class ExpressionVerifier
 
     public static void Verify(IConfiguration configuration) => new ExpressionVerifier(configuration).Check();
 
-    public static void VerifyAtStart(IConfiguration configuration, ILoggerFactory loggerFactory)
+    public static void VerifyAtStart(IConfiguration configuration, Func<ILoggerFactory> loggerFactory)
     {
         var verifier = new ExpressionVerifier(configuration);
         var log = verifier._expressions.Log;
-        log.UseHost(loggerFactory);
-        verifier.Check();
-        log.AddSummary();
+        try
+        {
+            verifier.Check();
+            log.AddSummary();
+        }
+        finally
+        {
+            UseHost(log, loggerFactory);
+        }
+    }
+
+    private static void UseHost(ResolutionLog log, Func<ILoggerFactory> loggerFactory)
+    {
+        try
+        {
+            log.UseHost(loggerFactory());
+        }
+        catch (Exception)
+        {
+            // A logger can read a wrong expression; its error must not replace the complete one.
+        }
     }
 
     private void Check()

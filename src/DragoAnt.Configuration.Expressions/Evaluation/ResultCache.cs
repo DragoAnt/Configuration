@@ -5,14 +5,14 @@ using DragoAnt.Configuration.Expressions.Registration;
 
 namespace DragoAnt.Configuration.Expressions.Evaluation;
 
-internal sealed class ResultCache(TimeProvider? time = null)
+internal sealed class ResultCache(TimeProvider? time = null, TimeSpan? extraWait = null)
 {
-    private static readonly TimeSpan ExtraWait = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan LongestWait = TimeSpan.FromMilliseconds(int.MaxValue);
 
+    private readonly TimeSpan _extraWait = extraWait ?? TimeSpan.FromSeconds(5);
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<object, Moment> _timeouts = new(ReferenceEqualityComparer.Instance);
+    private readonly ConcurrentDictionary<object, Period> _timeouts = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Returns the kept result or runs the call, which gets the failure that stops the function after a timeout of its extension.</summary>
     public Result Get(
@@ -23,7 +23,7 @@ internal sealed class ResultCache(TimeProvider? time = null)
         out TimeSpan? time)
     {
         time = null;
-        var entry = _entries.GetOrAdd(KeyOf(function.Name, arguments), _ => new());
+        var entry = EntryOf(function, arguments);
         if (Find(entry) is { } kept)
             return kept;
 
@@ -41,39 +41,41 @@ internal sealed class ResultCache(TimeProvider? time = null)
         }
     }
 
+    /// <summary>Keeps a failure for ever, because the text of an expression replaced it.</summary>
+    public void KeepReplacedFailure(FunctionEntry function, IReadOnlyList<string> arguments, Result failure) =>
+        EntryOf(function, arguments).Keep(failure, null);
+
     // The call itself can end at the limit, so a thread that waits for it gives up later.
-    internal static TimeSpan WaitFor(TimeSpan limit, bool hasFallback)
+    private TimeSpan WaitFor(TimeSpan limit, bool hasFallback)
     {
-        var wait = (hasFallback ? limit * 2 : limit) + ExtraWait;
+        var wait = (hasFallback ? limit * 2 : limit) + _extraWait;
         return wait < LongestWait ? wait : LongestWait;
     }
 
     private Result? Find(Entry entry) =>
-        entry.Kept is { } kept && !(kept.Result.IsError && IsOver(kept.At)) ? kept.Result : null;
+        entry.Kept is { } kept && !(kept.Period is { } period && IsOver(period)) ? kept.Result : null;
 
     private Result Run(Entry entry, object extensionKey, TimeSpan limit, Func<Failure?, Result> run, out TimeSpan? time)
     {
-        var skipped = FindTimeout(extensionKey);
+        Period? block = _timeouts.TryGetValue(extensionKey, out var timeout) && !IsOver(timeout) ? timeout : null;
         var start = _time.GetTimestamp();
-        var result = run(skipped);
+        var result = run(block is null
+            ? null
+            : new("was skipped after a timeout of its extension", place => Errors.SkippedAfterTimeout(place, timeout.Limit)));
         time = _time.GetElapsedTime(start);
 
-        var now = new Moment(_time.GetTimestamp(), limit);
+        var period = new Period(_time.GetTimestamp(), limit);
         if (result.BlocksExtension)
-            _timeouts[extensionKey] = now;
+            _timeouts[extensionKey] = period;
 
-        // An error of a skipped call is not kept: it must end together with the block of the extension.
-        if (skipped is null || !result.IsError)
-            entry.Kept = new(result, now);
-        return result;
+        var isFinal = result.Value is not null || result.Failure is null;
+        return entry.Keep(result, isFinal ? null : block ?? period);
     }
 
-    private Failure? FindTimeout(object extensionKey) =>
-        _timeouts.TryGetValue(extensionKey, out var timeout) && !IsOver(timeout)
-            ? new("was skipped after a timeout of its extension", place => Errors.SkippedAfterTimeout(place, timeout.Limit))
-            : null;
+    private bool IsOver(Period period) => _time.GetElapsedTime(period.Start) >= period.Limit;
 
-    private bool IsOver(Moment moment) => _time.GetElapsedTime(moment.Timestamp) >= moment.Limit;
+    private Entry EntryOf(FunctionEntry function, IReadOnlyList<string> arguments) =>
+        _entries.GetOrAdd(KeyOf(function.Name, arguments), _ => new());
 
     private static string KeyOf(string name, IReadOnlyList<string> arguments)
     {
@@ -83,18 +85,26 @@ internal sealed class ResultCache(TimeProvider? time = null)
         return key.ToString();
     }
 
-    private readonly record struct Moment(long Timestamp, TimeSpan Limit);
+    private readonly record struct Period(long Start, TimeSpan Limit);
 
-    private sealed record KeptResult(Result Result, Moment At);
+    private sealed record KeptResult(Result Result, Period? Period);
 
     private sealed class Entry
     {
+        private readonly object _gate = new();
         private volatile KeptResult? _kept;
 
-        public KeptResult? Kept
+        public KeptResult? Kept => _kept;
+
+        // A text can replace the old failure while the function runs again; what is kept for ever wins.
+        public Result Keep(Result result, Period? period)
         {
-            get => _kept;
-            set => _kept = value;
+            lock (_gate)
+            {
+                if (_kept is not { Period: null })
+                    _kept = new(result, period);
+                return _kept.Result;
+            }
         }
     }
 }

@@ -236,7 +236,8 @@ public sealed class TemplateEvaluatorTests
         error.Keys.Should().Equal("A");
         error.ToString().Should().NotContain("hunter2");
         error.Message.Should().StartWith("A: ~{config(~{secret}) ?? ***} ").And
-            .Contain("Source: test.json").And.Contain("Fix: ").And.EndWith("#computed-key");
+            .Contain("Source: test.json").And.Contain("Fix: read that key directly to see its error").And
+            .Contain("cycle").And.EndWith("#computed-key");
     }
 
     [Fact]

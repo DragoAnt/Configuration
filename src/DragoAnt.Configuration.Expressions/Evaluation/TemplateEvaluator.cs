@@ -22,6 +22,9 @@ internal sealed class TemplateEvaluator(
     [ThreadStatic]
     private static List<(TemplateEvaluator Evaluator, string Key)>? _reading;
 
+    [ThreadStatic]
+    private static List<ResolutionLog>? _unwritten;
+
     private readonly FunctionCaller _caller = new(options, cache);
     private readonly ConcurrentDictionary<string, bool> _referencedKeys = new(StringComparer.OrdinalIgnoreCase);
 
@@ -31,7 +34,9 @@ internal sealed class TemplateEvaluator(
 
     public IReadOnlyCollection<ComputedRead> ComputedReads => [.. _computedReads.Keys];
 
-    public string Evaluate(string key, RawValue raw)
+    public string Evaluate(string key, RawValue raw) => Evaluate(key, raw, null);
+
+    private string Evaluate(string key, RawValue raw, Computation? computation)
     {
         if (raw.Text is not { } text || !TemplateParser.NeedsParsing(text))
             return raw.Text ?? "";
@@ -40,7 +45,7 @@ internal sealed class TemplateEvaluator(
         if (parsed.Template is not { } template)
             throw Errors.Syntax(key, raw.Source, parsed.Error!);
 
-        var origin = new Origin(key, raw, parsed.Prefix);
+        var origin = new Origin(key, raw, parsed.Prefix, computation);
         var (mode, environmentName) = settings();
         if (mode == ExpressionMode.Verify && template.Parts.OfType<ExpressionPart>().FirstOrDefault() is { } first)
             throw Errors.NotLocal(PlaceOf(first, origin), environmentName, options.LocalEnvironments);
@@ -59,7 +64,22 @@ internal sealed class TemplateEvaluator(
         finally
         {
             reading.RemoveAt(reading.Count - 1);
+            WriteLog(isOutermost: reading.Count == 0);
         }
+    }
+
+    // A logger is code of others: it must not run while a function of this thread still holds its call.
+    private void WriteLog(bool isOutermost)
+    {
+        var unwritten = _unwritten ??= [];
+        if (!unwritten.Contains(log))
+            unwritten.Add(log);
+        if (!isOutermost)
+            return;
+
+        _unwritten = null;
+        foreach (var each in unwritten)
+            each.Write();
     }
 
     private string Replace(Template template, Origin origin) => string.Concat(template.Parts.Select(part => part switch
@@ -111,6 +131,8 @@ internal sealed class TemplateEvaluator(
         if (FindFormat(part) is { } format)
             value = Format(format, value, part, origin);
 
+        if (function is not null && result is { Value: null, Failure: not null })
+            _caller.KeepReplacedFailure(function, arguments, result);
         Log(part, function, result, time, origin);
         return value;
     }
@@ -126,16 +148,20 @@ internal sealed class TemplateEvaluator(
 
     private void Log(ExpressionPart part, FunctionEntry? function, Result result, TimeSpan? time, Origin origin)
     {
-        var expression = part.ToMaskedText(origin.Prefix);
+        var (key, expression) = origin.Computation ?? new(origin.Key, part.ToMaskedText(origin.Prefix));
         if (result.Failure is { } failure)
         {
             var kind = result.IsFallback ? FallbackKind.InCode : FallbackKind.InText;
-            log.AddFallback(origin.Key, expression, kind, failure.Reason);
+            log.AddFallback(key, expression, kind, failure.Reason);
             return;
         }
 
+        // The expression with the computation has its own entry.
+        if (origin.Computation is not null)
+            return;
+
         var isPublic = function?.Extension is { HasPublicResults: true } && !result.IsFallback && !HidesArguments(part);
-        log.AddReplaced(origin.Key, expression, origin.Raw, isPublic ? result.Value : null, time);
+        log.AddReplaced(key, expression, origin.Raw, isPublic ? result.Value : null, time);
     }
 
     // A public function can return its argument, and that can be a secret of another function.
@@ -147,13 +173,14 @@ internal sealed class TemplateEvaluator(
         if (!part.Arguments[0].Value.HasExpressions)
         {
             _referencedKeys.TryAdd(key, true);
-            return ReadKey(key, origin);
+            return ReadKey(key, origin, null);
         }
 
-        _computedReads.TryAdd(new(key, origin.Key, part.ToMaskedText(origin.Prefix)), true);
+        var expression = part.ToMaskedText(origin.Prefix);
+        _computedReads.TryAdd(new(key, origin.Key, expression), true);
         try
         {
-            return ReadKey(key, origin);
+            return ReadKey(key, origin, origin.Computation ?? new(origin.Key, expression));
         }
         catch (ExpressionException)
         {
@@ -161,7 +188,7 @@ internal sealed class TemplateEvaluator(
         }
     }
 
-    private string? ReadKey(string key, Origin origin)
+    private string? ReadKey(string key, Origin origin, Computation? computation)
     {
         var path = _reading!.Where(entry => entry.Evaluator == this).Select(entry => entry.Key).ToList();
         var start = path.FindLastIndex(read => string.Equals(read, key, StringComparison.OrdinalIgnoreCase));
@@ -169,7 +196,7 @@ internal sealed class TemplateEvaluator(
             throw Errors.Cycle(origin.Key, origin.Source, path.Skip(start).Append(path[start]));
 
         var raw = values.ReadFinal(key);
-        return raw.Text is null ? null : Evaluate(key, raw);
+        return raw.Text is null ? null : Evaluate(key, raw, computation);
     }
 
     private string Format(Func<string, string> format, string value, ExpressionPart part, Origin origin)
@@ -195,7 +222,10 @@ internal sealed class TemplateEvaluator(
         && (part.Format is null || registry.TryGetFormat(part.Format, out _))
         && part.Arguments.SelectMany(argument => argument.Value.Parts).OfType<ExpressionPart>().All(IsKnown);
 
-    private readonly record struct Origin(string Key, RawValue Raw, char Prefix)
+    /// <summary>The place that computed the key of a value; the log shows it instead of that key.</summary>
+    private sealed record Computation(string Key, string Expression);
+
+    private readonly record struct Origin(string Key, RawValue Raw, char Prefix, Computation? Computation)
     {
         public string Source => Raw.Source;
     }

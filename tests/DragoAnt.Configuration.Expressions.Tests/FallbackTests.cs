@@ -66,6 +66,71 @@ public sealed class FallbackTests
         _runs.Should().Be(1);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_failure_that_no_text_replaced_ends_after_the_time(bool hasFallbackInCode)
+    {
+        AddLocked(hasFallbackInCode);
+        _host.Fail("~{pwd}").Message.Should().Contain("failed with InvalidDataException");
+
+        _host.Time.Advance(_host.Options.CommandTimeout);
+
+        _host.Evaluate("~{pwd ?? dev}").Should().Be("real");
+        _host.Evaluate("~{pwd}").Should().Be("real");
+        _runs.Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_failure_stays_from_the_moment_a_text_replaced_it(bool hasFallbackInCode)
+    {
+        AddLocked(hasFallbackInCode);
+        _host.Fail("~{pwd}");
+        _host.Evaluate("~{pwd ?? dev}").Should().Be("dev");
+
+        _host.Time.Advance(Later);
+
+        _host.Evaluate("~{pwd ?? dev}", "Other").Should().Be("dev");
+        _host.Fail("~{pwd}").Message.Should().Contain("failed with InvalidDataException");
+        _runs.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("~{pwd ?? ~{none}}")]
+    [InlineData("~{pwd ?? dev | broken}")]
+    public void A_text_that_gave_an_error_did_not_replace_the_failure(string text)
+    {
+        AddLocked(hasFallbackInCode: false);
+        _host.Options.AddFunc("none", _ => null).AddFormat("broken", _ => throw new InvalidDataException());
+        _host.Fail(text);
+
+        _host.Time.Advance(_host.Options.CommandTimeout);
+
+        _host.Evaluate("~{pwd}").Should().Be("real");
+    }
+
+    [Fact]
+    public void A_skipped_call_ends_with_the_block_of_its_extension()
+    {
+        AddContoso(fallbackOnFailure: true, x =>
+        {
+            x.CommandTimeout = Short;
+            x.AddFunc("slow", WaitForTheLimit).AddFunc("next", _ => $"next {++_runs}").AddFunc("used", _ => "late");
+        });
+        _host.Fail("~{slow}");
+        _host.Time.Advance(Short / 2);
+        _host.Fail("~{next}").Message.Should().Contain("was not called");
+        _host.Evaluate("~{used ?? dev}").Should().Be("dev");
+
+        _host.Time.Advance(Short / 2);
+
+        _host.Evaluate("~{next ?? dev}").Should().Be("next 1");
+        _host.Evaluate("~{used ?? dev}").Should().Be("dev");
+        _host.Fail("~{used}").Message.Should().Contain("was not called");
+    }
+
     [Fact]
     public void A_timeout_is_a_failure()
     {
@@ -343,6 +408,13 @@ public sealed class FallbackTests
         var apply = () => Apply(configure);
         return apply.Should().Throw<ExpressionException>().Which;
     }
+
+    private void AddLocked(bool hasFallbackInCode) => AddContoso(fallbackOnFailure: true, x =>
+    {
+        x.AddFunc("pwd", _ => ++_runs == 1 ? throw new InvalidDataException() : "real");
+        if (hasFallbackInCode)
+            x.AddFallback("pwd", _ => null);
+    });
 
     private void AddContoso(bool fallbackOnFailure, Action<ContosoExtension> configure) =>
         _host.Options.AddExtension<ContosoExtension>(x =>

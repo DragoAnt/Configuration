@@ -112,7 +112,7 @@ internal static class Errors
     public static ExpressionException ComputedKeyFailed(ErrorPlace place) => InExpression(
         place,
         "reads a key that has a wrong value; the key is not shown, because a function computed it.",
-        "correct the value of that key; the start check and VerifyExpressions show each wrong value.",
+        "read that key directly to see its error; the reason can be a cycle: the value of that key reads this one.",
         "computed-key");
 
     public static ExpressionException FailedByAuthor(string problem, string fix) =>

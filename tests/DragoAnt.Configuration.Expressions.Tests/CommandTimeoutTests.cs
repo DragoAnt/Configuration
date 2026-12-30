@@ -135,22 +135,41 @@ public sealed class CommandTimeoutTests
     }
 
     [Fact]
-    public void A_parallel_call_waits_for_the_function_and_its_fallback()
+    public async Task A_parallel_call_waits_for_the_function_and_its_fallback()
     {
-        var limit = TimeSpan.FromSeconds(30);
+        var cancellation = TestContext.Current.CancellationToken;
+        var limit = TimeSpan.FromSeconds(1);
+        var cache = new ResultCache(extraWait: TimeSpan.Zero);
+        using var started = new ManualResetEventSlim();
+        _host.Options.AddFunc("slow", _ => null).AddFallback("slow", _ => null);
+        _host.Options.Registry.TryGet("slow", out var function).Should().BeTrue();
+        var first = Task.Factory.StartNew(
+            () => cache.Get(function!, [], limit, _ => RunLongerThanTheLimit(), out var _),
+            cancellation,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
+        started.Wait(cancellation);
 
-        ResultCache.WaitFor(limit, hasFallback: false).Should().Be(TimeSpan.FromSeconds(35));
-        ResultCache.WaitFor(limit, hasFallback: true).Should().Be(TimeSpan.FromSeconds(65));
-        ResultCache.WaitFor(Longest, hasFallback: true).Should().Be(Longest);
+        cache.Get(function!, [], limit, _ => new("second"), out var time).Value.Should().Be("first");
+
+        time.Should().BeNull();
+        (await first).Value.Should().Be("first");
+
+        Result RunLongerThanTheLimit()
+        {
+            started.Set();
+            Thread.Sleep(limit * 1.5);
+            return new("first");
+        }
     }
 
     [Fact]
     public void The_longest_time_can_be_used()
     {
         _host.Options.CommandTimeout = Longest;
-        _host.Options.AddFunc("stand", _ => "abc-50");
+        _host.Options.AddFunc("stand", _ => "abc-50").AddFunc("none", _ => null).AddFallback("none", _ => "code");
 
-        _host.Evaluate("~{stand}").Should().Be("abc-50");
+        _host.Evaluate("~{stand} ~{none}").Should().Be("abc-50 code");
     }
 
     [Fact]
