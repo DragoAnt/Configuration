@@ -29,6 +29,15 @@ public sealed class CommandRunnerTests : IDisposable
     }
 
     [Fact]
+    public void The_exit_code_can_be_read_with_both_outputs()
+    {
+        using var command = new FakeCommand("contoso", arguments => new(int.Parse(arguments[0]), "out \n", "error"));
+
+        CommandRunner.RunWithExitCode(Context(), command.File, ["0"]).Should().Be(new CommandResult(0, "out ", "error"));
+        CommandRunner.RunWithExitCode(Context(), command.File, ["44"]).Should().Be(new CommandResult(44, "out ", "error"));
+    }
+
+    [Fact]
     public void A_large_output_does_not_block()
     {
         const int length = 1024 * 1024;

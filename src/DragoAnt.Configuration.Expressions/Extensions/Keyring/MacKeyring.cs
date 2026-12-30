@@ -1,0 +1,50 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace DragoAnt.Configuration.Expressions;
+
+internal static partial class MacKeyring
+{
+    public const string Command = "/usr/bin/security";
+
+    private const int NotFound = 44;
+
+    public static string? Read(ExpressionContext context, string command, string service, string user)
+    {
+        string[] entry = ["find-generic-password", "-s", service, "-a", user];
+        var result = CommandRunner.RunWithExitCode(context, command, [.. entry, "-w"]);
+        if (result.ExitCode == NotFound)
+            return null;
+
+        RequireSuccess(context, result);
+        if (!CanBeHexadecimal(result.Output))
+            return result.Output;
+
+        var details = CommandRunner.RunWithExitCode(context, command, [.. entry, "-g"]);
+        RequireSuccess(context, details);
+        var hexadecimal = HexadecimalPassword().Match(details.Error);
+        return hexadecimal.Success
+            ? Encoding.UTF8.GetString(Convert.FromHexString(hexadecimal.Groups[1].Value))
+            : result.Output;
+    }
+
+    private static void RequireSuccess(ExpressionContext context, CommandResult result)
+    {
+        if (result.ExitCode != 0)
+        {
+            throw context.Fail(
+                $"the keychain did not give the entry (exit code {result.ExitCode}).",
+                "run security unlock-keychain in a terminal, and allow the access when macOS asks.");
+        }
+    }
+
+    // With -w, a password with other characters than printable ASCII comes as hexadecimal text, without a sign that it is so; -g has one.
+    private static bool CanBeHexadecimal(string output) =>
+        output.Length > 0
+        && output.Length % 2 == 0
+        && output.All(char.IsAsciiHexDigitLower)
+        && Convert.FromHexString(output).Any(value => value is < 0x20 or > 0x7E);
+
+    [GeneratedRegex("^password: 0x((?:[0-9A-Fa-f]{2})+)", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex HexadecimalPassword();
+}

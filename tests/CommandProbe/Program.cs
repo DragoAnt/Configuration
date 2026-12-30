@@ -2,6 +2,9 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 
+if (Fake.IsUsed)
+    return Fake.Run(args);
+
 switch (args)
 {
     case ["print", .. var lines]:

@@ -4,11 +4,23 @@ using System.Text;
 
 namespace DragoAnt.Configuration.Expressions;
 
+internal sealed record CommandResult(int ExitCode, string Output, string Error);
+
 internal static class CommandRunner
 {
     private static readonly TimeSpan PipeLimit = TimeSpan.FromSeconds(1);
 
-    public static string? Run(ExpressionContext context, string fileName, IEnumerable<string> arguments)
+    public static string? Run(ExpressionContext context, string fileName, IEnumerable<string> arguments) =>
+        Run(context, fileName, arguments, readsFailure: false) is { ExitCode: 0 } result ? result.Output : null;
+
+    public static CommandResult RunWithExitCode(ExpressionContext context, string fileName, IEnumerable<string> arguments) =>
+        Run(context, fileName, arguments, readsFailure: true);
+
+    private static CommandResult Run(
+        ExpressionContext context,
+        string fileName,
+        IEnumerable<string> arguments,
+        bool readsFailure)
     {
         var cancellationToken = context.CancellationToken;
         cancellationToken.ThrowIfCancellationRequested();
@@ -36,11 +48,11 @@ internal static class CommandRunner
         try
         {
             WaitForExit(process, cancellationToken);
-            if (process.ExitCode != 0)
-                return null;
+            if (process.ExitCode != 0 && !readsFailure)
+                return new(process.ExitCode, "", "");
 
             WaitForPipes(output, error);
-            return WithoutLastLineBreak(output.Text);
+            return new(process.ExitCode, WithoutLastLineBreak(output.Text), error.Text);
         }
         finally
         {
