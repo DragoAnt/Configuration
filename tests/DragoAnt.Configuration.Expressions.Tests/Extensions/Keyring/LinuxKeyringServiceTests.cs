@@ -98,7 +98,7 @@ public sealed class LinuxKeyringServiceTests : IDisposable
     private static bool IsQuestion(string[] arguments) => arguments is ["lookup", "--", "service", "none"];
 
     private void CheckUnavailable(string text, List<Reply>? replies = null) => _reader.Fail(text, UseFake).Should()
-        .Contain("failed: no keyring service runs in this session.", "the tool gave {0}", replies).And
+        .Contain("failed: no keyring service runs in this session.", "the tool gave {0}", string.Join(" | ", replies ?? [])).And
         .Contain("https://dragoant.github.io/Configuration/keyring/").And.EndWith("#store-unavailable");
 
     private void UseFake(KeyringExtension keyring)
