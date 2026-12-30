@@ -1,0 +1,261 @@
+# Functions
+
+A function gives the value for an expression. Add it with a name, and write the name in a setting:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection(
+    [
+        new("Database", "retail-~{stand}"),
+        new("Queue", "~{join(orders, ~{stand})}"),
+    ])
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .AddFunc("stand", _ => "abc-50")
+        .AddFunc("join", (_, left, right) => $"{left}-{right}"))
+    .Build();
+
+Console.WriteLine(configuration["Database"]);
+// retail-abc-50
+Console.WriteLine(configuration["Queue"]);
+// orders-abc-50
+```
+
+- The first parameter is the [context](#context). The other parameters are the arguments. All arguments are strings.
+- `AddFunc` takes a function with 0 to 3 arguments. `AddFuncAny` takes any number of them as a list.
+- A function is not async, because reading configuration is not async.
+- The result is never searched for expressions again.
+
+**A function runs once for the same name and arguments.** The result stays as long as the configuration lives, also after a settings file is loaded again. "No value" stays too. A failure stays for the [timeout](#timeout), then the next read calls the function again.
+
+## Names
+
+A name has ASCII letters, digits, `-` and `_`. Upper and lower case are different: `~{Stand}` does not find `stand`.
+
+The names `prefix`, `config`, `var`, `arg` and `preset` are reserved.
+
+**One name, one function.** A name that is already used is an error in the call that adds it. The error lists all names with a conflict and who uses them. Nothing of this call is added.
+
+For two functions with the same name there are two ways out: a schema or a new name.
+
+## Schemas
+
+`WithSchema` puts a schema before every name that is added inside:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Both", "~{stand} ~{co:stand}")])
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .AddFunc("stand", _ => "mine")
+        .WithSchema("co", x => x.AddFunc("stand", _ => "theirs")))
+    .Build();
+
+Console.WriteLine(configuration["Both"]);
+// mine theirs
+```
+
+- A function inside a schema has only the long name.
+- A schema inside a schema is an error.
+- An extension inside a schema is an instance of its own, with its own settings.
+- A format keeps its name.
+
+## Rename
+
+`Rename` changes one name that is added inside. The other names stay:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Ticket", "~{jira-id} in ~{team}")])
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .Rename("ticket-id", "jira-id", x => x
+            .AddFunc("ticket-id", _ => "abc-50")
+            .AddFunc("team", _ => "retail")))
+    .Build();
+
+Console.WriteLine(configuration["Ticket"]);
+// abc-50 in retail
+```
+
+A name that is not added inside is an error. The error lists the names that are.
+
+## Fallbacks
+
+A fallback is the value for the case that a function gives none. There are two places for it:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection(
+    [
+        new("InText", "~{ticket ?? dev}"),
+        new("InCode", "~{stand}"),
+        new("Both", "~{stand ?? dev}"),
+    ])
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .AddFunc("ticket", _ => null)
+        .AddFunc("stand", _ => null)
+        .AddFallback("stand", _ => "abc-50"))
+    .Build();
+
+Console.WriteLine(configuration["InText"]);
+// dev
+Console.WriteLine(configuration["InCode"]);
+// abc-50
+Console.WriteLine(configuration["Both"]);
+// abc-50
+```
+
+The first of these that gives a value wins:
+
+1. The function.
+2. The fallback in code, `AddFallback`. It counts when the function has no value and when it fails. It gets the same arguments.
+3. The fallback in the text, after `??`. It counts when the function has no value. After a failure it counts only when the extension has `FallbackOnFailure = true`.
+4. An error.
+
+So `??` does not hide a locked store, unless you allow it:
+
+```text
+o.AddExtension<OnePasswordExtension>(op => op.FallbackOnFailure = true)
+```
+
+Rules for a fallback in code:
+
+- Each function has one. A second one is a conflict.
+- Add it where the function comes from. For a function of an extension, that is the callback of `AddExtension`. For a function of `o.AddFunc`, it is `o.AddFallback`.
+- It takes the same number of arguments as the function. `AddFallbackAny` fits every function.
+- `WithSchema` and `Rename` change the function and its fallback together.
+
+**A fallback after a failure stays until the application ends.** So a running application does not change to another database when the store answers again. With `??` this is true for expressions that have a `??`. The same expression without `??` works again when the store does. The log has a warning each time a fallback replaces a failure.
+
+## No value
+
+`null` means "no value". An empty string is a value:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Empty", "[~{empty ?? dev}]"), new("None", "[~{none ?? dev}]")])
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .AddFunc("empty", _ => "")
+        .AddFunc("none", _ => null))
+    .Build();
+
+Console.WriteLine(configuration["Empty"]);
+// []
+Console.WriteLine(configuration["None"]);
+// [dev]
+```
+
+`throw ctx.NoValue()` does the same as `return null`. Use it deep inside a function.
+
+Without a fallback, no value is an [error](errors.md#no-value).
+
+## Fail
+
+`ctx.Fail(problem, fix)` ends a function with your own error text:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Db", "~{store}")])
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .AddFunc("store", ctx => throw ctx.Fail("the contoso store is locked.", "unlock it and try again.")))
+    .Build();
+
+try
+{
+    _ = configuration["Db"];
+}
+catch (ExpressionException error)
+{
+    Console.WriteLine(error.Message);
+    // Db: ~{store} failed: the contoso store is locked. Source: MemoryConfigurationProvider. Fix: unlock it and try again. Docs: https://dragoant.github.io/Configuration/errors/#failed-by-author
+}
+```
+
+**Warning:** both texts are shown, so never put a secret into them. For every other exception the error shows only its type, because its message can contain a secret.
+
+## Timeout
+
+A function has 30 seconds. Change it for all functions or for one extension:
+
+```text
+o.CommandTimeout = TimeSpan.FromMinutes(1);
+o.AddExtension<OnePasswordExtension>(op => op.CommandTimeout = TimeSpan.FromMinutes(2));
+```
+
+- The time must be more than zero and at most 24 days.
+- The timeout cancels `ctx.CancellationToken`. Pass the token to everything that waits. A function that ignores the token is not stopped.
+- `ctx.RunCommand` uses the token: at the timeout it stops the command and its child processes.
+- A fallback in code gets the same time again.
+- After a timeout, the other functions of the same extension are not called for as long as the timeout is. So you do not wait 30 seconds for each password. Functions of `o.AddFunc` do not block each other.
+- The timeout is also the time that a failure is kept. After it, the next read tries again.
+
+## Commands
+
+`ctx.RunCommand` runs a program and returns its output:
+
+<!-- no-run: needs git and a repository -->
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Author", "~{author ?? nobody}")])
+    .AddExpressions(ExpressionMode.Expand, o =>
+    {
+        o.ContentRoot = AppContext.BaseDirectory;
+        o.AddFunc("author", ctx => ctx.RunCommand("git", "config", "user.name"));
+    })
+    .Build();
+
+Console.WriteLine(configuration["Author"]);
+```
+
+| Case | Result |
+| --- | --- |
+| exit code 0 | the output without its last line break |
+| another exit code | `null`, so the function has no value |
+| the command is not found | an [error](errors.md#command-not-found) |
+
+- There is no shell. Each argument reaches the program as it is, and `|` or `%PATH%` has no special meaning.
+- The program cannot ask in the terminal: its input is closed.
+- It runs in the [content root](environments.md#content-root). Without one, it runs in its own folder.
+- Only absolute folders in `PATH` are searched, not the current folder and not the folder of the application. You can also give an absolute path.
+- A `.cmd` or `.bat` file is not started. On Windows, use the `.exe` or `.com` file.
+- The output is read as UTF-8.
+
+`null` for a failed command can hide a problem behind `??`. To make it an error, write `ctx.RunCommand(...) ?? throw ctx.Fail(...)`.
+
+## Context
+
+The first parameter of a function has these members:
+
+| Member | What it is |
+| --- | --- |
+| `ContentRoot` | the folder of the application, or `null` |
+| `RequireContentRoot()` | the same, but an error with the fix when it is not set |
+| `CancellationToken` | cancelled at the [timeout](#timeout) |
+| `RunCommand(file, arguments)` | runs a [command](#commands) |
+| `NoValue()` | an exception that means [no value](#no-value) |
+| `Fail(problem, fix)` | an exception with [your text](#fail) |
+
+The context does not say which key is read, because the same result is used for all keys.
+
+A function may read the configuration. A function that reads a key that needs the same call is an [error](errors.md#reads-itself).
+
+A function of an extension can have a context with more members. The Git extension has [the branch](git.md#context), and you can write [your own](extensions.md#context).

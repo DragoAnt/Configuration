@@ -1,5 +1,117 @@
-# Configuration
+# DragoAnt.Configuration.Expressions
 
-Expressions in .NET configuration values, such as `~{branch}` or `~{env(NAME)}`, replaced when a value is read.
+Write `~{...}` in a value of `appsettings.json`, `secrets.json` or `launchSettings.json`, and .NET configuration replaces it when the value is read. The value can come from the git branch, an environment variable, a file, the keyring of the system, 1Password, Vault, AWS, Azure or your own function. The files keep only the expression, so they need no plain password, and one profile works for every branch.
 
-Work in progress. Nothing is released yet.
+[![ci](https://github.com/DragoAnt/Configuration/actions/workflows/ci.yml/badge.svg)](https://github.com/DragoAnt/Configuration/actions/workflows/ci.yml)
+[![NuGet](https://img.shields.io/nuget/v/DragoAnt.Configuration.Expressions.svg)](https://www.nuget.org/packages/DragoAnt.Configuration.Expressions)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+The first version is not on nuget.org yet.
+
+## Give it to your AI agent
+
+The agent skill is in [skills/dragoant-configuration-expressions](https://github.com/DragoAnt/Configuration/tree/main/skills/dragoant-configuration-expressions). Copy the folder to the place where your agent looks for skills. Then ask, for example:
+
+```text
+Move the database password from appsettings.Development.json to 1Password.
+Use DragoAnt.Configuration.Expressions.
+```
+
+The settings file holds only the reference to the password, so an agent that reads the file does not see the password. This does not stop a program that runs as you: read [Security](https://dragoant.github.io/Configuration/concepts/security/).
+
+## Use it
+
+```sh
+dotnet add package DragoAnt.Configuration.Expressions
+```
+
+`appsettings.Development.json`:
+
+```jsonc
+{
+  "ConnectionStrings": {
+    "Main": "Server=localhost;Database=~{branch | conn};Password=~{1pass(op://dev/retail/password) | conn}"
+  }
+}
+```
+
+`Program.cs`:
+
+<!-- no-run: needs a web host and a 1Password account -->
+```csharp
+using DragoAnt.Configuration.Expressions;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.AddConfigurationExpressions(o => o
+    .AddExtension<GitExtension>()
+    .AddExtension<OnePasswordExtension>());
+
+var app = builder.Build();
+app.MapGet("/", () => "ok");
+app.Run();
+```
+
+On the branch `feature/abc-50` the database is `feature/abc-50`. Your code reads `ConnectionStrings:Main` as before.
+
+Without a host and without an account, this program runs as it is:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Database", "retail-~{stand}")])
+    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => "abc-50"))
+    .Build();
+
+Console.WriteLine(configuration["Database"]);
+// retail-abc-50
+```
+
+## Which function
+
+| You want | Write | Add |
+| --- | --- | --- |
+| the git branch | `~{branch}` | `GitExtension` |
+| another port in each worktree | `~{port(5000)}` | `GitExtension` |
+| an environment variable | `~{env(DB_PWD)}` | `EnvironmentExtension` |
+| a file, such as a container secret | `~{file(/run/secrets/db)}` | `EnvironmentExtension` |
+| a password from the keyring of the system | `~{keyring(contoso, Robin Poe)}` | `KeyringExtension` |
+| a password from 1Password | `~{1pass(op://dev/retail/password)}` | `OnePasswordExtension` |
+| a secret from Vault or OpenBao | `~{vault(app/db, password)}` | `VaultExtension` |
+| the host port of a container | `~{docker(contoso-db, 5432)}` | `DockerExtension` |
+| the current Kubernetes namespace | `~{kube(namespace)}` | `KubernetesExtension` |
+| a secret from AWS | `~{aws-secret(contoso/db)}` | `AwsExtension`, package `DragoAnt.Configuration.Expressions.Aws` |
+| a secret from Azure Key Vault | `~{azure-secret(contoso-dev, db-password)}` | `AzureExtension`, package `DragoAnt.Configuration.Expressions.Azure` |
+| another key of the configuration | `~{config(Vars:Domain)}` | nothing, it is built in |
+| your own value | `~{stand}` | `o.AddFunc("stand", ctx => ...)` |
+
+## Key features
+
+- **Read time, not load time.** A value is replaced when it is read. An override and a reloaded file work as before. [How it works](https://dragoant.github.io/Configuration/concepts/how-it-works/)
+- **Only in development.** In every other environment no function runs, and an expression in a value stops the start. [Environments](https://dragoant.github.io/Configuration/environments/)
+- **All mistakes at the start.** One error lists every wrong key, with the fix and a link. [Errors](https://dragoant.github.io/Configuration/errors/)
+- **Special characters.** A format makes a password safe for a connection string, JSON or an address. [Formats](https://dragoant.github.io/Configuration/formats/)
+- **One package for a company.** Put your functions in one method, `AddContoso()`, and use it in every project. [Extensions](https://dragoant.github.io/Configuration/extensions/)
+
+## Documentation
+
+**https://dragoant.github.io/Configuration/**
+
+| Page | What is in it |
+| --- | --- |
+| [Quickstart](https://dragoant.github.io/Configuration/quickstart/) | from an empty web application to a value that follows the branch |
+| [Functions](https://dragoant.github.io/Configuration/functions/) | names, schemas, fallbacks, timeouts, commands |
+| [Syntax](https://dragoant.github.io/Configuration/syntax/) | the grammar, escapes, quotes in shells |
+| [Containers and CI](https://dragoant.github.io/Configuration/containers/) | `docker run`, secrets as files |
+| [Testing](https://dragoant.github.io/Configuration/testing/) | overrides in `WebApplicationFactory` |
+| [Security](https://dragoant.github.io/Configuration/concepts/security/) | what it protects from, and what not |
+| [Comparison](https://dragoant.github.io/Configuration/concepts/compare/) | other packages for the same job |
+
+## Questions, ideas and honest criticism
+
+All three are welcome in the [issues](https://github.com/DragoAnt/Configuration/issues). A small example is worth more than a long text. To change the code, read [CONTRIBUTING](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE). The lookup of a git repository is adapted from dotnet/sourcelink, see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md).

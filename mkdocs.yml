@@ -1,0 +1,65 @@
+site_name: DragoAnt.Configuration.Expressions
+site_url: https://dragoant.github.io/Configuration/
+repo_url: https://github.com/DragoAnt/Configuration
+edit_uri: edit/main/docs/
+docs_dir: docs
+strict: true
+
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.top
+    - content.code.copy
+
+validation:
+  nav:
+    omitted_files: warn
+    not_found: warn
+    absolute_links: warn
+  links:
+    not_found: warn
+    anchors: warn
+    absolute_links: warn
+    unrecognized_links: warn
+
+markdown_extensions:
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Home: README.md
+  - Quickstart: quickstart.md
+  - Use it:
+      - Functions: functions.md
+      - Special characters: formats.md
+      - Syntax: syntax.md
+      - Environments and modes: environments.md
+      - With a host: host.md
+      - Without a host: builder.md
+      - Logging: logging.md
+      - Containers and CI: containers.md
+      - Testing: testing.md
+      - Your own extension: extensions.md
+  - Extensions:
+      - Environment: environment.md
+      - Git: git.md
+      - 1Password: 1password.md
+      - Keyring: keyring.md
+      - Vault: vault.md
+      - Docker: docker.md
+      - Kubernetes: kubernetes.md
+      - AWS: aws.md
+      - Azure: azure.md
+  - Concepts:
+      - How it works: concepts/how-it-works.md
+      - Security: concepts/security.md
+      - Comparison: concepts/compare.md
+  - Errors: errors.md

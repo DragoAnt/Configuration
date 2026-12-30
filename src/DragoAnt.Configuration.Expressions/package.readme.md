@@ -1,3 +1,60 @@
 # DragoAnt.Configuration.Expressions
 
-Work in progress.
+Write `~{...}` in a value of `appsettings.json`, `secrets.json` or `launchSettings.json`, and .NET configuration replaces it when the value is read. The value can come from the git branch, an environment variable, a file, the keyring of the system, 1Password, Vault, Docker, Kubernetes or your own function.
+
+[Documentation](https://dragoant.github.io/Configuration/) · [Release notes](https://github.com/DragoAnt/Configuration/releases) · [Issues](https://github.com/DragoAnt/Configuration/issues)
+
+## Use it
+
+```sh
+dotnet add package DragoAnt.Configuration.Expressions
+```
+
+This program runs as it is:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection(
+    [
+        new("Database", "retail-~{stand}"),
+        new("Main", "Server=db;Password=~{password | conn}"),
+    ])
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .AddFunc("stand", _ => "abc-50")
+        .AddFunc("password", _ => "ab;cd"))
+    .Build();
+
+Console.WriteLine(configuration["Database"]);
+// retail-abc-50
+Console.WriteLine(configuration["Main"]);
+// Server=db;Password="ab;cd"
+```
+
+In a web application or a worker, call `builder.AddConfigurationExpressions(o => o.AddExtension<GitExtension>())` after the last configuration source. `~{branch}` in a settings file is then the current git branch.
+
+## Functions
+
+| Write | Value | Add |
+| --- | --- | --- |
+| `~{branch}`, `~{worktree}`, `~{port(5000)}` | from git | `GitExtension` |
+| `~{env(DB_PWD)}`, `~{file(keys/db.txt)}`, `~{user}`, `~{machine}` | from the system | `EnvironmentExtension` |
+| `~{keyring(contoso, Robin Poe)}` | Windows Credential Manager, macOS Keychain, Linux Secret Service | `KeyringExtension` |
+| `~{1pass(op://dev/retail/password)}` | 1Password | `OnePasswordExtension` |
+| `~{vault(app/db, password)}` | Vault or OpenBao | `VaultExtension` |
+| `~{docker(contoso-db, 5432)}` | the host port of a container | `DockerExtension` |
+| `~{kube(namespace)}` | the current context of kubectl | `KubernetesExtension` |
+| `~{config(Vars:Domain)}` | another key | nothing |
+
+AWS and Azure are in their own packages: [DragoAnt.Configuration.Expressions.Aws](https://www.nuget.org/packages/DragoAnt.Configuration.Expressions.Aws) and [DragoAnt.Configuration.Expressions.Azure](https://www.nuget.org/packages/DragoAnt.Configuration.Expressions.Azure).
+
+## Good to know
+
+- **Environments.** On a host, expressions are replaced only in `Development`. Everywhere else no function runs, and an expression in a value stops the start. [Environments](https://dragoant.github.io/Configuration/environments/)
+- **Errors.** The start of the host reads every value once and shows all wrong keys in one error. [Errors](https://dragoant.github.io/Configuration/errors/)
+- **Passwords.** Use a format, such as `| conn` in a connection string, for a value with special characters. [Formats](https://dragoant.github.io/Configuration/formats/)
+- **Limits.** The files have no plain secret, but a program that runs as you can still ask the stores. [Security](https://dragoant.github.io/Configuration/concepts/security/)
+
+License: MIT.

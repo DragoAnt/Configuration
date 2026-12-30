@@ -1,0 +1,302 @@
+# Errors
+
+Every error says what is wrong, how to fix it, and has a link to its section on this page:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Database", "retail-~{stand}")])
+    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => null))
+    .Build();
+
+try
+{
+    _ = configuration["Database"];
+}
+catch (ExpressionException error)
+{
+    Console.WriteLine(error.Message);
+    // Database: ~{stand} has no value. Source: MemoryConfigurationProvider. Fix: set the value where the function reads it, or add a fallback with ??. Docs: https://dragoant.github.io/Configuration/errors/#no-value
+}
+```
+
+- The error starts with the key. **Source** is the configuration source that has the text.
+- The type is `ExpressionException`. `error.Keys` has the keys; it is empty when the registration is wrong. Two mistakes in the arguments of a call have another type: [Bad name](#bad-name) and [Command timeout](#command-timeout).
+- On a host, one exception has all mistakes, one in each line.
+- An error cannot be switched off.
+
+**What an error hides.** A quoted argument and a fallback are shown as `***`. For a wrong text or an unknown name you see only the position, because the text can be a part of a real password. The position counts from 0. A result and the message of another exception are never shown.
+
+## Name conflict
+
+`These names are already used: 'stand' is used by Git and AddFunc in Contoso.Orders.`
+
+Two functions, two formats or two fallbacks have the same name. The error lists all conflicts of the call and who uses each name. Nothing of the call was added.
+
+**Fix:** put the second registration into `o.WithSchema("co", x => x.AddContoso())`. Its functions are then `~{co:stand}`.
+
+**Or:** change one name with `o.Rename("stand", "co-stand", x => x.AddContoso())`. A format needs another name. Keep one fallback for each function. See [Schemas](functions.md#schemas).
+
+## Fallback unknown
+
+A fallback in code has a name that no function has.
+
+**Fix:** correct the name.
+
+**Or:** add the fallback inside the same `WithSchema` or `AddExtension` as its function. See [Fallbacks](functions.md#fallbacks).
+
+## Fallback owner
+
+The function comes from one place and its fallback from another. For example, the function is from an extension and the fallback is from `o.AddFallback`.
+
+**Fix:** add the fallback for a function of an extension in the callback of `AddExtension`.
+
+**Or:** for a function that was added with `o.AddFunc`, use `o.AddFallback`.
+
+## Fallback arguments
+
+The fallback takes another number of arguments than its function.
+
+**Fix:** give both the same number of arguments.
+
+**Or:** use `AddFallbackAny`, which gets all arguments as a list.
+
+## Reserved name
+
+A function or a fallback has the name `prefix`, `config`, `var`, `arg` or `preset`.
+
+**Fix:** use another name.
+
+**Or:** there is no other way. Inside a schema the name is reserved too.
+
+## Bad name
+
+A name of a function, a format or a schema is empty or has a character that is not allowed. The type of this exception is `ArgumentException`.
+
+**Fix:** use ASCII letters, digits, `-` and `_`.
+
+**Or:** for a name with `:`, use [`WithSchema`](functions.md#schemas).
+
+## Command timeout
+
+`CommandTimeout` is zero, less than zero, or more than 24 days. The type of this exception is `ArgumentOutOfRangeException`.
+
+**Fix:** set a time such as `TimeSpan.FromSeconds(30)`.
+
+**Or:** on an extension, set `null` to use the time of the options.
+
+## Schema in schema
+
+`WithSchema` is called inside another `WithSchema`.
+
+**Fix:** call it outside of the other one. A name has one schema.
+
+**Or:** use [`Rename`](functions.md#rename) inside the schema, when two names in it are the same.
+
+## Rename
+
+`Rename` cannot find the old name among the names that are added inside it. The error lists the names that are there.
+
+**Fix:** use one of these names.
+
+**Or:** when the list has no names of an extension, look for an earlier `AddExtension` of the same type. An extension adds its built-in functions only the first time. Put `Rename` around that call.
+
+## Extension not added
+
+Code adds a function to an extension that is not open. For example, it calls `new ContosoExtension().AddFunc(...)`, or it keeps the extension from a callback and uses it later.
+
+**Fix:** add functions in the callback of `AddExtension`.
+
+**Or:** add them in `AddBuiltInFunctions` of your own extension.
+
+## Source added later
+
+With `ConfigurationBuilder`, a source was inserted before the expressions after the call of `AddExpressions`. The error comes from `Build`.
+
+**Fix:** add the source before the call.
+
+**Or:** call `AddExpressions` again after you insert it. See [Without a host](builder.md#sources-that-come-later).
+
+## Stream source
+
+With `ConfigurationManager`, a second call must move the expressions behind the new sources. This loads every source again, but a stream can be read only once.
+
+**Fix:** add the expressions once, after the last source.
+
+**Or:** read a file instead of the stream. See [Stream sources](builder.md#stream-sources).
+
+## Expressions missing
+
+`VerifyExpressions()` was called on a configuration that has no expressions. This is also so when only an inner configuration, added with `AddConfiguration`, has them.
+
+**Fix:** call `AddExpressions` on this configuration builder.
+
+**Or:** call `AddConfigurationExpressions` on the host builder.
+
+## Not the root
+
+`VerifyExpressions()` was called on a section.
+
+**Fix:** call it on the result of `Build()`.
+
+**Or:** on a host, leave the call out. The start checks everything.
+
+## Later source
+
+A value with an expression, an escape or a prefix directive is in a source that was added after the expressions. Nobody replaces it.
+
+**Fix:** add the source before the call of `AddConfigurationExpressions`.
+
+**Or:** call `AddConfigurationExpressions` again after the source, or write a plain value there. In a test, use plain values: see [Testing](testing.md).
+
+## Later override
+
+An expression reads a key with `config(...)`, and a source that was added after the expressions also has a value for this key. The expression would not see that value. This happens with `ConfigurationBuilder` and with `Host.CreateDefaultBuilder`.
+
+**Fix:** add the source before the call of `AddConfigurationExpressions`.
+
+**Or:** call it again after the source.
+
+## Computed key
+
+`config(...)` got its key from another expression, and the value of that key is wrong. The key is not shown, because it can be a secret.
+
+**Fix:** read that key directly to see its own error.
+
+**Or:** look for a cycle: the value of that key can read the first one again.
+
+## Failed by author
+
+`ConnectionStrings:Main: ~{1pass(op://dev/retail/password)} failed: 1Password did not give the value.`
+
+The function stopped with a text of its author. All built-in extensions use this, for example for a store that is locked or a login that is missing.
+
+**Fix:** do what the error says after `Fix:`.
+
+**Or:** read the page of the extension: [Environment](environment.md), [Git](git.md), [1Password](1password.md), [Keyring](keyring.md), [Vault](vault.md), [Docker](docker.md), [Kubernetes](kubernetes.md), [AWS](aws.md), [Azure](azure.md). To go on without the store, use a [fallback](functions.md#fallbacks).
+
+The error is kept for the [timeout](functions.md#timeout), 30 seconds by default. Then the next read tries again.
+
+## Content root
+
+A function needs the folder of the application, and it is not known. Git and a relative path in `file` need it.
+
+**Fix:** set `o.ContentRoot` to the folder of the project, as an absolute path.
+
+**Or:** add the expressions on the host builder, which knows the folder. See [Content root](environments.md#content-root).
+
+## Command not found
+
+A function starts a program that is not in `PATH`.
+
+**Fix:** install the program and add its folder to `PATH`. Restart the terminal and the IDE after that.
+
+**Or:** in your own function, use the absolute path. A `.cmd` or `.bat` file is not started, so use the `.exe`. See [Commands](functions.md#commands).
+
+## Syntax
+
+`Database: the expression is wrong at position 7. The expression is not closed.`
+
+A text starts with `~{` but is not a correct expression.
+
+| Position points to | Often it is |
+| --- | --- |
+| the `~{` | the closing `}`, or a closing quote, is missing |
+| a character inside | a comma, a bracket, a quote or a single vertical bar in text without quotes |
+| an inner `~{` | an expression inside quotes, or more than 16 levels |
+
+**Fix:** correct the expression. Put an argument with special characters in single quotes. See [Syntax](syntax.md).
+
+**Or:** when the text is not an expression, write `~{{` for `~{`.
+
+## Unknown function
+
+No function has the name at this position. The name is not shown.
+
+**Fix:** correct the name. Upper and lower case count, and a function in a schema needs its schema.
+
+**Or:** add the function with `o.AddFunc` or add its extension. When the text is not an expression, write `~{{` for `~{`.
+
+## Unknown format
+
+The name after the vertical bar is not a format.
+
+**Fix:** use `conn`, `json` or `url`.
+
+**Or:** add your own with [`o.AddFormat`](formats.md#your-own-format).
+
+## Cycle
+
+`L2: cycle: L1 -> L2 -> L1.`
+
+Two or more keys read each other with `config(...)`. The path starts and ends with the same key.
+
+**Fix:** give one of the keys a value that does not read the others.
+
+**Or:** move the common part to a new key, and read it from both.
+
+## Not local
+
+`Database: ~{stand} is not allowed in the environment 'Production'. Local environments: Development.`
+
+The value that counts has an expression, and the environment is not local. No function ran.
+
+**Fix:** on a developer machine, set `DOTNET_ENVIRONMENT=Development`. A console application without this variable runs as `Production`. In a real production environment, give the key a plain value, for example with an environment variable.
+
+**Or:** add the environment with `o.LocalEnvironments.Add("Local")`, or call `o.ExpandEverywhere()`. Without a host, pass `ExpressionMode.Expand`. See [Environments and modes](environments.md).
+
+## Argument count
+
+The expression has another number of arguments than the function takes.
+
+**Fix:** change the arguments.
+
+**Or:** put an argument with a comma in single quotes: `~{1pass('op://dev/Retail, old/password')}`.
+
+## No value
+
+The function has nothing for these arguments. For example, the environment variable is not set, the file does not exist or `HEAD` is detached.
+
+**Fix:** set the value where the function reads it.
+
+**Or:** add a fallback: `~{env(DB_NAME) ?? dev}`. "No value" is kept until the application ends, so restart it after you set the value.
+
+An error for an inner expression names the inner one. Give it its own `??`.
+
+## Function failed
+
+The function threw an exception. Only its type is shown, because its message can contain a secret.
+
+**Fix:** debug the function.
+
+**Or:** in your own function, catch the exception and throw [`ctx.Fail(problem, fix)`](functions.md#fail) with a text for the user.
+
+## Format failed
+
+Your own format threw an exception. Only its type is shown.
+
+**Fix:** debug the format.
+
+**Or:** use a built-in [format](formats.md).
+
+## Timeout
+
+`Main: ~{1pass(op://dev/retail/password)} took longer than 30 s.`
+
+The function did not end in its time. A second text is `was not called: a function of the same extension took longer than 30 s`: after a timeout the other functions of the extension wait too.
+
+**Fix:** check what the function waits for. Often a window asks for your approval behind the IDE.
+
+**Or:** set a longer `CommandTimeout` on the extension or on the options. See [Timeout](functions.md#timeout).
+
+After the time of the timeout the next read tries again.
+
+## Reads itself
+
+A function reads a key of the configuration, and the value of that key needs the same call again. A fallback does not hide this mistake.
+
+**Fix:** do not read this key inside the function.
+
+**Or:** when the function does not read it, another thread runs the same call and takes too long. Check what it waits for, or set a longer `CommandTimeout`.
