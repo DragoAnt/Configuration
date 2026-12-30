@@ -10,12 +10,14 @@ namespace DragoAnt.Configuration.Expressions.Hosting;
 internal sealed class NameCheck
 {
     private readonly ExpressionOptions _options;
+    private readonly ForeignKeys _foreign;
     private readonly VariableUsage _usage;
     private readonly List<FoundKey> _keys = [];
 
-    public NameCheck(ExpressionOptions options, IEnumerable<IConfigurationProvider> providers)
+    public NameCheck(ExpressionOptions options, IEnumerable<IConfigurationProvider> providers, ForeignKeys foreign)
     {
         _options = options;
+        _foreign = foreign;
         _usage = new(options.Section);
         if (options.PresetKey is { } presetKey)
             _usage.AddKey(presetKey);
@@ -69,7 +71,7 @@ internal sealed class NameCheck
         foreach (var child in PresetSection.Children(provider, parent))
         {
             var key = parent is null ? child : ConfigurationPath.Combine(parent, child);
-            if (TryGet(provider, key, out var text))
+            if (!_foreign.Contains(key) && TryGet(provider, key, out var text))
             {
                 _usage.AddText(key, text ?? "");
                 if (Section.FindInnerKey(key) is { } inner)
@@ -81,7 +83,7 @@ internal sealed class NameCheck
     }
 
     // A part of another configuration can have expressions of its own; the check of the values shows their errors.
-    private static bool TryGet(IConfigurationProvider provider, string key, out string? text)
+    internal static bool TryGet(IConfigurationProvider provider, string key, out string? text)
     {
         try
         {

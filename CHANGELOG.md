@@ -34,6 +34,7 @@ New and fixed:
 - `o.AddVar(name, description, defaultValue)` declares a variable that code reads, also in an extension.
 - `ExpressionException.Code` has a stable id, which is the last part of the link in the error, and `Mistakes` lists every mistake with its id, key and text.
 - A failed start of the host writes one entry with the level `Critical` to the log, with the id, the key, the source and the link of each mistake.
+- An environment variable that nothing in the application names, such as a commit message in CI with the text `~{...}`, does not stop the start any more, and no function runs for it there. A read of its key works as before. To check such a key at the start, use a key with a section or put it into `appsettings.json` too.
 - An error is always one line for each mistake, and more fixes name the exact line to write.
 
 ## 0.1.0-beta.1

@@ -87,6 +87,27 @@ The key is only for the branch and the [ticket](git.md#ticket) in it. `~{worktre
 - For the worktree and the port, put a plain value over the key, for example with `-e Urls=http://localhost:5000`.
 - Or, on Linux and macOS, also mount the `.git` folder of the main checkout, with the same path as on your machine: `-v /home/me/retail/.git:/home/me/retail/.git:ro`. Then all three work.
 
+## Environment variables that are not yours
+
+A standard host reads the whole environment, and so does `AddEnvironmentVariables()` without a prefix. In CI this can be a commit message with the text `~{...}`. Such a variable does not stop the application, and no function runs for it at the start.
+
+The check at the start and `VerifyExpressions()` leave an environment variable out when all of this is true:
+
+- Its name has no `__`, so its key has no section.
+- No other source and no preset has the key.
+- No expression reads it with `config(...)`, and it does not choose the preset. An expression in another variable that is left out does not count.
+
+One entry in the [log](logging.md#entries) with the level `Debug` names these keys, without their values.
+
+**A read works as always.** With `MY_DB=~{keyring(contoso)}`, `configuration["MY_DB"]` gives the password, and a mistake is an error. But this error comes at the read, not at the start. To get the check at the start, do one of these:
+
+- Use a key with a section: `Db__Main` for `Db:Main`.
+- Put the key into `appsettings.json` too, for example with an empty value.
+
+Variables from `AddEnvironmentVariables("APP_")` are always checked, because the application chose them. The library finds the prefix in the text of the provider of .NET. If a version of .NET does not show it there, these variables follow the rule above.
+
+Code that reads all values, such as `AsEnumerable()` or `GetDebugView()`, also reads these variables. So it can run their functions and fail.
+
 ## CI
 
 - **Tests that do not need the real value:** put a plain value over it. The function does not run. [Testing](testing.md) shows how.

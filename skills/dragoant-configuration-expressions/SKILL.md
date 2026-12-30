@@ -194,6 +194,8 @@ Expressions were replaced in 3 values. Functions ran 4 times and took 120 ms.
 
 The category is `DragoAnt.Configuration.Expressions`, the level is `Information`. With `Debug` each replaced expression has a line, without the result of a secret store.
 
+An environment variable without `__` in its name, such as `MY_DB`, is not checked at the start when no other source has the key and no expression reads it. Use a key with a section, `Db__Main`, or put the key into `appsettings.json` too.
+
 A configuration without a host has no check at the start. Call `configuration.VerifyExpressions()`.
 
 When it fails, there is one line for each mistake. A failed start of a host also writes these lines to the log, in one entry with the level `Critical`. For each line:

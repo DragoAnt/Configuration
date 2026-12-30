@@ -56,7 +56,8 @@ public abstract class HostTests : IAsyncDisposable
 
         await Start();
 
-        log.Entries.Select(entry => entry.Id).Should().Equal(1, 2);
+        // The environment of a CI can have expressions in a commit message; they have the entry 8.
+        log.Entries.Select(entry => entry.Id).Where(id => id != 8).Should().Equal(1, 2);
         log.Entries[0].Text.Should().StartWith("Db: replaced ~{stand} in ").And.Contain("appsettings.json").And.NotContain(Result);
     }
 
@@ -127,6 +128,30 @@ public abstract class HostTests : IAsyncDisposable
         {
             Environment.SetEnvironmentVariable(key, null);
         }
+    }
+
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public async Task A_foreign_environment_variable_does_not_stop_the_start(string environment)
+    {
+        var log = new RecordingLoggerProvider();
+        var key = $"CONTOSO_{Guid.NewGuid():N}";
+        using var variable = new ProcessVariable(key, "~{stand}");
+        Create(environment, """{"E":"~{{x}"}""");
+        AddStand();
+        AddServices(services => services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(log)));
+
+        var configuration = await Start();
+
+        Runs.Should().Be(0);
+        log.Entries.Should().ContainSingle(entry => entry.Id == 8).Which.Text.Should().Contain(key).And.NotContain("stand");
+        configuration["E"].Should().Be("~{x}", "the package is active");
+        var read = () => configuration[key];
+        if (environment == "Development")
+            read().Should().Be(Result);
+        else
+            read.Should().Throw<ExpressionException>().Which.Code.Should().Be("not-local");
     }
 
     [Fact]

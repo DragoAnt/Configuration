@@ -57,7 +57,7 @@ catch (ExpressionException error)
 
 - Without this call, a mistake is an error only when its key is read.
 - Call it on the root, not on a section.
-- It runs the functions of all values.
+- It runs the functions of all values. It leaves out [environment variables that are not yours](containers.md#environment-variables-that-are-not-yours).
 - A variable that nobody uses and an unknown key in the section `ConfigurationExpressions` are errors too. See [Check of the names](syntax.md#check-of-the-names).
 - Of the [presets](presets.md), only the values of the chosen one are checked. The names of the variables are checked in all of them.
 

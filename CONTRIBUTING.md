@@ -32,7 +32,7 @@ The engine is in `src/DragoAnt.Configuration.Expressions`.
 | to change the registration of names | `Registration/FunctionRegistry.cs` |
 | to change a standard format | `Registration/TextFormatsExtension.cs`, `Registration/EscapeFormatsExtension.cs`, `FormatTests.cs`, and the table in `docs/formats.md` |
 | to see how the provider answers a read | `Provider/ExpressionConfigurationProvider.cs` |
-| to change the check at the start of the host | `Hosting/ExpressionVerifier.cs`, and `Hosting/NameCheck.cs` for the names of the variables |
+| to change the check at the start of the host | `Hosting/ExpressionVerifier.cs`, and `Hosting/NameCheck.cs` for the names of the variables, `Hosting/ForeignKeys.cs` for the environment variables that are left out |
 | to change an extension | `Extensions/<Name>/`, with its tests in the same folder of the test project |
 | to add something that .NET Standard does not have | `Compatibility/`, the only folder with code for one target |
 | to change AWS or Azure | `src/DragoAnt.Configuration.Expressions.Aws`, `src/DragoAnt.Configuration.Expressions.Azure` |

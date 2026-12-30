@@ -75,6 +75,12 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider
         _evaluator.WriteLog();
     }
 
+    public void TellForeignKeys(string keys)
+    {
+        Log.AddForeignKeys(keys);
+        _evaluator.WriteLog();
+    }
+
     public override bool TryGet(string key, out string? value)
     {
         CheckIsLast();

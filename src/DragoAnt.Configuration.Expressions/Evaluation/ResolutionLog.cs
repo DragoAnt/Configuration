@@ -22,6 +22,7 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
     private readonly SeenEntries _fallbacks = new("fallback warnings", 1_000);
     private readonly HashSet<string> _values = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _laterSources = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _foreignKeys = new(StringComparer.Ordinal);
     private readonly HashSet<string> _failures = new(StringComparer.Ordinal);
     private readonly Queue<Action<ILogger>> _waiting = new();
     private ILoggerFactory? _hostFactory;
@@ -88,6 +89,15 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
             if (!_isUncheckedTold)
                 _waiting.Enqueue(logger => LogUncheckedVariables(logger, key));
             _isUncheckedTold = true;
+        }
+    }
+
+    public void AddForeignKeys(string keys)
+    {
+        lock (_gate)
+        {
+            if (_foreignKeys.Add(keys))
+                _waiting.Enqueue(logger => LogForeignKeys(logger, keys));
         }
     }
 
@@ -188,6 +198,9 @@ internal sealed partial class ResolutionLog(ExpressionOptions options)
 
     [LoggerMessage(7, LogLevel.Information, "{Key}: an expression computes the name of a variable, so unused variables are not looked for. Declare the variables with o.AddVar to keep them known.")]
     private static partial void LogUncheckedVariables(ILogger logger, string key);
+
+    [LoggerMessage(8, LogLevel.Debug, "These environment variables have expressions but are not checked, because nothing in the application names them: {Keys}. To check one, use a key with a section or put the key into appsettings.json too.")]
+    private static partial void LogForeignKeys(ILogger logger, string keys);
 
     // The number of mistakes is open, and most loggers keep only simple values, so each value has its own numbered name.
     private static void LogFailure(ILogger logger, ExpressionException error)

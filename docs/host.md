@@ -63,6 +63,7 @@ When the host starts, all values are read once, before any hosted service starts
 - The check runs before the validation of options and before the constructors of your hosted services, so they do not hide other mistakes.
 - A variable that nobody uses and an unknown key in the section `ConfigurationExpressions` stop the start, because they are often a typo. See [Check of the names](syntax.md#check-of-the-names).
 - Of the [presets](presets.md), only the values of the chosen one are checked. The names of the variables are checked in all of them.
+- An environment variable that nothing in the application names, such as a commit message in CI, is not checked. See [Environment variables that are not yours](containers.md#environment-variables-that-are-not-yours).
 
 A host that is built but never started has no check.
 

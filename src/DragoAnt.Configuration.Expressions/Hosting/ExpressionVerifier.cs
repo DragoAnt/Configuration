@@ -12,6 +12,7 @@ internal sealed class ExpressionVerifier
     private readonly IConfigurationRoot _root;
     private readonly ExpressionConfigurationProvider _expressions;
     private readonly IConfigurationProvider[] _laterFromLast;
+    private readonly ForeignKeys _foreign;
     private readonly List<ExpressionException> _errors = [];
 
     private ExpressionVerifier(IConfiguration configuration)
@@ -27,6 +28,7 @@ internal sealed class ExpressionVerifier
         _root = root;
         _expressions = (ExpressionConfigurationProvider)providers[index];
         _laterFromLast = [.. providers.Skip(index + 1).Reverse()];
+        _foreign = new(_expressions.Options, providers);
     }
 
     public static void Verify(IConfiguration configuration) => new ExpressionVerifier(configuration).Check();
@@ -72,13 +74,23 @@ internal sealed class ExpressionVerifier
         CheckPreset();
         CheckValues();
         CheckReferencedKeys();
+        TellForeignKeys();
         ThrowErrors();
+    }
+
+    // Only the reads of this check tell which keys an expression computes.
+    private void TellForeignKeys()
+    {
+        var computed = _expressions.ComputedReads.Where(read => !_foreign.Contains(read.Key)).Select(read => read.ComputedKey);
+        var keys = _foreign.WithExpressions.Except(computed, StringComparer.OrdinalIgnoreCase).ToList();
+        if (keys.Count > 0)
+            _expressions.TellForeignKeys(string.Join(", ", keys));
     }
 
     // The settings of another environment can have the expressions, so only a mode that replaces them tells which variables are unused.
     private void CheckNames()
     {
-        var names = new NameCheck(_expressions.Options, _root.Providers);
+        var names = new NameCheck(_expressions.Options, _root.Providers, _foreign);
         _errors.AddRange(names.FindUnknownSettings());
         if (!_expressions.ReplacesValues || _expressions.Options.AllowUnusedVars)
             return;
@@ -120,7 +132,7 @@ internal sealed class ExpressionVerifier
 
     private void CheckValues()
     {
-        foreach (var key in _root.GetChildren().SelectMany(KeysOf))
+        foreach (var key in _root.GetChildren().SelectMany(KeysOf).Where(key => !_foreign.Contains(key)))
         {
             try
             {

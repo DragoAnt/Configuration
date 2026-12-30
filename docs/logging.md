@@ -31,6 +31,7 @@ Expressions were replaced in 2 values. Functions ran 2 times and took 813 ms.
 | Error | 5 | a source was added after the expressions, with [`o.MustBeLast`](builder.md#must-be-last) | each later source, and how to fix it |
 | Critical | 6 | a mistake stops the start of the host | all mistakes, with the text of the exception |
 | Information | 7 | an expression computes the name of a variable, so [unused variables](syntax.md#check-of-the-names) are not looked for | the key of the first such expression |
+| Debug | 8 | the check left out [environment variables that are not yours](containers.md#environment-variables-that-are-not-yours) and that have an expression | their keys, never their values |
 
 - Each expression is logged once for each key.
 - An entry without a time used a result that was already there.

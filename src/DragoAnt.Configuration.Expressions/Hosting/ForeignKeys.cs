@@ -1,0 +1,126 @@
+using DragoAnt.Configuration.Expressions.Parsing;
+using DragoAnt.Configuration.Expressions.Presets;
+using DragoAnt.Configuration.Expressions.Provider;
+using Microsoft.Extensions.Configuration;
+
+namespace DragoAnt.Configuration.Expressions.Hosting;
+
+/// <summary>The keys that only the whole environment of the process has; people outside of the application can write their values.</summary>
+internal sealed class ForeignKeys
+{
+    private const string EnvironmentProvider =
+        "Microsoft.Extensions.Configuration.EnvironmentVariables.EnvironmentVariablesConfigurationProvider";
+
+    private readonly PresetSection _presets;
+    private readonly Dictionary<string, List<string>> _foreign = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _known = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Queue<string> _knownTexts = new();
+
+    public ForeignKeys(ExpressionOptions options, IEnumerable<IConfigurationProvider> providers)
+    {
+        _presets = options.Section.Presets;
+        foreach (var provider in SourcesOf(providers))
+            Read(provider, null, IsWholeEnvironment(provider));
+
+        foreach (var key in _known)
+            MakeKnown(key);
+        while (_knownTexts.Count > 0)
+        {
+            foreach (var key in KeysIn(_knownTexts.Dequeue()))
+                MakeKnown(key);
+        }
+    }
+
+    public bool Contains(string key) => _foreign.ContainsKey(key);
+
+    /// <summary>The foreign keys whose text has an expression, in order.</summary>
+    public IEnumerable<string> WithExpressions => _foreign
+        .Where(found => found.Value.Exists(TemplateParser.NeedsParsing))
+        .Select(found => found.Key)
+        .Order(ConfigurationKeyComparer.Instance);
+
+    // The package has no reference to the package of this provider. Only its text tells the prefix without a private member.
+    private static bool IsWholeEnvironment(IConfigurationProvider provider)
+    {
+        for (var type = provider.GetType(); type is not null; type = type.BaseType)
+        {
+            if (type.FullName == EnvironmentProvider)
+                return !$"{provider}".Contains(" Prefix: '", StringComparison.Ordinal);
+        }
+
+        return false;
+    }
+
+    private IEnumerable<IConfigurationProvider> SourcesOf(IEnumerable<IConfigurationProvider> providers)
+    {
+        foreach (var provider in providers)
+        {
+            if (provider is ExpressionConfigurationProvider expressions)
+            {
+                if (expressions.PresetKey is { } presetKey)
+                    _known.Add(presetKey);
+                yield return expressions.Options.Defaults;
+            }
+            else if (provider is ChainedConfigurationProvider { Configuration: IConfigurationRoot inner })
+            {
+                foreach (var source in SourcesOf(inner.Providers))
+                    yield return source;
+            }
+            else
+            {
+                yield return provider;
+            }
+        }
+    }
+
+    private void Read(IConfigurationProvider provider, string? parent, bool isEnvironment)
+    {
+        foreach (var child in PresetSection.Children(provider, parent))
+        {
+            var key = parent is null ? child : ConfigurationPath.Combine(parent, child);
+            if (NameCheck.TryGet(provider, key, out var text))
+                Add(key, text ?? "", isEnvironment && parent is null);
+            Read(provider, key, isEnvironment);
+        }
+    }
+
+    private void Add(string key, string text, bool canBeForeign)
+    {
+        if (canBeForeign)
+        {
+            if (!_foreign.TryGetValue(key, out var texts))
+                _foreign.Add(key, texts = []);
+            texts.Add(text);
+            return;
+        }
+
+        _known.Add(_presets.Contains(key) && _presets.FindKeyInPreset(key) is { } changed ? changed : key);
+        _knownTexts.Enqueue(text);
+    }
+
+    private void MakeKnown(string key)
+    {
+        if (!_foreign.TryGetValue(key, out var texts))
+            return;
+
+        _foreign.Remove(key);
+        foreach (var text in texts)
+            _knownTexts.Enqueue(text);
+    }
+
+    private static IEnumerable<string> KeysIn(string text) =>
+        TemplateParser.NeedsParsing(text) && TemplateParser.Parse(text).Template is { } template ? KeysIn(template) : [];
+
+    // A key of var() always has a section, so it is never foreign.
+    private static IEnumerable<string> KeysIn(Template template)
+    {
+        foreach (var part in template.Parts.OfType<ExpressionPart>())
+        {
+            if (part is { Name: Names.Config, Arguments: [{ Value: { HasExpressions: false, Parts: [LiteralPart key] } }] })
+                yield return key.Text;
+
+            foreach (var inner in part.Arguments.Append(part.Fallback).OfType<Argument>().SelectMany(argument => KeysIn(argument.Value)))
+                yield return inner;
+        }
+    }
+}

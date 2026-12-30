@@ -28,6 +28,7 @@ catch (ExpressionException error)
 
 - The error starts with the key. **Source** is the configuration source that has the text. The text after **Fix** can be done as it is written.
 - On a host, one exception has all mistakes, one in each line. The [log](logging.md#entries) has the same text in one entry with the level `Critical`.
+- An environment variable that nothing in the application names has its error only when it is read, not at the start. See [Environment variables that are not yours](containers.md#environment-variables-that-are-not-yours).
 - An error cannot be switched off. Only for [unused variables](#unknown-variable) there is a switch.
 
 **For a program or an agent**, the type `ExpressionException` has the same without the text around it:
