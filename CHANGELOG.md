@@ -30,6 +30,7 @@
 
 New and fixed:
 
+- The packages ask for `Microsoft.Extensions.*` 10.0.0 or later, and 11.0.0 or later on .NET 11, so an application with an older patch can use them.
 - An extension can bring formats with `AddFormat`, and `Rename` also changes a format.
 - `o.UseTextFormats = false` removes the standard formats `lower`, `upper`, `slug`, `trim`, `base64` and `unbase64`, and `o.UseEscapeFormats = false` removes `conn`, `json` and `url`. So your own format can have one of these names.
 - `o.MustBeLast = true` makes every source that is added after the expressions an error, also one with plain values.

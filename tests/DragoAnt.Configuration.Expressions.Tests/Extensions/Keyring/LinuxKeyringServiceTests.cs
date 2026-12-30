@@ -76,14 +76,20 @@ public sealed class LinuxKeyringServiceTests : IDisposable
     {
         var cancellation = TestContext.Current.CancellationToken;
         await using var container = await KeyringContainer.StartNew(cancellation);
+        var replies = new List<Reply>();
 
         foreach (var call in new[] { container.SecretToolWithoutSession, container.SecretToolAfterSession, container.SecretToolWithoutService })
         {
-            // The locale of the machine that runs the tests must not count.
-            _answer = arguments => call(arguments, IsQuestion(arguments) ? _secretTool.Locales[^1] : "", cancellation).GetAwaiter().GetResult();
+            _answer = arguments =>
+            {
+                // The locale of the machine that runs the tests must not count.
+                var locale = IsQuestion(arguments) ? _secretTool.Locales[^1] : "";
+                replies.Add(call(arguments, locale, cancellation).GetAwaiter().GetResult());
+                return replies[^1];
+            };
 
-            CheckUnavailable("~{keyring(contoso, Robin Poe) ?? dev}");
-            CheckUnavailable("~{keyring-user(contoso) ?? dev}");
+            CheckUnavailable("~{keyring(contoso, Robin Poe) ?? dev}", replies);
+            CheckUnavailable("~{keyring-user(contoso) ?? dev}", replies);
         }
 
         _secretTool.Locales.Should().Contain("C", "the tool has translated at least one text");
@@ -91,8 +97,8 @@ public sealed class LinuxKeyringServiceTests : IDisposable
 
     private static bool IsQuestion(string[] arguments) => arguments is ["lookup", "--", "service", "none"];
 
-    private void CheckUnavailable(string text) => _reader.Fail(text, UseFake).Should()
-        .Contain("failed: no keyring service runs in this session.").And
+    private void CheckUnavailable(string text, List<Reply>? replies = null) => _reader.Fail(text, UseFake).Should()
+        .Contain("failed: no keyring service runs in this session.", "the tool gave {0}", replies).And
         .Contain("https://dragoant.github.io/Configuration/keyring/").And.EndWith("#store-unavailable");
 
     private void UseFake(KeyringExtension keyring)
