@@ -42,7 +42,7 @@ public sealed class AzureSecretTests
     [InlineData(403)]
     public void A_secret_that_does_not_exist_has_no_value(int statusOfDeletedSecrets)
     {
-        using var vault = FakeVault.HasDeleted(statusOfDeletedSecrets);
+        using var vault = FakeVault.HasNoSecret(statusOfDeletedSecrets);
 
         AzureReader.Read($"~{{azure-secret({vault.Name}, db) ?? abc-50}}", vault.Use).Should().Be("abc-50");
 
@@ -54,7 +54,7 @@ public sealed class AzureSecretTests
     [Fact]
     public void A_deleted_secret_is_an_error()
     {
-        using var vault = FakeVault.HasDeleted(200, FakeVault.SecretWith("hunter2"));
+        using var vault = FakeVault.HasNoSecret(200,FakeVault.SecretWith("hunter2"));
 
         AzureReader.Fail($"azure-secret({vault.Name}, db)", vault.Use).Should()
             .Contain("the secret is deleted.").And.Contain("Fix: run 'az login'").And.Contain("az keyvault secret recover");
@@ -100,6 +100,19 @@ public sealed class AzureSecretTests
         AzureReader.Fail($"azure-secret({vault.Name}, '{name}')", vault.Use).Should()
             .Contain("Key Vault does not allow this name of a secret").And.Contain("letters, digits and '-'");
         vault.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_secret_name_has_127_characters_at_most()
+    {
+        using var vault = FakeVault.Has("hunter2");
+
+        AzureReader.Read($"~{{azure-secret({vault.Name}, {new string('a', 127)})}}", vault.Use).Should().Be("hunter2");
+        var requests = vault.Requests.Count;
+
+        AzureReader.Fail($"azure-secret({vault.Name}, {new string('a', 128)})", vault.Use).Should()
+            .Contain("Key Vault does not allow this name of a secret").And.Contain("use 1 to 127 letters");
+        vault.Requests.Should().HaveCount(requests);
     }
 
     [Fact]

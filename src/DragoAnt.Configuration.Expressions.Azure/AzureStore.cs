@@ -11,6 +11,8 @@ internal sealed class AzureStore(AzureExtension settings)
     private const int LongestSecretName = 127;
     private const int NotFound = 404;
     private const int Forbidden = 403;
+    private const int TooManyRequests = 429;
+    private const string AddressFix = "check the address of the vault.";
     private const string LoginFix =
         "run 'az login' with an account that can read the secret, or set Credential of AzureExtension.";
 
@@ -37,7 +39,7 @@ internal sealed class AzureStore(AzureExtension settings)
                 $"use 1 to {LongestSecretName} letters, digits and '-'.");
 
         var client = ClientOf(address);
-        var secret = Call(ctx, () => client.GetSecretAsync(name, cancellationToken: ctx.CancellationToken), NotFound);
+        var secret = Call(ctx, () => client.GetSecretAsync(name, cancellationToken: ctx.CancellationToken), IsMissing);
         if (secret is null)
             return IsDeleted(ctx, client, name)
                 ? throw ctx.Fail(
@@ -45,21 +47,27 @@ internal sealed class AzureStore(AzureExtension settings)
                     "run 'az login', and then 'az keyvault secret recover' with the vault and the name.")
                 : null;
 
-        return secret.Value ?? throw ctx.Fail("the vault gave an answer without a value.", "check the address of the vault.");
+        return secret.Value ?? throw ctx.Fail("the vault gave an answer without a value.", AddressFix);
     }
+
+    // A web server that is not a vault answers 404 too, and "??" must not hide a wrong address.
+    private static bool IsMissing(RequestFailedException error) => error is { Status: NotFound, ErrorCode: "SecretNotFound" };
 
     // The vault answers 404 for a deleted secret too; without the right to see deleted ones it counts as missing.
     private static bool IsDeleted(ExpressionContext ctx, SecretClient client, string name) =>
-        Call(ctx, () => client.GetDeletedSecretAsync(name, ctx.CancellationToken), NotFound, Forbidden) is not null;
+        Call(
+            ctx,
+            () => client.GetDeletedSecretAsync(name, ctx.CancellationToken),
+            error => IsMissing(error) || error.Status == Forbidden) is not null;
 
-    private static T? Call<T>(ExpressionContext ctx, Func<Task<Response<T>>> call, params int[] statusOfNothing)
+    private static T? Call<T>(ExpressionContext ctx, Func<Task<Response<T>>> call, Func<RequestFailedException, bool> isNothing)
         where T : class
     {
         try
         {
             return call().GetAwaiter().GetResult().Value;
         }
-        catch (RequestFailedException error) when (statusOfNothing.Contains(error.Status))
+        catch (RequestFailedException error) when (isNothing(error))
         {
             return null;
         }
@@ -81,10 +89,17 @@ internal sealed class AzureStore(AzureExtension settings)
         RequestFailedException { Status: Forbidden } => ctx.Fail(
             $"the vault answered with status {Forbidden}: no access, or the secret is disabled.",
             LoginFix),
-        RequestFailedException failed => ctx.Fail($"the vault answered with status {failed.Status}.", LoginFix),
+        RequestFailedException failed => ctx.Fail($"the vault answered with status {failed.Status}.", FixOf(failed.Status)),
         _ => ctx.Fail(
             $"the call of the vault failed with {error.GetType().Name}.",
             "check the address of the vault, or run 'az login'."),
+    };
+
+    private static string FixOf(int status) => status switch
+    {
+        NotFound => AddressFix,
+        TooManyRequests or >= 500 => "try again later, or check the state of the vault.",
+        _ => LoginFix,
     };
 
     private static Uri? FindAddress(string vault)
@@ -107,7 +122,7 @@ internal sealed class AzureStore(AzureExtension settings)
             if (_clients.TryGetValue(address, out var known))
                 return known;
 
-            _login ??= settings.Credential ?? new ChainedTokenCredential(DefaultLogins());
+            _login ??= settings.Credential ?? new ChainedTokenCredential(settings.CreateLogins());
             return _clients[address] = new(address, _login, CreateOptions(address));
         }
     }

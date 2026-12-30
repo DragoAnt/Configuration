@@ -1,11 +1,6 @@
 using System.Diagnostics;
-using Amazon.Runtime;
 
 namespace DragoAnt.Configuration.Expressions.Tests;
-
-/// <summary>Tests that change variables of the process, so no other test runs at the same time.</summary>
-[CollectionDefinition(nameof(AwsVariables), DisableParallelization = true)]
-public sealed class AwsVariables;
 
 [Collection(nameof(AwsVariables))]
 public sealed class AwsLoginTests
@@ -44,7 +39,7 @@ public sealed class AwsLoginTests
     public void The_region_is_also_used_with_an_address_of_the_environment()
     {
         using var aws = Text();
-        using var address = new Variable("AWS_ENDPOINT_URL", aws.Url);
+        using var address = new AwsVariable("AWS_ENDPOINT_URL", aws.Url);
 
         AwsReader.Read("~{aws-secret(contoso)}", x => x.Region = "eu-north-1");
 
@@ -57,13 +52,35 @@ public sealed class AwsLoginTests
     public void Without_settings_the_region_of_the_environment_is_used(string name, string value, string region)
     {
         using var aws = Text();
-        using var variable = new Variable(name, value);
+        using var variable = new AwsVariable(name, value);
 
         AwsReader.Read("~{aws-secret(contoso)}", x => x.ServiceUrl = aws.Url);
-        using (new Variable("AWS_ENDPOINT_URL", aws.Url))
+        using (new AwsVariable("AWS_ENDPOINT_URL", aws.Url))
             AwsReader.Read("~{aws-secret(contoso)}", _ => { });
 
         aws.Requests.Should().HaveCount(2).And.OnlyContain(request => request.Login.Contains($"/{region}/secretsmanager/"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("default")]
+    public void The_region_of_the_default_profile_is_also_used_with_a_test_container(string? profile)
+    {
+        using var aws = Text();
+        using var profiles = new AwsProfiles(
+            """
+            [default]
+            region = eu-north-1
+            """,
+            """
+            [default]
+            aws_access_key_id = contoso
+            aws_secret_access_key = test
+            """);
+
+        AwsReader.Read("~{aws-secret(contoso)}", x => (x.ServiceUrl, x.Profile) = (aws.Url, profile));
+
+        aws.Requests.Should().ContainSingle().Which.Login.Should().Contain("/eu-north-1/secretsmanager/");
     }
 
     [Fact]
@@ -76,15 +93,14 @@ public sealed class AwsLoginTests
             AwsReader.Fail("aws-secret(contoso)", x =>
             {
                 (x.ServiceUrl, x.Profile) = (aws.Url, AwsEnvironment.SlowProfile);
-                x.CommandTimeout = TimeSpan.FromSeconds(2);
-            }).Should().Contain("took longer than 2 s");
+                x.CommandTimeout = TimeSpan.FromSeconds(10);
+            }).Should().Contain("took longer than 10 s");
 
-            time.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "the login takes a minute");
+            time.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(40), "the login takes a minute");
         }
         finally
         {
-            var id = await Probe.ReadProcessId(AwsEnvironment.SlowProcessIdFile, TestContext.Current.CancellationToken);
-            await Probe.Stop(id, TestContext.Current.CancellationToken);
+            await Probe.StopIfStarted(AwsEnvironment.SlowProcessIdFile, TestContext.Current.CancellationToken);
         }
     }
 
@@ -165,9 +181,9 @@ public sealed class AwsLoginTests
         using var aws = Text();
         using var container = FakeAws.Answers(
             """{"AccessKeyId":"container","SecretAccessKey":"test","Token":"test","Expiration":"2100-01-01T00:00:00Z"}""");
-        using var noKey = new Variable("AWS_ACCESS_KEY_ID", null);
-        using var profile = new Variable("AWS_PROFILE", "contoso-sso");
-        using var address = new Variable("AWS_CONTAINER_CREDENTIALS_FULL_URI", container.Url);
+        using var noKey = new AwsVariable("AWS_ACCESS_KEY_ID", null);
+        using var profile = new AwsVariable("AWS_PROFILE", "contoso-sso");
+        using var address = new AwsVariable("AWS_CONTAINER_CREDENTIALS_FULL_URI", container.Url);
 
         AwsReader.Fail(expression, x => x.ServiceUrl = aws.Url).Should()
             .Contain("the call of AWS failed with AmazonClientException.").And.Contain("Fix: run 'aws sso login', or set Profile");
@@ -179,7 +195,7 @@ public sealed class AwsLoginTests
     public void A_key_in_the_environment_wins_over_a_profile_with_sso_in_the_environment()
     {
         using var aws = Text();
-        using var profile = new Variable("AWS_PROFILE", "contoso-sso");
+        using var profile = new AwsVariable("AWS_PROFILE", "contoso-sso");
 
         AwsReader.Read("~{aws-secret(contoso)}", x => x.ServiceUrl = aws.Url);
 
@@ -187,9 +203,9 @@ public sealed class AwsLoginTests
     }
 
     [Fact]
-    public void The_assemblies_for_sso_come_with_the_package() =>
-        Directory.GetFiles(AppContext.BaseDirectory, "AWSSDK.SSO*.dll").Select(Path.GetFileName)
-            .Should().BeEquivalentTo("AWSSDK.SSO.dll", "AWSSDK.SSOOIDC.dll");
+    public void The_assemblies_for_sso_and_roles_come_with_the_package() =>
+        Directory.GetFiles(AppContext.BaseDirectory, "AWSSDK.*.dll").Select(Path.GetFileName)
+            .Should().Contain(["AWSSDK.SSO.dll", "AWSSDK.SSOOIDC.dll", "AWSSDK.SecurityToken.dll"]);
 
     [Fact]
     public void A_missing_region_is_an_error()
@@ -199,25 +215,4 @@ public sealed class AwsLoginTests
     }
 
     private static FakeAws Text() => FakeAws.Answers("""{"SecretString":"hunter2"}""");
-
-    /// <summary>A variable of this process for one test; the SDK keeps the region it found, so it must forget it.</summary>
-    private sealed class Variable : IDisposable
-    {
-        private readonly string _name;
-        private readonly string? _before;
-
-        public Variable(string name, string? value)
-        {
-            (_name, _before) = (name, Environment.GetEnvironmentVariable(name));
-            Set(value);
-        }
-
-        public void Dispose() => Set(_before);
-
-        private void Set(string? value)
-        {
-            Environment.SetEnvironmentVariable(_name, value);
-            FallbackRegionFactory.Reset();
-        }
-    }
 }

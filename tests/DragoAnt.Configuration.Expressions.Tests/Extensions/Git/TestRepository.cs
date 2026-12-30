@@ -3,7 +3,7 @@ using System.Globalization;
 namespace DragoAnt.Configuration.Expressions.Tests;
 
 /// <summary>Repositories of the real git in one temp folder, and values that are read with them.</summary>
-internal sealed class TestRepository : IDisposable
+internal sealed class TestRepository(bool hasShortPath = false) : IDisposable
 {
     public const string ReftableHead = "ref: refs/heads/.invalid\n";
 
@@ -16,7 +16,7 @@ internal sealed class TestRepository : IDisposable
         "-c", "protocol.file.allow=always",
     ];
 
-    private readonly TempFolder _temp = new();
+    private readonly TempFolder _temp = new(hasShortPath);
     private readonly List<LocalValues<GitExtension>> _values = [];
 
     public string Main => Folder("main");

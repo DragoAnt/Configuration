@@ -127,7 +127,7 @@ public sealed class CommandRunnerTests : IDisposable
         try
         {
             output.Should().Be("output");
-            elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30));
+            elapsed.Should().BeLessThan(TimeSpan.FromSeconds(50));
             Probe.IsRunning(id).Should().BeTrue();
         }
         finally

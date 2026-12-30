@@ -27,6 +27,7 @@ internal sealed class ExtensionReader<T> : IDisposable
             .AddExpressions(ExpressionMode.Expand, o =>
             {
                 o.LoggerFactory = _factory;
+                o.CommandTimeout = RealCommand.Timeout;
                 o.AddExtension(configure);
             })
             .Build();

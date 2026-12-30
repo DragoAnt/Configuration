@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text;
 using Azure.Core.Pipeline;
 using Azure.Security.KeyVault.Secrets;
 using DotNet.Testcontainers.Builders;
@@ -27,7 +29,7 @@ public sealed class LowkeyVault : IAsyncDisposable
         DisableChallengeResourceVerification = true,
     });
 
-    internal static HttpClientTransport CreateTransport() => new(AcceptOwnCertificate());
+    internal static HttpClientTransport CreateTransport() => new(new KeyVaultCodes(AcceptOwnCertificate()));
 
     private static HttpClientHandler AcceptOwnCertificate() => new()
     {
@@ -49,5 +51,23 @@ public sealed class LowkeyVault : IAsyncDisposable
             .Build();
         await container.StartAsync();
         return container;
+    }
+
+    /// <summary>The container sends the name of its Java class where Key Vault sends SecretNotFound.</summary>
+    private sealed class KeyVaultCodes(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        private const string OwnCode = "\"com.github.nagyesta.lowkeyvault.service.exception.NotFoundException\"";
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = await base.SendAsync(request, cancellationToken);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                var body = await response.Content.ReadAsStringAsync(cancellationToken);
+                response.Content = new StringContent(body.Replace(OwnCode, "\"SecretNotFound\""), Encoding.UTF8, "application/json");
+            }
+
+            return response;
+        }
     }
 }

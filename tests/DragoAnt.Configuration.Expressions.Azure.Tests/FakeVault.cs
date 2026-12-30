@@ -12,6 +12,7 @@ internal sealed record VaultRequest(string Host, string Path, string? Token);
 internal sealed class FakeVault(Func<string, CancellationToken, Task<(int Status, string Body)>> answer) : HttpMessageHandler
 {
     private const string Error = """{"error":{"code":"hunter2","message":"hunter2"}}""";
+    private const string NotFound = """{"error":{"code":"SecretNotFound","message":"hunter2"}}""";
 
     private readonly ConcurrentQueue<VaultRequest> _requests = new();
 
@@ -32,8 +33,10 @@ internal sealed class FakeVault(Func<string, CancellationToken, Task<(int Status
 
     public static FakeVault Answers(int status, string body = Error) => new((_, _) => Task.FromResult((status, body)));
 
-    public static FakeVault HasDeleted(int status, string body = Error) => new((path, _) =>
-        Task.FromResult(path.StartsWith("/deletedsecrets/", StringComparison.Ordinal) ? (status, body) : (404, Error)));
+    public static FakeVault HasNoSecret(int statusOfDeleted = 404, string bodyOfDeleted = NotFound) => new((path, _) =>
+        Task.FromResult(path.StartsWith("/deletedsecrets/", StringComparison.Ordinal)
+            ? (statusOfDeleted, bodyOfDeleted)
+            : (404, NotFound)));
 
     public static string SecretWith(string value) =>
         JsonSerializer.Serialize(new { value, id = "https://contoso.vault.azure.net/secrets/db/1" });

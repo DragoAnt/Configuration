@@ -9,7 +9,8 @@ public sealed class DeveloperRepositoryTests : IDisposable
     // The second class makes commits, branches and worktrees.
     private static readonly string[] Classes = ["*GitIsolationTests", "*GitPortTests"];
 
-    private readonly TestRepository _git = new();
+    // The started tests have their temp folder in this repository, and they make named pipes there.
+    private readonly TestRepository _git = new(hasShortPath: true);
 
     public void Dispose() => _git.Dispose();
 
@@ -19,13 +20,13 @@ public sealed class DeveloperRepositoryTests : IDisposable
         var folder = Path.Combine(_git.InitWithCommit(), ".git");
         var before = Describe(folder);
 
-        var exitCode = await RunTests(folder, _git.AddFolder("main", "temp"));
+        var (exitCode, lastLines) = await RunTests(folder, _git.AddFolder("main", "temp"));
 
         Describe(folder).Should().Equal(before);
-        exitCode.Should().Be(0);
+        exitCode.Should().Be(0, "the output of the started tests ends with:\n{0}\n", lastLines);
     }
 
-    private static async Task<int> RunTests(string gitFolder, string temp)
+    private static async Task<(int ExitCode, string LastLines)> RunTests(string gitFolder, string temp)
     {
         var program = Path.ChangeExtension(
             typeof(DeveloperRepositoryTests).Assembly.Location,
@@ -35,6 +36,7 @@ public sealed class DeveloperRepositoryTests : IDisposable
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
+            RedirectStandardError = true,
             Environment =
             {
                 ["GIT_DIR"] = gitFolder,
@@ -52,9 +54,12 @@ public sealed class DeveloperRepositoryTests : IDisposable
         using var process = Process.Start(start)!;
         try
         {
-            await process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
-            await process.WaitForExitAsync(TestContext.Current.CancellationToken);
-            return process.ExitCode;
+            var cancellation = TestContext.Current.CancellationToken;
+            var texts = await Task.WhenAll(
+                process.StandardOutput.ReadToEndAsync(cancellation),
+                process.StandardError.ReadToEndAsync(cancellation));
+            await process.WaitForExitAsync(cancellation);
+            return (process.ExitCode, string.Join('\n', texts.SelectMany(LastLinesOf)));
         }
         finally
         {
@@ -62,6 +67,8 @@ public sealed class DeveloperRepositoryTests : IDisposable
                 process.Kill(entireProcessTree: true);
         }
     }
+
+    private static IEnumerable<string> LastLinesOf(string text) => text.TrimEnd().Split('\n').TakeLast(30);
 
     private static string[] Describe(string folder) =>
     [

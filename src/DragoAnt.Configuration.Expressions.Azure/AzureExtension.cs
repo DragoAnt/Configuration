@@ -13,6 +13,8 @@ public sealed class AzureExtension : ExpressionExtension<ExpressionContext>
     /// <example><code>o.AddExtension&lt;AzureExtension&gt;(azure => azure.Credential = new AzureCliCredential());</code></example>
     public TokenCredential? Credential { get; set; }
 
+    internal Func<TokenCredential[]> CreateLogins { get; set; } = AzureStore.DefaultLogins;
+
     internal HttpPipelineTransport? Transport { get; set; }
 
     /// <inheritdoc/>

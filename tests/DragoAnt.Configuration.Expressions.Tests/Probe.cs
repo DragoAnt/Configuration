@@ -53,6 +53,22 @@ internal static class Probe
         await process.WaitForExitAsync(cancellation);
     }
 
+    /// <summary>For a time limit that can end before a cold machine has started the program.</summary>
+    public static async Task StopIfStarted(string file, CancellationToken cancellation)
+    {
+        int id;
+        try
+        {
+            id = await ReadProcessId(file, cancellation);
+        }
+        catch (TimeoutException)
+        {
+            return;
+        }
+
+        await Stop(id, cancellation);
+    }
+
     public static bool IsRunning(int id)
     {
         try
@@ -69,7 +85,14 @@ internal static class Probe
 
 internal sealed class TempFolder : IDisposable
 {
-    public string Path { get; } = Directory.CreateTempSubdirectory("expressions-").FullName;
+    /// <param name="isShort">On Unix the path of a named pipe has a limit, 104 bytes on macOS, and the temp folder there is long.</param>
+    public TempFolder(bool isShort = false) => Path = isShort && !OperatingSystem.IsWindows()
+        ? Directory.CreateDirectory(
+            $"/tmp/da-{Guid.NewGuid().ToString("N")[..8]}",
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute).FullName
+        : Directory.CreateTempSubdirectory("expressions-").FullName;
+
+    public string Path { get; }
 
     public string Add(string name)
     {

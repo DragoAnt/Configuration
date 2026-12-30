@@ -28,13 +28,49 @@ public sealed class AzureFailureTests
     }
 
     [Theory]
+    [InlineData("<html>hunter2</html>")]
+    [InlineData("""{"error":{"code":"hunter2","message":"hunter2"}}""")]
+    [InlineData("")]
+    public void A_404_that_is_not_about_the_secret_is_an_error(string body)
+    {
+        using var vault = FakeVault.Answers(404, body);
+        using var vaultWithoutDeleted = FakeVault.HasNoSecret(404, body);
+
+        foreach (var server in new[] { vault, vaultWithoutDeleted })
+        {
+            AzureReader.Fail($"azure-secret({server.Name}, db)", server.Use).Should()
+                .Contain("failed: the vault answered with status 404.").And.Contain("Fix: check the address of the vault.");
+        }
+    }
+
+    [Fact]
+    public void A_404_of_another_server_is_not_hidden_by_the_fallback_in_the_text()
+    {
+        using var vault = FakeVault.Answers(404, "<html>hunter2</html>");
+
+        var read = () => AzureReader.Read($"~{{azure-secret({vault.Name}, db) ?? abc-50}}", vault.Use);
+
+        read.Should().Throw<ExpressionException>().Which.Message.Should().Contain("status 404");
+    }
+
+    [Fact]
+    public void A_failed_search_for_a_deleted_secret_is_an_error()
+    {
+        using var vault = FakeVault.HasNoSecret(500);
+
+        AzureReader.Fail($"azure-secret({vault.Name}, db)", vault.Use).Should().Contain("the vault answered with status 500.");
+    }
+
+    [Theory]
     [InlineData(429)]
     [InlineData(500)]
+    [InlineData(503)]
     public void A_broken_vault_is_called_twice_at_most(int status)
     {
         using var vault = FakeVault.Answers(status);
 
-        AzureReader.Fail($"azure-secret({vault.Name}, db)", vault.Use).Should().Contain($"status {status}");
+        AzureReader.Fail($"azure-secret({vault.Name}, db)", vault.Use).Should()
+            .Contain($"status {status}").And.Contain("Fix: try again later, or check the state of the vault.");
 
         vault.RequestsWithToken.Should().HaveCount(2);
     }

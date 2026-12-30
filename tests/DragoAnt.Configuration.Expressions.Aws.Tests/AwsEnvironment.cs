@@ -12,6 +12,10 @@ internal static class AwsEnvironment
     /// <summary>The login of <see cref="SlowProfile"/> writes its process id here and then waits for a minute.</summary>
     public static string SlowProcessIdFile { get; } = Path.Combine(Temp.Path, "slow.pid");
 
+    public static string ConfigFile { get; } = Path.Combine(Temp.Path, "config");
+
+    public static string CredentialsFile { get; } = Path.Combine(Temp.Path, "credentials");
+
     [ModuleInitializer]
     internal static void UseOnlyTestLogins()
     {
@@ -25,9 +29,9 @@ internal static class AwsEnvironment
 
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Temp.Dispose();
         var folder = Path.Combine(AppContext.BaseDirectory, "aws");
-        var config = Path.Combine(Temp.Path, "config");
+        File.Copy(Path.Combine(folder, "credentials"), CredentialsFile);
         File.WriteAllText(
-            config,
+            ConfigFile,
             $"""
             {File.ReadAllText(Path.Combine(folder, "config"))}
             [profile {SlowProfile}]
@@ -37,8 +41,8 @@ internal static class AwsEnvironment
         // By name, so a space in the path of the program needs no quotes.
         Environment.SetEnvironmentVariable("PATH", $"{Probe.Folder}{Path.PathSeparator}{Environment.GetEnvironmentVariable("PATH")}");
 
-        Environment.SetEnvironmentVariable("AWS_SHARED_CREDENTIALS_FILE", Path.Combine(folder, "credentials"));
-        Environment.SetEnvironmentVariable("AWS_CONFIG_FILE", config);
+        Environment.SetEnvironmentVariable("AWS_SHARED_CREDENTIALS_FILE", CredentialsFile);
+        Environment.SetEnvironmentVariable("AWS_CONFIG_FILE", ConfigFile);
         Environment.SetEnvironmentVariable("AWS_ACCESS_KEY_ID", "test");
         Environment.SetEnvironmentVariable("AWS_SECRET_ACCESS_KEY", "test");
         Environment.SetEnvironmentVariable("AWS_EC2_METADATA_DISABLED", "true");

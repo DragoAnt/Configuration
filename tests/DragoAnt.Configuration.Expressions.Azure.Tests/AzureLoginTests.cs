@@ -5,12 +5,32 @@ namespace DragoAnt.Configuration.Expressions.Tests;
 public sealed class AzureLoginTests
 {
     [Fact]
-    public void The_tools_of_a_developer_are_asked_in_order() =>
-        AzureStore.DefaultLogins().Select(login => login.GetType()).Should().Equal(
+    public void The_default_logins_are_the_tools_of_a_developer_and_no_managed_identity() =>
+        new AzureExtension().CreateLogins().Select(login => login.GetType()).Should().Equal(
             typeof(AzureCliCredential),
             typeof(AzureDeveloperCliCredential),
             typeof(VisualStudioCredential),
             typeof(AzurePowerShellCredential));
+
+    [Fact]
+    public void Without_a_credential_the_logins_are_asked_in_order_until_one_answers()
+    {
+        using var vault = Vault(new());
+        var asked = new List<string>();
+
+        AzureReader.Read($"~{{azure-secret({vault.Name}, db)}}", azure =>
+        {
+            vault.Use(azure);
+            azure.Credential = null;
+            azure.CreateLogins = () => [Login("first", isFound: false), Login("second", isFound: false), Login("third"), Login("fourth")];
+        }).Should().Be("hunter2");
+
+        asked.Should().Equal("first", "second", "third");
+        vault.RequestsWithToken.Should().ContainSingle().Which.Token.Should().Be("third");
+
+        FakeLogin Login(string name, bool isFound = true) =>
+            new(name, isFound ? null : new CredentialUnavailableException("hunter2"), () => asked.Add(name));
+    }
 
     // The vault does not ask for a login, so no tool of this machine is started.
     [Fact]
