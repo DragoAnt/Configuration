@@ -83,6 +83,7 @@ Console.WriteLine(configuration["Database"]);
 | the current Kubernetes namespace | `~{kube(namespace)}` | `KubernetesExtension` |
 | a secret from AWS | `~{aws-secret(contoso/db)}` | `AwsExtension`, package `DragoAnt.Configuration.Expressions.Aws` |
 | a secret from Azure Key Vault | `~{azure-secret(contoso-dev, db-password)}` | `AzureExtension`, package `DragoAnt.Configuration.Expressions.Azure` |
+| a value that many settings use, from the section `Vars` | `~{var(Domain)}` | nothing, it is built in |
 | another key of the configuration | `~{config(Vars:Domain)}` | nothing, it is built in |
 | your own value | `~{stand}` | `o.AddFunc("stand", ctx => ...)` |
 

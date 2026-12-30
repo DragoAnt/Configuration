@@ -44,6 +44,7 @@ The library is for local development. It has two uses:
 | context of kubectl | `~{kube(namespace)}` | [Kubernetes](kubernetes.md) |
 | AWS Secrets Manager, Parameter Store | `~{aws-secret(contoso/db)}` | [AWS](aws.md) |
 | Azure Key Vault | `~{azure-secret(contoso-dev, db-password)}` | [Azure](azure.md) |
+| a value that many settings use, from the section `Vars` | `~{var(Domain)}` | [Variables](syntax.md#variables) |
 | another key of the configuration | `~{config(Vars:Domain)}` | [Syntax](syntax.md#read-another-key) |
 
 ## Packages

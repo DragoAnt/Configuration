@@ -115,6 +115,7 @@ For exit code 1:
 | a port for each worktree | `~{port(5000)}` | `GitExtension` |
 | the host port of a container | `~{docker(container, port)}` | `DockerExtension` |
 | the namespace or context of kubectl | `~{kube(namespace)}`, `~{kube(context)}` | `KubernetesExtension` |
+| the same text in several settings: put it into `Vars` | `~{var(Domain)}` reads `Vars:Domain` | nothing, it is built in |
 | the value of another key | `~{config(Section:Key)}` | nothing, it is built in |
 | anything else | your own name | `o.AddFunc("name", ctx => ...)` |
 

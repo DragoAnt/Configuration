@@ -12,6 +12,7 @@
 - Arguments that are too long for the system have their own error text.
 - The error for a content root that is not an absolute path links to its section.
 - The error for a later value of a computed key names an expression that is in the value of the shown key.
+- `~{var(Domain)}` reads the key `Vars:Domain`, so a value is written once and used in many settings.
 
 ## 0.1.0-beta.1
 

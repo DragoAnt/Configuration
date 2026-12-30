@@ -128,7 +128,7 @@ var configuration = new ConfigurationBuilder()
     .AddInMemoryCollection(
     [
         new("Vars:Domain", "~{stand}.contoso.com"),
-        new("Api", "https://api.~{config(Vars:Domain)}"),
+        new("Api", "https://api.~{var(Domain)}"), // the short form of the next line
         new("Shop", "https://shop.~{config(Vars:Domain)}"),
     ])
     .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", ctx => "abc-50"))

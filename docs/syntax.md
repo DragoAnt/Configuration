@@ -124,6 +124,37 @@ Console.WriteLine(configuration["Port"]);
 - `??` helps for a missing key, not for a key with a wrong value.
 - A source that is added after the expressions can also have a value for the key. Read [Without a host](builder.md#sources-that-come-later) before you use this.
 
+## Variables
+
+`~{var(Domain)}` is the short form of `~{config(Vars:Domain)}`. Put a value that many settings need into the section `Vars`:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection(
+    [
+        new("Vars:Domain", "~{stand}.contoso.example"),
+        new("Vars:Db:Host", "db.~{var(Domain)}"),
+        new("Api", "https://api.~{var(Domain)}"),
+        new("Main", "Server=~{var(Db:Host)};Database=~{var(Db:Name) ?? retail}"),
+    ])
+    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => "abc-50"))
+    .Build();
+
+Console.WriteLine(configuration["Api"]);
+// https://api.abc-50.contoso.example
+Console.WriteLine(configuration["Main"]);
+// Server=db.abc-50.contoso.example;Database=retail
+```
+
+- All rules of `config` count for `var` too.
+- The section is always `Vars`. An empty name is an [error](errors.md#empty-variable-name).
+- A variable is a normal key. The start of the host checks it, also when nobody uses it.
+
+[Write a value once](quickstart.md#write-a-value-once) shows it with a password and a change for one machine.
+
 ## Write the text itself
 
 `~{{` is the text `~{`:

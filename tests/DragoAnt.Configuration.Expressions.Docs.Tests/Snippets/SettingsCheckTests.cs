@@ -6,7 +6,7 @@ public sealed class SettingsCheckTests
     public void Functions_of_all_packages_are_known() => FindProblems("""
         {
           // A comment and a comma at the end are allowed.
-          "A": "~{branch}~{env(X) ?? ~{user}}~{1pass(op://dev/retail/password) | conn}~{config(B)}",
+          "A": "~{branch}~{env(X) ?? ~{user}}~{1pass(op://dev/retail/password) | conn}~{config(B)}~{var(C)}",
           "B": "~{aws-secret(contoso/db, password)}~{azure-secret(contoso-dev, db-password)}~{{x}",
         }
         """).Should().BeEmpty();

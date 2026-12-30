@@ -144,7 +144,6 @@ public sealed class TemplateEvaluatorTests
     }
 
     [Theory]
-    [InlineData("var")]
     [InlineData("arg")]
     [InlineData("preset")]
     public void Reserved_names_without_a_function_are_unknown(string name) =>
@@ -154,6 +153,7 @@ public sealed class TemplateEvaluatorTests
     [InlineData("~{join(a)}", "~{join(a)}", 2)]
     [InlineData("~{none(a, b)}", "~{none(a, b)}", 0)]
     [InlineData("~{config}", "~{config}", 1)]
+    [InlineData("~{var()}", "~{var}", 1)]
     [InlineData("~{join(~{x9})}", "position 0", 2)]
     public void A_wrong_number_of_arguments_is_an_error(string text, string shown, int expected) =>
         _host.Fail(text).Message.Should().Contain(shown).And.Contain($"takes {expected}").And.NotContain("x9");
@@ -183,7 +183,8 @@ public sealed class TemplateEvaluatorTests
         _host.Evaluate("https://~{config(vars:domain)}/").Should().Be("https://<x>.contoso/");
         _host.Evaluate("~{config(~{none ?? Vars:Domain})}").Should().Be("<x>.contoso");
         _host.Evaluate("~{config(Missing) ?? y}").Should().Be("y");
-        _host.Fail("~{config(Missing)}").Message.Should().StartWith("Main: ~{config(Missing)} has no value");
+        _host.Fail("~{config(Missing)}").Message.Should().StartWith("Main: ~{config(Missing)} has no value").And
+            .Contain("Fix: add Missing ");
     }
 
     [Fact]

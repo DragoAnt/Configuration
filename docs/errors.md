@@ -145,7 +145,7 @@ A value with an expression, an escape or a prefix directive is in a source that 
 
 ## Later override
 
-An expression reads a key with `config(...)`, and a source that was added after the expressions also has a value for this key. The expression would not see that value. This happens with `ConfigurationBuilder` and with `Host.CreateDefaultBuilder`.
+An expression reads a key with `config(...)` or `var(...)`, and a source that was added after the expressions also has a value for this key. The expression would not see that value. This happens with `ConfigurationBuilder` and with `Host.CreateDefaultBuilder`.
 
 **Fix:** add the source before the call of `AddConfigurationExpressions`.
 
@@ -153,7 +153,7 @@ An expression reads a key with `config(...)`, and a source that was added after 
 
 ## Computed key
 
-`config(...)` got its key from another expression, and the value of that key is wrong. The key is not shown, because it can be a secret.
+`config(...)` or `var(...)` got its key from another expression, and the value of that key is wrong. The key is not shown, because it can be a secret.
 
 **Fix:** read that key directly to see its own error.
 
@@ -233,7 +233,7 @@ The name after the vertical bar is not a format.
 
 `L2: cycle: L1 -> L2 -> L1.`
 
-Two or more keys read each other with `config(...)`. The path starts and ends with the same key.
+Two or more keys read each other with `config(...)` or `var(...)`. The path starts and ends with the same key.
 
 **Fix:** give one of the keys a value that does not read the others.
 
@@ -241,9 +241,9 @@ Two or more keys read each other with `config(...)`. The path starts and ends wi
 
 ## Config chain
 
-`K100: the chain of config() that starts at 'K1' has more than 100 keys.`
+`K100: the chain of config() or var() that starts at 'K1' has more than 100 keys.`
 
-A key reads another key with `config(...)`, that key reads the next one, and so on. The error has the key where the library stopped, and the first key of the chain. A fallback does not hide this mistake.
+A key reads another key with `config(...)` or `var(...)`, that key reads the next one, and so on. The error has the key where the library stopped, and the first key of the chain. A fallback does not hide this mistake.
 
 A second text is `has more than 200 expressions inside of each other`. It counts every level, also `~{f(~{config(K2)})}`, which has two. Both limits keep the application from a stack overflow.
 
@@ -278,6 +278,16 @@ The function has nothing for these arguments. For example, the environment varia
 **Or:** add a fallback: `~{env(DB_NAME) ?? dev}`. "No value" is kept until the application ends, so restart it after you set the value.
 
 An error for an inner expression names the inner one. Give it its own `??`.
+
+For `config` and `var` the error names the missing key: `~{var(Domain)}` needs `Vars:Domain`. Add this key to a configuration source.
+
+## Empty variable name
+
+`~{var('')}` has no name, or an expression inside of `var` gave an empty text. A fallback does not hide this mistake.
+
+**Fix:** write the name of a key in the section `Vars`: `~{var(Domain)}` reads `Vars:Domain`.
+
+**Or:** when an expression gives the name, find out why its result is empty. See [Variables](syntax.md#variables).
 
 ## Function failed
 

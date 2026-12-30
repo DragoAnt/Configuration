@@ -23,7 +23,7 @@ We read these four for the design of this library, in December 2026:
 
 | Question | This library | ConfigurationSubstitutor | Steeltoe | PetToys | Appy 1Password |
 | --- | --- | --- | --- | --- | --- |
-| A value from another key | yes | yes | yes | yes | no |
+| A value from another key | yes, `~{config(...)}` and `~{var(...)}` | yes | yes | yes | no |
 | Functions with arguments | yes | no | no | no | no |
 | Git branch, keyring of the system | yes | no | no | no | no |
 | 1Password | yes | no | no | no | yes |
