@@ -55,6 +55,7 @@ Console.WriteLine(configuration["ConfigurationExpressions:Vars:Db:Host"]);
 - Without a default the variable has no value until a source sets it. This is an error only when an expression uses it, and the error shows the description.
 - The description must not be empty: `AddVar` throws an `ArgumentException` then.
 - The name is a configuration key without the section, so `Db:Host` is allowed. `WithSchema` and `Rename` do not change it.
+- Declare a variable that a function reads with [`ctx.ReadVariable`](functions.md#context) too. Without that it counts as used only when the function runs.
 - Two declarations of the same name are a [name conflict](errors.md#name-conflict).
 - An [extension](extensions.md#declare-a-variable) can declare variables too.
 
@@ -83,7 +84,7 @@ try
 catch (ExpressionException error)
 {
     Console.WriteLine(error.Message);
-    // ConfigurationExpressions:Vars:Domian: no expression uses this variable. Did you mean Domain? Known: Domain. Source: MemoryConfigurationProvider. Fix: correct the name or remove the line. When code or the settings of another environment use it, declare it with o.AddVar or set o.AllowUnusedVars = true. Docs: https://dragoant.github.io/Configuration/errors/#unused-variable
+    // ConfigurationExpressions:Vars:Domian: no expression uses this variable. Did you mean Domain? Known: Domain. Source: MemoryConfigurationProvider. Fix: correct the name or remove the line. Declare every variable that code reads with o.AddVar, because this check sees such a read only when the function runs. When the settings of another environment use it, declare it too or set o.AllowUnusedVars = true. Docs: https://dragoant.github.io/Configuration/errors/#unused-variable
 }
 ```
 

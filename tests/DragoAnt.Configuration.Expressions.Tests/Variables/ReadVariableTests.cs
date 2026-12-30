@@ -71,6 +71,21 @@ public sealed class ReadVariableTests
     }
 
     [Fact]
+    public void A_plain_value_over_the_function_needs_a_declared_variable()
+    {
+        (string, string)[] values = [($"{Vars}:Host", "db1"), ("Db", "~{read(Host)}")];
+
+        var error = Fail(Override(_ => { }));
+
+        error.Code.Should().Be("unused-variable");
+        error.Message.Should().Contain("Declare every variable that code reads with o.AddVar");
+        Override(o => o.AddVar("Host", "the server")).VerifyExpressions();
+
+        IConfigurationRoot Override(Action<ExpressionOptions> configure) =>
+            Add(configure, values).AddInMemoryCollection([new("Db", "test")]).Build();
+    }
+
+    [Fact]
     public void A_kept_result_counts_for_each_configuration_that_uses_it()
     {
         var manager = new ConfigurationManager();

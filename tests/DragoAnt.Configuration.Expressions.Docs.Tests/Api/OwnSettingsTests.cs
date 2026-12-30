@@ -12,7 +12,7 @@ public sealed partial class OwnSettingsTests
     // A setting of the package is a key in its section, so a name here belongs to another tool.
     private static readonly string[] VariablesOfOtherTools =
     [
-        "PATH", "HOME", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "VAULT_ADDR", "VAULT_TOKEN",
+        "PATH", "HOME", "LC_ALL", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "VAULT_ADDR", "VAULT_TOKEN",
         "AWS_ACCESS_KEY_ID", "AWS_WEB_IDENTITY_TOKEN_FILE", "AWS_PROFILE",
     ];
 

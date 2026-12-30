@@ -7,6 +7,11 @@ namespace DragoAnt.Configuration.Expressions.Tests;
 internal sealed class FakeEnvironment(params (string Key, string Value)[] values)
     : EnvironmentVariablesConfigurationProvider, IConfigurationSource
 {
+    /// <summary>What ToString gives; it can be different in another version of .NET.</summary>
+    public string? Text { get; init; }
+
+    public override string ToString() => Text ?? base.ToString()!;
+
     public IConfigurationProvider Build(IConfigurationBuilder builder) => this;
 
     public override void Load()

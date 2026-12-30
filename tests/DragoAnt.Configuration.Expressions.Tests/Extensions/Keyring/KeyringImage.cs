@@ -13,7 +13,7 @@ internal static class KeyringImage
         """
         FROM alpine:3.22.1
         RUN for wait in 2 5 10 20 0; do \
-              apk add --no-cache dbus gnome-keyring libsecret && exit 0; \
+              apk add --no-cache dbus gnome-keyring libsecret glib-lang && exit 0; \
               sleep $wait; \
             done; \
             exit 1

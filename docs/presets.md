@@ -125,6 +125,7 @@ A new preset in `secrets.json` works too.
 
 | Mistake | Error |
 | --- | --- |
+| a key of the presets or `~{preset}`, but no `o.UsePresets()` | [Presets off](errors.md#presets-off) |
 | the name does not exist | [Unknown preset](errors.md#unknown-preset), with all names |
 | a comma in the choice or in the name of a preset, or a list under the key that chooses | [Several presets](errors.md#several-presets): only one can be chosen |
 | a variable in a preset has a typo in its name | [Unused variable](errors.md#unused-variable), also when the preset is not chosen |

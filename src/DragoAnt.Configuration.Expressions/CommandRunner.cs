@@ -20,14 +20,19 @@ internal static class CommandRunner
             ? WithoutLastLineBreak(result.Output)
             : null;
 
-    public static CommandResult RunWithExitCode(ExpressionContext context, string fileName, IEnumerable<string> arguments) =>
-        Run(context, fileName, arguments, readsFailure: true);
+    public static CommandResult RunWithExitCode(
+        ExpressionContext context,
+        string fileName,
+        IEnumerable<string> arguments,
+        bool inEnglish = false) =>
+        Run(context, fileName, arguments, readsFailure: true, inEnglish);
 
     private static CommandResult Run(
         ExpressionContext context,
         string fileName,
         IEnumerable<string> arguments,
-        bool readsFailure)
+        bool readsFailure,
+        bool inEnglish = false)
     {
         var cancellationToken = context.CancellationToken;
         cancellationToken.ThrowIfCancellationRequested();
@@ -48,6 +53,9 @@ internal static class CommandRunner
         };
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
+        // This locale has only ASCII, so such a call cannot have a name of the user.
+        if (inEnglish)
+            start.Environment["LC_ALL"] = "C";
         start.Isolate();
 
         using var process = Start(context, fileName, start);

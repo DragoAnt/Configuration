@@ -169,7 +169,7 @@ Everything that the package reads for itself is in the section `ConfigurationExp
 The start of the host checks the names in this section:
 
 - **A variable in `Vars` needs an expression that uses it.** Without one it is the error `unused-variable`, also inside of a preset. So write the value and `~{var(Name)}` in the same change, and remove the variable with its last use.
-- **A variable that only code reads** needs `o.AddVar("Db:Host", "the server of the database", "localhost")`. The default is optional, and a value in a settings file wins over it. An extension has `AddVar` too.
+- **A variable that code reads**, also with `ctx.ReadVariable`, needs `o.AddVar("Db:Host", "the server of the database", "localhost")`. The default is optional, and a value in a settings file wins over it. An extension has `AddVar` too.
 - **No other key directly in the section.** Put settings of the application into their own section.
 - `o.AllowUnusedVars = true` is for applications that share one `secrets.json`. Do not set it only to make an error go away: it also hides a typo.
 

@@ -109,7 +109,7 @@ foreach (var section in new[] { "Orders", "Retail" })
 }
 ```
 
-Do not skip on another code: `key-not-set` is a typo, and `function-stopped` is a locked store or a refused login.
+Do not skip on another code: `key-not-set` is a typo, and `function-stopped` is a locked store or a refused login. An own function around a command-line tool gives `command-not-found` without the tool: catch this code in the function and throw `ctx.Unavailable(problem, fix)`.
 
 ## Check the settings files
 

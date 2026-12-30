@@ -214,6 +214,8 @@ internal sealed class TemplateEvaluator(
         if (result.NoValueError is { } noValue)
             throw noValue(place, options.Section);
 
+        if (part.Name == Names.Preset)
+            throw Errors.NoPreset(place, options.PresetKey!);
         if (!Names.ReadsKey(part.Name))
             throw Errors.NoValue(place);
         if (HidesArguments(part))

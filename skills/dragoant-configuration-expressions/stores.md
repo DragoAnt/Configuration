@@ -5,7 +5,7 @@ Each section has the setup, the first value and the errors of one store. The set
 What is the same for all of them:
 
 - **No value** means that the store answered and has no such entry. `??` replaces it. **A failure** means that the store did not answer or refused. `??` does not replace it, unless the extension has `FallbackOnFailure = true`.
-- **The store cannot be used on this machine** is a failure with the code `store-unavailable`: `op`, `docker`, `kubectl` or `secret-tool` is not installed, the system has no keyring, or nobody is logged in to Azure. A locked store is `function-stopped`.
+- **The store cannot be used on this machine** is a failure with the code `store-unavailable`: `op`, `docker`, `kubectl` or `secret-tool` is not installed, the system has no keyring, no keyring service runs on Linux, there is no Vault token, or nobody is logged in to Azure. A locked store is `function-stopped`.
 - A result stays as long as the configuration lives, in an application until it ends. A failure is tried again after the timeout: 30 seconds, or `FunctionTimeout` of the extension.
 - A command such as `op` must be in `PATH`. After an installation, restart the terminal and the IDE. A `.cmd` or `.bat` file is not started.
 - Errors and logs never have the value.
@@ -93,6 +93,7 @@ A missing entry is no value for `keyring` and for `keyring-user`, so `??` works 
 | the keyring is locked (Linux) | the user unlocks it, for example with Passwords and Keys |
 | the keychain did not give the entry (macOS) | the user runs `security unlock-keychain` and allows the access |
 | the command 'secret-tool' is not found | install its package |
+| no keyring service runs in this session (Linux) | a server or CI has no desktop session: use `file` or `env` there |
 
 More: [Keyring](https://dragoant.github.io/Configuration/keyring/).
 

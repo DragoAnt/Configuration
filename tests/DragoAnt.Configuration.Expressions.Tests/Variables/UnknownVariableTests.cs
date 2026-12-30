@@ -35,7 +35,8 @@ public sealed class UnknownVariableTests : IDisposable
         error.Message.Should().Be(
             $"{Vars}:local-postgre-server: no expression uses this variable. Did you mean local-postgres-server? "
             + "Known: local-mssql-server, local-postgres-server. Source: JsonConfigurationProvider for 'secrets.json' (Required). "
-            + "Fix: correct the name or remove the line. When code or the settings of another environment use it, declare it with o.AddVar "
+            + "Fix: correct the name or remove the line. Declare every variable that code reads with o.AddVar, because this check sees such "
+            + "a read only when the function runs. When the settings of another environment use it, declare it too "
             + "or set o.AllowUnusedVars = true. Docs: https://dragoant.github.io/Configuration/errors/#unused-variable");
     }
 

@@ -244,7 +244,7 @@ public sealed class VaultTests : IDisposable
             await File.WriteAllTextAsync(TokenFile, file, TestContext.Current.CancellationToken);
 
         Reader(server.Address).Fail("~{vault(app, password)}").Should()
-            .Contain("vault login").And.Contain("VAULT_TOKEN").And.NotContain("HOME");
+            .Contain("vault login").And.Contain("VAULT_TOKEN").And.NotContain("HOME").And.EndWith("#store-unavailable");
 
         server.Requests.Should().BeEmpty();
     }
@@ -275,7 +275,8 @@ public sealed class VaultTests : IDisposable
         _variables["HOME"] = home;
 
         Reader(server.Address).Fail("~{vault(app, password)}").Should()
-            .Contain("there is no Vault token").And.Contain("HOME is not set to an absolute path").And.NotContain(home);
+            .Contain("there is no Vault token").And.Contain("HOME is not set to an absolute path").And.NotContain(home).And
+            .EndWith("#function-stopped", "a login can exist in the real home folder");
 
         server.Requests.Should().BeEmpty();
     }

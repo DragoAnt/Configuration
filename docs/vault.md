@@ -86,7 +86,7 @@ app.Run();
 
 | You see | Do |
 | --- | --- |
-| there is no Vault token | run `vault login`, or set `VAULT_TOKEN` |
+| there is no Vault token | run `vault login`, or set `VAULT_TOKEN`; the id is [`store-unavailable`](errors.md#store-unavailable) |
 | the server refused the token with the status 403 | correct or remove `VAULT_TOKEN`, log in again, check `Namespace`, and check that you may read the path |
 | the status 404, but not that the secret is missing | check `Address`, `Mount` and `Namespace` |
 | the address is not set, or is not an http or https address | set `Address` or `VAULT_ADDR`, with `https://` at the start |

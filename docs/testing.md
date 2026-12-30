@@ -40,6 +40,7 @@ Console.WriteLine(await client.GetStringAsync("/"));
 
 - The start of the application checks all values. So put a plain value over **every** key with an expression that the test machine cannot replace.
 - An expression in this late source is an [error](errors.md#later-source). Use plain values only.
+- A function does not run when a plain value is over its expression, so the check does not see the [variables](variables.md) that it reads. Declare each of them in the application with [`o.AddVar`](variables.md#declare-a-variable), or the start fails with [`unused-variable`](errors.md#unused-variable).
 - Another way is a test environment: `builder.UseEnvironment("Test")`. The environment is then not local, and an expression that no test value covers stops the start. This finds a forgotten key on every machine.
 
 ## An application with MustBeLast
@@ -154,6 +155,7 @@ string Decide(string section)
 
 - With xUnit v3, skip with `Assert.Skip(mistakes[0].Message)`. The message never has a secret.
 - Every other id is a real mistake, such as [`key-not-set`](errors.md#key-not-set) for a typo or [`function-stopped`](errors.md#function-stopped) for a locked store. So the test fails and nobody misses it.
+- Your own function around a command-line tool gives `command-not-found` when the tool is not installed. To skip then too, turn it into `store-unavailable`, see [Unavailable](functions.md#unavailable).
 - AWS cannot tell a missing login from a wrong profile, so there it is `function-stopped`.
 
 ## Check the settings files in CI

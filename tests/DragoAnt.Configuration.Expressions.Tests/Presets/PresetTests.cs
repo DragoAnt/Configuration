@@ -228,7 +228,8 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     {
         AddJson("""{"A":"~{preset}","ConfigurationExpressions:Presets":{"stage":{}}}""");
 
-        Fail(BuildWith(null), "A").Message.Should().StartWith("A: ~{preset} has no value");
+        Fail(BuildWith(null), "A").Message.Should().StartWith("A: ~{preset} has no value: no preset is chosen.").And
+            .Contain("Fix: set Preset to the name of a preset, or add a fallback with ??.").And.EndWith("#no-value");
     }
 
     [Fact]
@@ -280,7 +281,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
         root["L"].Should().BeNull();
         root["ConfigurationExpressions:Presets:stage:L"].Should().Be("f1");
         root["K"] = "~{preset}";
-        Fail(root, "K").Message.Should().Contain("o.UsePresets()").And.EndWith("#unknown-function");
+        Fail(root, "K").Message.Should().Contain("o.UsePresets()").And.EndWith("#presets-off");
     }
 
     [Fact]

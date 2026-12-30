@@ -236,7 +236,8 @@ public sealed class CommandTimeoutTests
         foreach (var set in new Action[] { () => extension.FunctionTimeout = time, () => options.FunctionTimeout = time })
         {
             set.Should().Throw<ArgumentOutOfRangeException>().Which.Message.Should()
-                .Contain("FunctionTimeout must be more than zero and at most 24 days, or Timeout.InfiniteTimeSpan.").And.Contain("Fix: ").And.EndWith("#bad-timeout");
+                .Contain("FunctionTimeout must be more than zero and at most 24 days and 20 hours, or Timeout.InfiniteTimeSpan.").And
+                .Contain("Fix: ").And.EndWith("#bad-timeout");
         }
 
         extension.FunctionTimeout.Should().Be(Short);

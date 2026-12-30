@@ -80,7 +80,7 @@ public sealed class PresetsOffTests
     {
         var error = Fail(Build(_ => { }, ExpressionMode.Expand, ("Db", "a-~{preset}")));
 
-        error.Code.Should().Be("unknown-function");
+        error.Code.Should().Be("presets-off");
         error.Message.Should().Contain("position 2").And.Contain("the presets are off").And.Contain("Fix: call o.UsePresets()").And
             .NotContain("AddFunc");
     }

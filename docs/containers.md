@@ -111,7 +111,7 @@ An environment variable is not yours when all of this is true:
 
 When such a variable has an expression with a function that the application knows, one entry in the [log](logging.md#entries) with the level `Information` names its key, without its value, and says the same.
 
-Variables from `AddEnvironmentVariables("APP_")` are always yours, because the application chose them. The library finds the prefix in the text of the provider of .NET. If a version of .NET does not show it there, these variables follow the rule above.
+Variables from `AddEnvironmentVariables("APP_")` are always yours, because the application chose them. The library finds the prefix in the text of the provider of .NET. With a version of `Microsoft.Extensions.Configuration.EnvironmentVariables` before 6 the text never has it. Then every variable counts as yours, also a commit message with `~{...}`: use version 6 or later.
 
 Code that reads all values, such as `AsEnumerable()` or `GetDebugView()`, gets the text of these variables too, and runs nothing for them.
 

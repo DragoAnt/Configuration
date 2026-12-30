@@ -225,6 +225,40 @@ catch (ExpressionException error)
 
 Use it only when you are sure. For a store that is locked, or that refuses a login, use `Fail`. A program can then ask for the login, or a live test can skip itself. See [Store unavailable](errors.md#store-unavailable).
 
+**A tool that is not installed** gives [`command-not-found`](errors.md#command-not-found) from `ctx.RunCommand`. The library cannot know that the tool belongs to a store, so catch this id and say it:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Db", "~{store}")])
+    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("store", ReadStore))
+    .Build();
+
+try
+{
+    _ = configuration["Db"];
+}
+catch (ExpressionException error)
+{
+    Console.WriteLine(error.Code);
+    // store-unavailable
+}
+
+static string? ReadStore(ExpressionContext ctx)
+{
+    try
+    {
+        return ctx.RunCommand("contoso-store", "read");
+    }
+    catch (ExpressionException error) when (error.Code == "command-not-found")
+    {
+        throw ctx.Unavailable("the command 'contoso-store' is not found.", "install it, then restart the terminal.");
+    }
+}
+```
+
 ## Ask for a missing login
 
 A tool with a window or a terminal can ask a person when the store has nothing or cannot be used. Put the question into a fallback in code:
@@ -257,8 +291,8 @@ static string? Ask(string name) => $"typed-for-{name}";
 
 - The fallback gets the same arguments as the function. It runs when the function has no value and when it fails, so also for a locked store.
 - `Timeout.InfiniteTimeSpan` gives the person all the time. With a limit, an answer that comes later is not used.
-- When the person closes the question, return `null`. Then the value is the text after `??`, or an error.
-- The answer stays as long as the configuration lives. The question comes once for each name, also with several threads.
+- When the person closes the question, return `null`. When the function had no value, the text after `??` then counts, or it is an error. When the function failed, its error stays: `??` replaces it only with [`FallbackOnFailure`](#fallbacks).
+- The answer stays as long as the configuration lives. The question comes once for each name, also with several threads. Only when the function failed and the person closed the question, a read asks again after the [time that a failure is kept](#timeout).
 - For a function of an extension, add the fallback in the callback of `AddExtension`: `keyring.AddFallbackAny(KeyringExtension.Names.Keyring, (ctx, arguments) => Ask(arguments[0]))`. Set `keyring.FunctionTimeout` there, so the other functions keep their limit.
 - To know before you ask which values are missing, use [`FindExpressionMistakes`](builder.md#find-the-mistakes). When the person stores the value in the keyring instead, build a new configuration: "no value" is kept as long as the configuration lives.
 
@@ -337,10 +371,12 @@ The first parameter of a function has these members:
 | `RequireContentRoot()` | the same, but an error with the fix when it is not set |
 | `CancellationToken` | cancelled at the [timeout](#timeout) |
 | `RunCommand(file, arguments)` | runs a [command](#commands) |
-| `ReadVariable(name)` | the value of a [variable](syntax.md#variables) with its expressions replaced, or its default, or `null`; the variable then counts as used |
+| `ReadVariable(name)` | the value of a [variable](variables.md) with its expressions replaced, or its default, or `null`; [declare](variables.md#declare-a-variable) the variable |
 | `NoValue()` | an exception that means [no value](#no-value) |
 | `Fail(problem, fix)` | an exception with [your text](#fail) |
 | `Unavailable(problem, fix)` | the same for a store that this machine [cannot use](#unavailable) |
+
+**Declare every variable that a function reads** with `o.AddVar`. The check at the start sees a read only when the function runs. When a plain value is over the expression, for example in `secrets.json` or in a test, the function does not run. A variable that is not declared is then the error [`unused-variable`](errors.md#unused-variable).
 
 The context does not say which key is read, because the same result is used for all keys.
 

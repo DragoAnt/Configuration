@@ -17,6 +17,7 @@ internal static partial class Errors
 
     private const string CommandNotFoundCode = "command-not-found";
     private const string KeyNotSetCode = "key-not-set";
+    private const string PresetsOffCode = "presets-off";
 
     private const string Page = "https://dragoant.github.io/Configuration/errors/#";
 
@@ -26,8 +27,8 @@ internal static partial class Errors
         key,
         source,
         $"no expression uses this variable.{DidYouMean(near)} Known: {ListOf(known)}.",
-        "correct the name or remove the line. When code or the settings of another environment use it, "
-        + "declare it with o.AddVar or set o.AllowUnusedVars = true.",
+        "correct the name or remove the line. Declare every variable that code reads with o.AddVar, because this check sees such a read "
+        + "only when the function runs. When the settings of another environment use it, declare it too or set o.AllowUnusedVars = true.",
         "unused-variable");
 
     public static ExpressionException UnknownSetting(string key, string source, string? near, IReadOnlyList<string> known) => InValue(
@@ -42,14 +43,14 @@ internal static partial class Errors
         source,
         "the presets are off, so this key has no effect.",
         "call o.UsePresets() where the application adds the expressions, or remove the key.",
-        "presets-off");
+        PresetsOffCode);
 
     public static ExpressionException OtherPresetKey(string key, string source, string presetKey) => InValue(
         key,
         source,
         $"the key {presetKey} chooses the preset, so this key has no effect.",
         $"write the name of the preset into {presetKey} and remove this key, or call o.UsePresets() without a key.",
-        "presets-off");
+        PresetsOffCode);
 
     public static ExpressionException PresetReadsItself(string key, string source) => InValue(
         key,
@@ -178,7 +179,7 @@ internal static partial class Errors
         source,
         $"the expression at position {position} reads the name of the preset, but the presets are off.",
         "call o.UsePresets() where the application adds the expressions, or remove the expression.",
-        "unknown-function");
+        PresetsOffCode);
 
     public static ExpressionException UnknownFormat(
         string key,
@@ -245,6 +246,12 @@ internal static partial class Errors
         place,
         "has no value.",
         "set the value where the function reads it, or add a fallback with ??.",
+        "no-value");
+
+    public static ExpressionException NoPreset(ErrorPlace place, string presetKey) => InExpression(
+        place,
+        "has no value: no preset is chosen.",
+        $"set {presetKey} to the name of a preset, or add a fallback with ??.",
         "no-value");
 
     public static ExpressionException NoBranch(ErrorPlace place, string branchKey) => InExpression(

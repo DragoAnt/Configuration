@@ -54,8 +54,8 @@ public class ExpressionContext
 
     /// <summary>Returns the value of a variable as <c>~{var(name)}</c> does, or null when nothing has a value for it.</summary>
     /// <remarks>
-    /// Its expressions are replaced, and the default of <see cref="ExpressionOptions.AddVar"/> counts. The check of the names knows only the
-    /// variables that a call has read, so declare the others with <c>AddVar</c>:
+    /// Its expressions are replaced, and the default of <see cref="ExpressionOptions.AddVar"/> counts. Declare every variable that a function
+    /// reads with <c>AddVar</c>: the check of the names sees a read only when the function runs:
     /// <see href="https://dragoant.github.io/Configuration/functions/#context"/>
     /// </remarks>
     /// <example><code>o.AddFunc("server", ctx => ctx.ReadVariable("Db:Host"));</code></example>

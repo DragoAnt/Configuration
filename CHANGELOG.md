@@ -9,7 +9,7 @@
 - A name of a function, a format or a schema has only the letters `a` to `z`, digits and single `-` between them. Capital letters and `_` were allowed in beta 1. Now they are an error that suggests a correct name, such as `short-name` for `short_name`. Change the name in the code and in the values.
 - A chain of `config(...)` can have 32 expressions inside of each other. Before, the limit was 100 keys, and deeply nested expressions could end the application with a stack overflow.
 - The variable `DA_EXPRESSIONS_GIT_BRANCH` is not read any more: rename it to `ConfigurationExpressions__GitBranch`. The branch for a container or for CI is now the key `ConfigurationExpressions:GitBranch`. Without a host, add the environment variables as a source before the expressions.
-- A section with the name Presets at the root of the configuration is now checked like any other: its functions run at the start, and an expression in it is an error in an environment that is not local. Beta 1 left it out. Move it to `ConfigurationExpressions:Presets`.
+- A section with the name Presets at the root of the configuration is now checked like any other: its functions run at the start, and an expression in it is an error in an environment that is not local. Beta 1 left it out. Leave the section where it is, and write `~{{` for `~{` where the text is not an expression.
 - The Git extension has the new function `ticket`. Your own function `ticket` next to `GitExtension` is a name conflict: rename or remove it.
 - There are six new standard formats: `lower`, `upper`, `slug`, `trim`, `base64` and `unbase64`. Your own format with one of these names is a name conflict: rename it, or set `o.UseTextFormats = false`.
 - An environment variable that nothing in the application names, such as a commit message in CI with the text `~{...}`, is never replaced. Every read gives its text, no function runs and there is no error. To have it replaced, give its name a section (`Db__Main`) or a prefix, put the key into `appsettings.json` too, or read it with `config(...)`. An entry in the log with the level `Information` names such a variable.
@@ -21,11 +21,11 @@
     | `CommandTimeout`, on the options and on an extension | `FunctionTimeout` |
     | `AddBuiltInFunctions` | `AddBuiltIns` |
 
-- `GitContext` extends `ExpressionContext`, so `ctx.Expression.RunCommand(...)` is now `ctx.RunCommand(...)`. `ctx.Branch` is `null` without a branch; before, it ended the function with no value. `ctx.Worktree` is new and follows the same rule.
+- `GitContext` extends `ExpressionContext`, so `ctx.Expression.RunCommand(...)` is now `ctx.RunCommand(...)`. `ctx.Branch` is `null` without a branch; before, it ended the function with no value. The compiler does not warn: on a detached `HEAD`, `$"feature-{ctx.Branch}"` is now `feature-`, and `??` does not replace it. Check every use of `ctx.Branch`: write `ctx.Branch ?? throw ctx.NoValue()` to keep the old behaviour. `ctx.Worktree` is new and is also `null` when there is none.
 - The constructor of `ExpressionOptions` is internal. You get the options in the callback of `AddExpressions` or `AddConfigurationExpressions`.
 - The last part of the link in some errors has a new name: `failed-by-author` is `function-stopped`, `command-timeout` is `bad-timeout`, and `source-added-later` is `source-inserted`.
 - `config` with a key that nobody sets has the new id `key-not-set`. It was `no-value`, which now only means that a function or a store has nothing.
-- A store that this machine cannot use has the new id `store-unavailable`: `op`, `secret-tool`, `docker` or `kubectl` is not installed, or the system has no keyring. Before, it was `failed-by-author` or `command-not-found`. A locked store is `function-stopped`.
+- A store that this machine cannot use has the new id `store-unavailable`: `op`, `secret-tool`, `docker` or `kubectl` is not installed, the system has no keyring, no keyring service runs on Linux, or there is no Vault token. Before, it was `failed-by-author` or `command-not-found`. A locked store is `function-stopped`.
 - A value that a function returns after its timeout is not used. The call is the error `timeout`, and a fallback counts as after every timeout. In beta 1 the late value was used.
 
 New and fixed:
@@ -52,13 +52,13 @@ New and fixed:
 - `~{var(Domain)}` reads the key `ConfigurationExpressions:Vars:Domain`, so a value is written once and used in many settings.
 - `~{ticket}` in the Git extension gives the id of the task in the branch, and the formats `lower` and `upper` change its letters. `TicketStyles`, `TicketProjects` and `TicketPattern` say how your team writes an id.
 - An expression can have up to 8 formats, such as `~{ticket | lower | conn}`.
-- `UsePresets()` lays one named section of `ConfigurationExpressions:Presets` over the other values, and `~{preset}` gives its name. The key `ConfigurationExpressions:Preset` chooses it, or another key with `UsePresets(key)`. One of these keys without `UsePresets()` is an error at the start. Only one preset can be chosen: a comma in the choice or in the name of a preset, and a list under the key, are the error `several-presets`.
+- `UsePresets()` lays one named section of `ConfigurationExpressions:Presets` over the other values, and `~{preset}` gives its name. The key `ConfigurationExpressions:Preset` chooses it, or another key with `UsePresets(key)`. One of these keys, or `~{preset}` in a value, without `UsePresets()` is the error `presets-off` at the start. Only one preset can be chosen: a comma in the choice or in the name of a preset, and a list under the key, are the error `several-presets`.
 - A variable that no expression uses, and an unknown key in the section `ConfigurationExpressions`, are errors at the start. The error shows the source, the nearest name and all known names. `o.AllowUnusedVars = true` allows unused variables.
 - `o.AddVar(name, description, defaultValue)` declares a variable that code reads, also in an extension.
-- `ctx.ReadVariable(name)` reads a variable inside a function, with its expressions replaced. The variable then counts as used.
+- `ctx.ReadVariable(name)` reads a variable inside a function, with its expressions replaced. Declare every variable that a function reads with `o.AddVar`: the check at the start sees the read only when the function runs, and it does not run when a plain value is over its expression.
 - `AddExpressions(_ => { })`, without a mode, adds to an earlier call and keeps its mode, its environment and its settings. Use it after a source that comes later, for example in a test.
 - `ExpressionException.Code` has a stable id, which is the last part of the link in the error, and `Mistakes` lists every mistake as an `ExpressionMistake` with its id, key, source and text.
-- An error of `keyring` or `keyring-user` never shows the argument, and the log hides the result of a function that reads a setting with an expression.
+- An error of `keyring` or `keyring-user` never shows a quoted or computed argument, and the log hides the result of a function that reads a setting with an expression.
 - A key with thousands of parts does not end the application with a stack overflow.
 - A second call that throws also restores the settings of the extensions.
 - A failed start of the host writes one entry with the level `Critical` to the log, with the id, the key, the source and the link of each mistake.

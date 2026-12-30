@@ -131,7 +131,7 @@ The log has one warning for each key and expression. The fallback [stays as long
 | --- | --- |
 | the command 'op' is not found | install it; restart the terminal and the IDE; the id is [`store-unavailable`](errors.md#store-unavailable) |
 | the reference does not start with op:// | copy the reference again, with **Copy Secret Reference** |
-| 1Password did not give the value | run `op read "<reference>"` in a terminal: it prints the reason |
+| 1Password did not give the value | run `op read "REFERENCE"` in a terminal, with the text in the brackets of the expression: it prints the reason |
 | took longer than 30 s | unlock 1Password, look for its window behind the IDE, or set a longer `FunctionTimeout` |
 | `LostConnectionToApp`, `connectionreset` or "No accounts configured" in the terminal | restart the 1Password app; on Windows keep it in the notification area |
 

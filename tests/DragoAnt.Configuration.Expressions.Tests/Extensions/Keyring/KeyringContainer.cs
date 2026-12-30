@@ -63,11 +63,36 @@ internal sealed class KeyringContainer : IAsyncDisposable
     public Task<Reply> SecretTool(string[] arguments, CancellationToken cancellation) =>
         Run("""secret-tool "$@" """, arguments, cancellation);
 
-    private async Task<Reply> Run(string script, string[] arguments, CancellationToken cancellation)
+    /// <summary>Calls the tool for a German user as on a server: without the address of a D-Bus session.</summary>
+    public Task<Reply> SecretToolWithoutSession(string[] arguments, string locale, CancellationToken cancellation) =>
+        RunInGerman("""secret-tool "$@" """, arguments, locale, cancellation);
+
+    /// <summary>The same with the address of a D-Bus session that has ended.</summary>
+    public Task<Reply> SecretToolAfterSession(string[] arguments, string locale, CancellationToken cancellation) =>
+        RunInGerman("""DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/none secret-tool "$@" """, arguments, locale, cancellation);
+
+    /// <summary>The same in a D-Bus session that knows no service.</summary>
+    public Task<Reply> SecretToolWithoutService(string[] arguments, string locale, CancellationToken cancellation) => RunInGerman(
+        """
+        cat > /tmp/empty.conf <<END
+        <busconfig><type>session</type><listen>unix:tmpdir=/tmp</listen>
+        <policy context="default"><allow send_destination="*"/><allow own="*"/></policy></busconfig>
+        END
+        dbus-run-session --config-file=/tmp/empty.conf -- secret-tool "$@"
+        """,
+        arguments,
+        locale,
+        cancellation);
+
+    private Task<Reply> RunInGerman(string script, string[] arguments, string locale, CancellationToken cancellation) =>
+        RunAlone($"export LANG=de_DE.UTF-8 LC_ALL=\"$1\"\nshift\n{script}", [locale, .. arguments], cancellation);
+
+    private Task<Reply> Run(string script, string[] arguments, CancellationToken cancellation) =>
+        RunAlone($"export DBUS_SESSION_BUS_ADDRESS=\"$(cat /tmp/bus)\"\n{script}", arguments, cancellation);
+
+    private async Task<Reply> RunAlone(string script, string[] arguments, CancellationToken cancellation)
     {
-        var result = await _container.ExecAsync(
-            ["sh", "-c", $"export DBUS_SESSION_BUS_ADDRESS=\"$(cat /tmp/bus)\"\n{script}", "sh", .. arguments],
-            cancellation);
+        var result = await _container.ExecAsync(["sh", "-c", script.Replace("\r\n", "\n"), "sh", .. arguments], cancellation);
         return new((int)result.ExitCode!.Value, result.Stdout, result.Stderr);
     }
 }

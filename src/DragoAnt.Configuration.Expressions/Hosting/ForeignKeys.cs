@@ -45,17 +45,23 @@ internal sealed class ForeignKeys
         !key.Contains(':', StringComparison.Ordinal)
         && (provider is ChainedConfigurationProvider || (provider is IConfigurationProvider source && IsWholeEnvironment(source)));
 
-    // The package has no reference to the package of this provider. Only its text tells the prefix without a private member.
     private static bool IsWholeEnvironment(IConfigurationProvider provider)
     {
         for (var type = provider.GetType(); type is not null; type = type.BaseType)
         {
             if (type.FullName == EnvironmentProvider)
-                return !$"{provider}".Contains(" Prefix: '", StringComparison.Ordinal);
+                return TellsItsPrefix(type) && !HasPrefix($"{provider}");
         }
 
         return false;
     }
+
+    // Before version 6 the text never has the prefix. Then no key is foreign, because a key with a prefix must be replaced.
+    private static bool TellsItsPrefix(Type type) => type.Assembly.GetName().Version is { Major: >= 6 };
+
+    // Only the text tells the prefix without a private member or a package reference, and it can also have an empty one.
+    private static bool HasPrefix(string text) =>
+        text.Contains(" Prefix: '", StringComparison.Ordinal) && !text.EndsWith(" Prefix: ''", StringComparison.Ordinal);
 
     private IEnumerable<IConfigurationProvider> SourcesOf(IEnumerable<IConfigurationProvider> providers)
     {

@@ -45,7 +45,7 @@ public sealed partial class ExpressionOptions
     /// <remarks>
     /// A failure is kept for the same time, then the next read tries again, and a value that comes after the time is not used. An extension
     /// can have its own time. <see cref="Timeout.InfiniteTimeSpan"/> has no limit, for a function that waits for a person. Any other time
-    /// of zero, less, or 25 days and more throws: <see href="https://dragoant.github.io/Configuration/functions/#timeout"/>
+    /// of zero, less, or more than 24 days and 20 hours throws: <see href="https://dragoant.github.io/Configuration/functions/#timeout"/>
     /// </remarks>
     /// <example><code>o.FunctionTimeout = TimeSpan.FromMinutes(1);</code></example>
     public TimeSpan FunctionTimeout { get; set => field = CheckTimeout(value); } = DefaultTimeout;
@@ -99,7 +99,7 @@ public sealed partial class ExpressionOptions
     /// <summary>Allows variables that no expression uses and nobody declared; false by default, so each of them is an error.</summary>
     /// <remarks>
     /// Set it when several applications share one <c>secrets.json</c>. An unknown key directly in the section of the package stays an error:
-    /// <see href="https://dragoant.github.io/Configuration/syntax/#check-of-the-names"/>
+    /// <see href="https://dragoant.github.io/Configuration/variables/#check-of-the-names"/>
     /// </remarks>
     /// <example><code>o.AllowUnusedVars = true;</code></example>
     public bool AllowUnusedVars { get; set; }
@@ -108,7 +108,7 @@ public sealed partial class ExpressionOptions
     /// <remarks>
     /// It has the variables, the presets, the choice of a preset and the branch. A name with <c>:</c> is a section inside of another one.
     /// A name that is set here wins over the name of an extension. An empty name, or a name with an empty part, throws:
-    /// <see href="https://dragoant.github.io/Configuration/syntax/#the-section-of-the-package"/>
+    /// <see href="https://dragoant.github.io/Configuration/variables/#the-section-of-the-package"/>
     /// </remarks>
     /// <example><code>o.SectionName = "ContosoExpressions";</code></example>
     public string SectionName
@@ -395,7 +395,7 @@ public sealed partial class ExpressionOptions
     /// The value is in the section <c>Vars</c> of the package. The default counts when no source has the variable, also for <c>~{var(...)}</c>.
     /// The description is shown when the value is missing. A name with <c>:</c> is allowed, <see cref="WithSchema"/> does not change it,
     /// and a second declaration of the same name is an error:
-    /// <see href="https://dragoant.github.io/Configuration/syntax/#declare-a-variable"/>
+    /// <see href="https://dragoant.github.io/Configuration/variables/#declare-a-variable"/>
     /// </remarks>
     /// <example><code>o.AddVar("Db:Host", "the server of the database", "localhost");</code></example>
     public ExpressionOptions AddVar(string name, string description, string? defaultValue = null)

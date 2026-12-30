@@ -25,8 +25,7 @@ The text after `~{` is not a valid expression. **Fix:** correct it at the positi
 
 ### unknown-function
 
-No function has this name. **Fix:** add the extension or `o.AddFunc`, or correct the name. Inside `WithSchema("co", ...)` the name is `co:name`. When the error says that the presets are off, the value has `~{preset}`: call `o.UsePresets()`.
-
+No function has this name. **Fix:** add the extension or `o.AddFunc`, or correct the name. Inside `WithSchema("co", ...)` the name is `co:name`.
 ### unknown-format
 
 No format has the name at this position. **Fix:** use one that the error lists, or add it with `o.AddFormat`. When the error says `is switched off`, the code has `o.UseTextFormats = false` or `o.UseEscapeFormats = false`: use another format or add your own with this name. Ask before you remove the switch.
@@ -37,7 +36,7 @@ The function takes another number of arguments. **Fix:** change them. An argumen
 
 ### no-value
 
-The function ran and there is nothing: a missing variable, file or entry, or no branch. **Fix:** add the value where the function reads it, or write `??` with a fallback. A missing value inside an argument needs its own `??` there. For `~{keyring-user(name)}` the error has the command that stores the entry: give it to the user, because it asks for the password. For `~{branch}` and `~{ticket}` it names the key `ConfigurationExpressions:GitBranch` and the reason, such as a detached `HEAD`.
+The function ran and there is nothing: a missing variable, file or entry, or no branch. **Fix:** add the value where the function reads it, or write `??` with a fallback. A missing value inside an argument needs its own `??` there. For `~{keyring-user(name)}` the error has the command that stores the entry: give it to the user, because it asks for the password. For `~{branch}` and `~{ticket}` it names the key `ConfigurationExpressions:GitBranch` and the reason, such as a detached `HEAD`. For `~{preset}` it names the key that chooses the preset.
 
 ### key-not-set
 
@@ -45,7 +44,7 @@ The function ran and there is nothing: a missing variable, file or entry, or no 
 
 ### unused-variable
 
-A variable in `ConfigurationExpressions:Vars` is set, but no expression in any source or preset uses it, and no code declares it. **Fix:** when the error says `Did you mean`, correct the name in the file after `Source:`. When code reads the variable, declare it with `o.AddVar(name, description)`. When nothing uses it, remove the line. Ask before you set `o.AllowUnusedVars = true`: it is for applications that share one `secrets.json`.
+A variable in `ConfigurationExpressions:Vars` is set, but no expression in any source or preset uses it, and no code declares it. **Fix:** when the error says `Did you mean`, correct the name in the file after `Source:`. When code reads the variable, also with `ctx.ReadVariable`, declare it with `o.AddVar(name, description)`: the check sees such a read only when the function runs, and a plain value over the expression stops that. When nothing uses it, remove the line. Ask before you set `o.AllowUnusedVars = true`: it is for applications that share one `secrets.json`.
 
 ### unknown-setting
 
@@ -83,7 +82,7 @@ An extension says what is wrong and how to correct it. **Fix:** do what the text
 
 ### store-unavailable
 
-This machine cannot use the store at all: a tool such as `op`, `docker`, `kubectl` or `secret-tool` is not installed, the system has no keyring, or nobody is logged in to Azure. `??` does not replace it, unless the extension has `FallbackOnFailure = true`. **Fix:** do what the text after `Fix:` says, then restart the terminal and the IDE. A login is for the user. Your own function throws it with `ctx.Unavailable(problem, fix)`.
+This machine cannot use the store at all: a tool such as `op`, `docker`, `kubectl` or `secret-tool` is not installed, the system has no keyring, no keyring service runs on Linux, there is no Vault token, or nobody is logged in to Azure. `??` does not replace it, unless the extension has `FallbackOnFailure = true`. **Fix:** do what the text after `Fix:` says, then restart the terminal and the IDE. A login is for the user. Your own function throws it with `ctx.Unavailable(problem, fix)`.
 
 ### no-login
 
@@ -121,7 +120,7 @@ A relative path, the git repository or a started command needs the folder of the
 
 ### presets-off
 
-A source has `ConfigurationExpressions:Preset` or `ConfigurationExpressions:Presets`, but the code does not call `o.UsePresets()`, or `UsePresets(key)` takes the name from another key. **Fix:** call `o.UsePresets()` where the application adds the expressions, or write the name into the key that the error names. Remove the key when nobody needs presets.
+A source has `ConfigurationExpressions:Preset` or `ConfigurationExpressions:Presets`, but the code does not call `o.UsePresets()`, or `UsePresets(key)` takes the name from another key. A value with `~{preset}` but no `o.UsePresets()` has this error too. **Fix:** call `o.UsePresets()` where the application adds the expressions, or write the name into the key that the error names. Remove the key when nobody needs presets.
 
 ### unknown-preset
 
@@ -207,7 +206,7 @@ A fallback and its function take a different number of arguments. **Fix:** give 
 
 ### bad-timeout
 
-`FunctionTimeout` is zero, negative or longer than 24 days. **Fix:** set a time like `TimeSpan.FromSeconds(30)`, or `Timeout.InfiniteTimeSpan` for a function that waits for a person.
+`FunctionTimeout` is zero, negative or longer than 24 days and 20 hours. **Fix:** set a time like `TimeSpan.FromSeconds(30)`, or `Timeout.InfiniteTimeSpan` for a function that waits for a person.
 
 ### ticket-settings
 

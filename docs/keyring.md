@@ -127,15 +127,16 @@ On Windows an entry is found by its name, `contoso`. When that entry has another
 | the entry of the keyring has no login | run the command in the error, see [No login](errors.md#no-login) |
 | the keyring has entries with different logins (Linux) | keep one of them, see [Several logins](errors.md#several-logins) |
 | the keyring is locked (Linux) | unlock it with Passwords and Keys (seahorse), or log in to the desktop again |
-| the keyring did not give the entry (Linux) | run `secret-tool lookup service <name>` in a terminal, for two arguments with `username <user>` after it: it prints the reason, or the password |
+| the keyring did not give the entry (Linux) | run `secret-tool lookup service NAME` in a terminal, for two arguments with `username LOGIN` after it: it prints the reason, or the password |
 | the command 'secret-tool' is not found (Linux) | install the package from the table above |
+| no keyring service runs in this session (Linux) | run the application in a desktop session with a keyring, or use another function there, such as [`file` or `env`](environment.md) |
 | the keychain did not give the entry (macOS) | run `security unlock-keychain`, and allow the access |
 | Windows did not give the entry | look for it under Windows Credentials, Generic Credentials, as the user who runs the application |
 | the entry has no text that can be read (Windows), the entry is not text in UTF-8 (macOS) | store the password again as text |
 | this system has no keyring that can be read | use another function there, such as [`file` or `env`](environment.md) |
 | this logon session has no Windows credentials | run the application in the session of a user, not over a network logon |
 
-A missing `secret-tool`, a system without a keyring and a session without credentials have the id `store-unavailable`, so a program can tell them from a locked keyring. See [Store unavailable](errors.md#store-unavailable).
+A missing `secret-tool`, a system without a keyring, a Linux session without a keyring service, as on a server, and a Windows session without credentials have the id `store-unavailable`, so a program can tell them from a locked keyring. See [Store unavailable](errors.md#store-unavailable).
 
 ## Containers and CI
 

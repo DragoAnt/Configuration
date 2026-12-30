@@ -252,6 +252,22 @@ public sealed class ForeignKeyTests
         _log.Entries.Should().Contain(entry => entry.Id == 8 && entry.Text.Contains($"{prefix}DB"));
     }
 
+    [Theory]
+    [InlineData("", false)]
+    [InlineData(" Prefix: ''", false)]
+    [InlineData(" Prefix: 'APP_'", true)]
+    public void The_text_of_the_provider_tells_if_it_has_a_prefix(string end, bool isChecked)
+    {
+        var builder = new ConfigurationBuilder();
+        builder.Add(new FakeEnvironment((Message, "~{none}")) { Text = $"EnvironmentVariablesConfigurationProvider{end}" });
+        var root = Build(builder);
+
+        if (isChecked)
+            Fail(root).Keys.Should().Equal(Message);
+        else
+            root.VerifyExpressions();
+    }
+
     private static ExpressionException Fail(IConfiguration configuration)
     {
         var verify = configuration.VerifyExpressions;

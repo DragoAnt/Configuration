@@ -65,7 +65,7 @@ Two functions, two formats or two fallbacks have the same name. The error lists 
 
 **For a standard format,** such as `slug`, the error says `'slug' is used by TextFormats`. Give your format another name, or remove the group with the switch in the error: `o.UseTextFormats = false` or `o.UseEscapeFormats = false`. See [Switch the standard formats off](formats.md#switch-the-standard-formats-off).
 
-**For a variable,** keep one `o.AddVar`. A schema and `Rename` do not change the name of a variable. See [Declare a variable](syntax.md#declare-a-variable).
+**For a variable,** keep one `o.AddVar`. A schema and `Rename` do not change the name of a variable. See [Declare a variable](variables.md#declare-a-variable).
 
 ## Fallback unknown
 
@@ -113,7 +113,7 @@ The name of a variable in `o.AddVar` is a configuration key, so `Db:Host` and `D
 
 ## Bad timeout
 
-`FunctionTimeout` is zero, less than zero, or more than 24 days. The type of this exception is `ArgumentOutOfRangeException`.
+`FunctionTimeout` is zero, less than zero, or more than 24 days and 20 hours. The type of this exception is `ArgumentOutOfRangeException`.
 
 **Fix:** set a time such as `TimeSpan.FromSeconds(30)`. For a function that waits for a person, set `Timeout.InfiniteTimeSpan`, which has no limit.
 
@@ -131,7 +131,7 @@ The name of a variable in `o.AddVar` is a configuration key, so `Db:Host` and `D
 
 `The extensions choose different sections for the package: 'ContosoExpressions' by Contoso, 'RetailExpressions' by Retail.`
 
-Two extensions choose different names for the [section of the package](syntax.md#the-section-of-the-package). Nothing of the call was added.
+Two extensions choose different names for the [section of the package](variables.md#the-section-of-the-package). Nothing of the call was added.
 
 **Fix:** set `o.SectionName` in the application. It wins over the extensions.
 
@@ -221,11 +221,11 @@ The key that chooses the [preset](presets.md) has the same error.
 
 `ConfigurationExpressions:Preset: the presets are off, so this key has no effect.`
 
-A settings file has `ConfigurationExpressions:Preset` or `ConfigurationExpressions:Presets`, but the code does not call `o.UsePresets()`. So nobody reads the key.
+A settings file has `ConfigurationExpressions:Preset` or `ConfigurationExpressions:Presets`, but the code does not call `o.UsePresets()`. So nobody reads the key. A value with `~{preset}` has the same id, with the text `the expression at position 0 reads the name of the preset, but the presets are off`.
 
 **Fix:** call [`o.UsePresets()`](presets.md) where the application adds the expressions.
 
-**Or:** remove the key.
+**Or:** remove the key or the expression.
 
 A second text is `the key Contoso:Stage chooses the preset, so this key has no effect`: the code calls `o.UsePresets("Contoso:Stage")`. Write the name of the preset into that key and remove this one, or call `o.UsePresets()` without a key.
 
@@ -305,8 +305,9 @@ This machine cannot use the store at all. The built-in extensions have this erro
 
 | Extension | Case |
 | --- | --- |
-| [Keyring](keyring.md) | the system has no keyring, `secret-tool` is not installed (Linux), or the logon session has no Windows credentials, as over a network logon |
+| [Keyring](keyring.md) | the system has no keyring, `secret-tool` is not installed or no keyring service runs, as on a server (Linux), or the logon session has no Windows credentials, as over a network logon |
 | [1Password](1password.md), [Docker](docker.md), [Kubernetes](kubernetes.md) | `op`, `docker` or `kubectl` is not installed or not in `PATH` |
+| [Vault](vault.md) | there is no token: `VAULT_TOKEN` is not set, and nobody ran `vault login` |
 | [Azure](azure.md) | nobody is logged in |
 
 `??` replaces this error only with `FallbackOnFailure`. A [fallback in code](functions.md#fallbacks) replaces it always.
@@ -387,7 +388,7 @@ No function has the name at this position. The name is not shown.
 
 **Fix:** correct the name. A function in a schema needs its schema.
 
-**Or:** add the function with `o.AddFunc` or add its extension. For `~{preset}` the error says `the presets are off`: call [`o.UsePresets()`](presets.md). When the text is not an expression, write `~{{` for `~{`.
+**Or:** add the function with `o.AddFunc` or add its extension. When the text is not an expression, write `~{{` for `~{`.
 
 ## Unknown format
 
@@ -451,7 +452,9 @@ An error for an inner expression names the inner one. Give it its own `??`.
 
 For `~{branch}` and `~{ticket}` the error names the key `ConfigurationExpressions:GitBranch` and the reason: there is no git repository, `HEAD` is detached, or the branch has no ticket. For a ticket that is in the branch, set [`TicketStyles` or `TicketProjects`](git.md#ticket).
 
-For `~{keyring-user(my-db)}` the error has the command that stores the entry. It never shows the name of the entry.
+For `~{preset}` the error names the key that chooses the [preset](presets.md), because none is chosen.
+
+For `~{keyring-user(my-db)}` the error has the command that stores the entry, with `NAME` for the name of the entry. The expression in the error shows this name as you wrote it, but never a quoted or computed one.
 
 A key that `config` or `var` does not find is another error, [Key not set](#key-not-set).
 
@@ -461,7 +464,7 @@ A key that `config` or `var` does not find is another error, [Key not set](#key-
 
 `config` or `var` reads a key that no source has. Often the name has a typo. So this error has its own id, and nobody takes it for a secret that is missing in a store.
 
-**Fix:** correct the name, or add the key to a configuration source: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`. With another [section name](syntax.md#the-section-of-the-package) the error shows that one. When the code [declares the variable](syntax.md#declare-a-variable), the error also shows its description.
+**Fix:** correct the name, or add the key to a configuration source: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`. With another [section name](variables.md#the-section-of-the-package) the error shows that one. When the code [declares the variable](variables.md#declare-a-variable), the error also shows its description.
 
 **Or:** add a fallback: `~{var(Domain) ?? localhost}`.
 
@@ -475,7 +478,7 @@ The file sets a variable, but no expression uses it and no code declares it. Oft
 
 **Fix:** correct the name, or remove the line. **Source** has the file.
 
-**Or:** when your code reads the variable, declare it with [`o.AddVar`](syntax.md#declare-a-variable). When several applications share one `secrets.json`, set [`o.AllowUnusedVars = true`](syntax.md#check-of-the-names).
+**Or:** when your code reads the variable, declare it with [`o.AddVar`](variables.md#declare-a-variable). Do this also for a read with [`ctx.ReadVariable`](functions.md#context): the check sees it only when the function runs, and the function does not run when a plain value is over its expression. When several applications share one `secrets.json`, set [`o.AllowUnusedVars = true`](variables.md#check-of-the-names).
 
 ## Unknown setting
 
@@ -493,7 +496,7 @@ A key directly in the section of the package is wrong. The package knows `Vars`,
 
 **Fix:** write the name of a key in the section `ConfigurationExpressions:Vars`: `~{var(Domain)}` reads `ConfigurationExpressions:Vars:Domain`.
 
-**Or:** when an expression gives the name, find out why its result is empty. See [Variables](syntax.md#variables).
+**Or:** when an expression gives the name, find out why its result is empty. See [Variables](variables.md).
 
 ## Function failed
 

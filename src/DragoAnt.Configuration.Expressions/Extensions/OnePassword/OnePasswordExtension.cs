@@ -35,7 +35,7 @@ public sealed class OnePasswordExtension : ExpressionExtension<ExpressionContext
         string[] account = string.IsNullOrWhiteSpace(Account) ? [] : ["--account", Account];
         return Run(context, ["read", "--no-newline", reference, .. account]) ?? throw context.Fail(
             "1Password did not give the value.",
-            $"""run op read "<reference>"{(account.Length == 0 ? "" : " --account <account>")} in a terminal: """
+            $"""run op read "REFERENCE"{(account.Length == 0 ? "" : " --account ACCOUNT")} in a terminal: """
             + "it prints the reason, or the value when it works.");
     }
 

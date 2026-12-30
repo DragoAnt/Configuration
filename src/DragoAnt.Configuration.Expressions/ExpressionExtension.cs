@@ -19,7 +19,7 @@ public abstract class ExpressionExtension
     /// <remarks>
     /// After a timeout the other functions of the extension are not called for the same time, and a value that comes later is not used.
     /// <see cref="Timeout.InfiniteTimeSpan"/> has no limit, for a function that waits for a person. Any other time of zero, less, or
-    /// 25 days and more throws: <see href="https://dragoant.github.io/Configuration/functions/#timeout"/>
+    /// more than 24 days and 20 hours throws: <see href="https://dragoant.github.io/Configuration/functions/#timeout"/>
     /// </remarks>
     /// <example><code>o.AddExtension&lt;GitExtension&gt;(git => git.FunctionTimeout = TimeSpan.FromMinutes(1));</code></example>
     public TimeSpan? FunctionTimeout

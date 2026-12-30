@@ -88,7 +88,7 @@ public sealed class OnePasswordExtensionTests : IDisposable
         _reply = new(1, Secret, $"[ERROR] {Secret}");
 
         _reader.Fail(text).Should().Contain("failed: 1Password did not give the value.")
-            .And.Contain("""Fix: run op read "<reference>" in a terminal""");
+            .And.Contain("""Fix: run op read "REFERENCE" in a terminal""");
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class OnePasswordExtensionTests : IDisposable
         _reply = new(1);
 
         _reader.Fail($"~{{1pass({Reference})}}", op => op.Account = Secret).Should()
-            .Contain("""run op read "<reference>" --account <account> in a terminal""");
+            .Contain("""run op read "REFERENCE" --account ACCOUNT in a terminal""");
     }
 
     [Fact]
