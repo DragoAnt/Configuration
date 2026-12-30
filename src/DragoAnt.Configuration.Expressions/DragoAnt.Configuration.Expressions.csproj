@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <None Include="../../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
+    <None Include="../../skills/dragoant-configuration-expressions/**" Pack="true" PackagePath="skills/dragoant-configuration-expressions/" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

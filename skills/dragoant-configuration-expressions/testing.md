@@ -1,0 +1,127 @@
+# Testing
+
+A test must not ask a real store, and it must not depend on the branch of the developer. Three ways, from the simplest one:
+
+| You test | Do |
+| --- | --- |
+| an application with its settings | override the keys with plain values |
+| your own function or company package | build a small configuration with `ExpressionMode.Expand` |
+| the settings files | replace the functions with fakes and call `VerifyExpressions()` |
+
+## Override a key with a plain value
+
+A plain value in a later source wins, and the function never runs:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var runs = 0;
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Main", "Password=~{password}")])
+    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("password", ctx => $"{++runs}"))
+    .AddInMemoryCollection([new("Main", "Password=test")])
+    .Build();
+
+Console.WriteLine(configuration["Main"]);
+// Password=test
+Console.WriteLine(runs);
+// 0
+```
+
+The same with `WebApplicationFactory`:
+
+<!-- no-run: needs a web host and a test runner -->
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Xunit;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.AddConfigurationExpressions(o => o.AddExtension<OnePasswordExtension>());
+
+var app = builder.Build();
+app.MapGet("/health", () => "ok");
+app.Run();
+
+public sealed class ApplicationTests
+{
+    [Fact]
+    public async Task The_application_starts_without_1Password()
+    {
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
+            web.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(
+                [new("ConnectionStrings:Main", "Server=localhost;Database=test")])));
+        using var client = factory.CreateClient();
+
+        Assert.Equal("ok", await client.GetStringAsync("/health", TestContext.Current.CancellationToken));
+    }
+}
+```
+
+- Override every key that has an expression with a store. A key that you forget runs its function at the start.
+- The override must be plain. An expression in a later source is the error `later-source`.
+- With `Host.CreateDefaultBuilder` or a plain `ConfigurationBuilder`, a key that `config(...)` reads cannot be overridden later: it is the error `later-override` at the check. Override the key that has the expression instead.
+
+## Test your own function
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+static string? Read(string value) => new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Key", value)])
+    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("ticket", (ctx, branch) =>
+        branch.StartsWith("feature/", StringComparison.Ordinal) ? branch["feature/".Length..] : null))
+    .Build()["Key"];
+
+Console.WriteLine(Read("~{ticket(feature/abc-50)}"));
+// abc-50
+Console.WriteLine(Read("~{ticket(main) ?? dev}"));
+// dev
+```
+
+- Build a new configuration for each test: a result is kept as long as the configuration lives. Two configurations share nothing.
+- Test no value and the failure too. Catch `ExpressionException` and compare `Keys` or a part of `Message`.
+- For a function that uses the branch, do not set `DA_EXPRESSIONS_GIT_BRANCH` in tests that run in parallel: it belongs to the whole process. Put the logic into a method that takes the branch as text, and test that method.
+
+## Check the settings files
+
+This finds a wrong name, a wrong number of arguments and a syntax error, without a store:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+// Only for this example: a test reads the real file of the project.
+File.WriteAllText("appsettings.json", """
+    {
+      "Main": "Server=db;Password=~{1pass(op://dev/retail/password) | conn}",
+      "Cache": "~{env(CACHE)}",
+      "Mail": "~{evn(MAIL)}"
+    }
+    """);
+
+var configuration = new ConfigurationBuilder()
+    .SetBasePath(Directory.GetCurrentDirectory())
+    .AddJsonFile("appsettings.json")
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .AddFunc(OnePasswordExtension.Names.OnePass, (ctx, reference) => "fake")
+        .AddFunc(EnvironmentExtension.Names.Env, (ctx, name) => "fake"))
+    .Build();
+
+try
+{
+    configuration.VerifyExpressions();
+    Console.WriteLine("all correct");
+}
+catch (ExpressionException error)
+{
+    Console.WriteLine(string.Join(", ", error.Keys));
+    // Mail
+}
+```
+
+Do not add the real extension next to a fake with the same name: that is the error `name-conflict`.
+
+To check that no expression reaches production, load the files of production and use `ExpressionMode.Verify`: then every expression that no later value overrides is an error.
