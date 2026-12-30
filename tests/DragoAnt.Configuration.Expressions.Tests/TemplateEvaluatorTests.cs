@@ -111,7 +111,7 @@ public sealed class TemplateEvaluatorTests
     [InlineData("ab~{x9 ?? c}", 2)]
     [InlineData("~{f(~{x9})}", 4)]
     [InlineData("~{none ?? ~{x9}}", 10)]
-    [InlineData("a~{f(b) | x9}", 1)]
+    [InlineData("a~{f(b) | x9}", 10)]
     [InlineData("~{x9", 0)]
     [InlineData("a~{f('x9)}", 1)]
     public void Unknown_or_wrong_text_shows_only_its_position(string text, int position)
@@ -126,7 +126,7 @@ public sealed class TemplateEvaluatorTests
     [Theory]
     [InlineData("~{stand ?? ~{tikcet}}", "position 11")]
     [InlineData("~{stand}~{tikcet}", "position 8")]
-    [InlineData("~{stand ?? ~{stand | tikcet}}", "position 11")]
+    [InlineData("~{stand ?? ~{stand | tikcet}}", "position 21")]
     [InlineData("~{stand ?? ~{none ?? ~{f(~{tikcet})}}}", "position 25")]
     [InlineData("~{stand ?? ~{join(a)}}", "takes 2")]
     [InlineData("~{f(~{stand}) ?? ~{join(tikcet, ~{none(a)})}}", "takes 0")]
@@ -160,7 +160,7 @@ public sealed class TemplateEvaluatorTests
     [InlineData("~{none ?? a;b | conn}", "\"a;b\"")]
     [InlineData("~{f(a;b) | conn}", "\"<a;b>\"")]
     [InlineData("~{f(~{none ?? a/b | url})}", "<a%2Fb>")]
-    public void The_format_runs_last(string text, string expected) => _host.Evaluate(text).Should().Be(expected);
+    public void A_format_runs_after_the_fallback(string text, string expected) => _host.Evaluate(text).Should().Be(expected);
 
     [Fact]
     public void An_exception_of_a_format_shows_only_its_type()

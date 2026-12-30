@@ -15,7 +15,7 @@ internal sealed record ExpressionPart(
     string Name,
     IReadOnlyList<Argument> Arguments,
     Argument? Fallback,
-    string? Format,
+    IReadOnlyList<FormatName> Formats,
     int Position,
     int Length) : TemplatePart
 {
@@ -26,8 +26,8 @@ internal sealed record ExpressionPart(
             text.Append('(').AppendJoin(", ", Arguments.Select(argument => Mask(argument, prefix))).Append(')');
         if (Fallback is not null)
             text.Append(" ?? ***");
-        if (Format is not null)
-            text.Append(" | ").Append(Format);
+        foreach (var format in Formats)
+            text.Append(" | ").Append(format.Name);
         return text.Append('}').ToString();
     }
 
@@ -42,3 +42,5 @@ internal sealed record ExpressionPart(
 }
 
 internal sealed record Argument(Template Value, bool IsQuoted);
+
+internal sealed record FormatName(string Name, int Position);

@@ -29,7 +29,8 @@ The engine is in `src/DragoAnt.Configuration.Expressions`.
 | to see how a function is called, with its time limit and its fallback | `Evaluation/FunctionCaller.cs` |
 | to see how long a result is kept | `Evaluation/ResultCache.cs` |
 | to change or add an error | `Errors.cs`, and its section in `docs/errors.md` |
-| to change the registration of names, or a built-in format | `Registration/FunctionRegistry.cs` |
+| to change the registration of names | `Registration/FunctionRegistry.cs` |
+| to change a built-in format | `Registration/BuiltInFormats.cs`, `FormatTests.cs` |
 | to see how the provider answers a read | `Provider/ExpressionConfigurationProvider.cs` |
 | to change the check at the start of the host | `Hosting/ExpressionVerifier.cs` |
 | to change an extension | `Extensions/<Name>/`, with its tests in the same folder of the test project |

@@ -37,15 +37,51 @@ Without the format the password was cut, and a part of it changed a setting of t
 | `json` | JSON inside a value, between the quotes |
 | `url` | a part of an address |
 | `lower`, `upper` | a name that needs small or capital letters, such as a database name with a [ticket](git.md#ticket) |
+| `slug` | a name in DNS or Kubernetes: only `a` to `z`, digits and single `-`, at most 63 characters |
+| `base64` | the value of a Kubernetes secret, made from a text |
+| `unbase64` | the text in the value of a Kubernetes secret |
+| `trim` | a value with white space at its ends, such as the text of a file |
 
 ```text
 Server=db;Password=~{env(DB_PWD) | conn}
 {"pwd":"~{env(DB_PWD) | json}"}
 amqp://app:~{env(DB_PWD) | url}@mq
 retail-~{ticket | lower}
+https://~{branch | slug}.contoso.example
 ```
 
-`lower` and `upper` give the same result on every machine. They do not make a value safe for the text around it.
+`lower`, `upper` and `slug` give the same result on every machine. `lower`, `upper`, `trim` and `unbase64` do not make a value safe for the text around it.
+
+Several formats run from left to right, each on the result of the one before:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection(
+    [
+        new("Host", "~{branch | slug}.contoso.example"),
+        new("Secret", "~{password | trim | base64}"),
+        new("Main", "Server=db;Password=~{encoded | unbase64 | conn}"),
+    ])
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .AddFunc("branch", _ => "feature/ABC-50 New API")
+        .AddFunc("password", _ => " ab;cd\n")
+        .AddFunc("encoded", _ => "YWI7Y2Q="))
+    .Build();
+
+Console.WriteLine(configuration["Host"]);
+// feature-abc-50-new-api.contoso.example
+Console.WriteLine(configuration["Secret"]);
+// YWI7Y2Q=
+Console.WriteLine(configuration["Main"]);
+// Server=db;Password="ab;cd"
+```
+
+- `slug` puts one `-` in place of all other characters in a row, also of `é`. Text next to the expression is not counted in the 63 characters. Two values can give the same slug.
+- `slug` of a value without an ASCII letter or digit is an [error](errors.md#format-failed). An empty name would point to something else, such as `retail-` for every such branch.
+- `unbase64` needs correct base64 of a UTF-8 text, or it is an [error](errors.md#format-failed) that does not show the value.
 
 What happens to three passwords:
 
@@ -80,8 +116,9 @@ Console.WriteLine(new Uri(configuration["Right"]!).Host);
 
 ## Rules
 
-- The format runs last. It also changes a value from `??`: `~{env(DB_PWD) ?? a;b | conn}` gives `"a;b"`.
-- One expression has one format.
+- Formats run after the function and `??`. They also change a value from `??`: `~{env(DB_PWD) ?? a;b | conn}` gives `"a;b"`.
+- Without a value, or after a failure, no format runs.
+- One expression has at most 8 formats. Put `conn`, `json` or `url` last: `~{ticket | lower | conn}`.
 - Use a format also for a user name or a branch, when it can have special characters: `User ID=~{user | conn}`.
 - In a settings file, `json` is only for JSON inside a string. The file itself needs no format: the expression is replaced after the file is read.
 
@@ -112,7 +149,7 @@ For the second case write a function that gives the whole name, and use it as `D
 
 ## Your own format
 
-`AddFormat` adds one:
+For everything else, your own format is one line of `AddFormat`:
 
 ```csharp
 using System.Security;

@@ -1,8 +1,4 @@
-using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
 
 namespace DragoAnt.Configuration.Expressions.Registration;
 
@@ -32,14 +28,8 @@ internal sealed class FunctionRegistry
     private const string BuiltInOwner = "the package";
 
     private readonly Dictionary<string, FunctionEntry> _functions = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, (Func<string, string> Format, string Owner)> _formats = new(StringComparer.Ordinal)
-    {
-        ["conn"] = (ForConnectionString, BuiltInOwner),
-        ["json"] = (value => JsonEncodedText.Encode(value, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString(), BuiltInOwner),
-        ["url"] = (Uri.EscapeDataString, BuiltInOwner),
-        ["lower"] = (value => value.ToLowerInvariant(), BuiltInOwner),
-        ["upper"] = (value => value.ToUpperInvariant(), BuiltInOwner),
-    };
+    private readonly Dictionary<string, (Func<string, string> Format, string Owner)> _formats =
+        BuiltInFormats.All.ToDictionary(format => format.Key, format => (format.Value, BuiltInOwner), StringComparer.Ordinal);
     private readonly Dictionary<(Type, string?), ExpressionExtension> _extensions = [];
 
     private readonly List<FunctionEntry> _stagedFunctions = [];
@@ -116,14 +106,6 @@ internal sealed class FunctionRegistry
     }
 
     private static void Truncate<T>(List<T> list, int count) => list.RemoveRange(count, list.Count - count);
-
-    private static string ForConnectionString(string value)
-    {
-        const string keyword = "k";
-        var pair = new StringBuilder();
-        DbConnectionStringBuilder.AppendKeyValuePair(pair, keyword, value);
-        return pair.ToString(keyword.Length + 1, pair.Length - keyword.Length - 1);
-    }
 
     private void Commit()
     {

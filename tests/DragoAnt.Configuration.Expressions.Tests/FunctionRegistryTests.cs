@@ -188,6 +188,10 @@ public sealed class FunctionRegistryTests
     [InlineData("url")]
     [InlineData("lower")]
     [InlineData("upper")]
+    [InlineData("slug")]
+    [InlineData("base64")]
+    [InlineData("unbase64")]
+    [InlineData("trim")]
     public void A_built_in_format_cannot_be_added_again(string name)
     {
         var add = () => new ExpressionOptions().AddFormat(name, value => value);

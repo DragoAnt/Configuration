@@ -88,6 +88,11 @@ A value goes into the text as it is. A special character in it can break the tex
 - **In a string in JSON text:** `"~{env(DB_PWD) | json}"`. Without the format, a `"` in the password ends the string.
 - **In an address:** `amqp://app:~{env(DB_PWD) | url}@mq`. Without the format, the password `p@ss/w#1` moves the host.
 - **For small or capital letters:** `retail-~{ticket | lower}`, `~{ticket | upper}`. They make nothing safe.
+- **For a name in DNS or Kubernetes:** `~{branch | slug}` gives `feature-abc-50` for `feature/ABC-50`, at most 63 characters. A value without an ASCII letter or digit is an error.
+- **For the value of a Kubernetes secret:** `~{... | base64}` writes it, `~{... | unbase64}` reads it.
+- **For white space at the ends:** `~{file(db.txt) | trim}`.
+
+Up to 8 formats run from left to right, after `??`: `~{ticket | lower | conn}`. Put `conn`, `json` or `url` last. There is no format to replace text: add your own with `o.AddFormat("name", value => ...)`.
 
 `conn` is right only when the expression is the whole value of a pair: `Password=~{... | conn}`. It is wrong in `Database=retail-~{branch | conn}`, because it can put quotes in the middle of the value.
 

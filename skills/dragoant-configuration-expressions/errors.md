@@ -14,7 +14,7 @@ An error never shows a result, a quoted argument, a fallback, or the message of 
 
 ### syntax
 
-The text after `~{` is not a valid expression. **Fix:** correct it at the position. Quote an argument that has `,` `(` `)` `{` `}` `'` `|` or `??`. When the text is not an expression, write `~{{`.
+The text after `~{` is not a valid expression. **Fix:** correct it at the position. One expression has at most 8 formats. Quote an argument that has `,` `(` `)` `{` `}` `'` `|` or `??`. When the text is not an expression, write `~{{`.
 
 ### unknown-function
 
@@ -22,7 +22,7 @@ No function has this name. **Fix:** add the extension or `o.AddFunc`, or correct
 
 ### unknown-format
 
-No format has this name. **Fix:** use `conn`, `json`, `url`, `lower` or `upper`, or add it with `o.AddFormat`.
+No format has the name at this position. **Fix:** use `conn`, `json`, `url`, `lower`, `upper`, `slug`, `base64`, `unbase64` or `trim`, or add it with `o.AddFormat`.
 
 ### argument-count
 
@@ -60,7 +60,7 @@ An extension says what is wrong and how to correct it. **Fix:** do what the text
 
 ### format-failed
 
-A format of your own threw an exception. **Fix:** debug the format.
+The format that the error names cannot use the value: `slug` found no ASCII letter or digit, `unbase64` got no correct base64 of a UTF-8 text, `base64` got half of a character, or a format of your own threw an exception. `??` does not help, because formats run after it. **Fix:** correct the value where the function reads it, or debug your own format.
 
 ### timeout
 

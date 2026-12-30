@@ -3,6 +3,7 @@
 ## 0.1.0-beta.2
 
 - `~{ticket}` in the Git extension gives the id of the task in the branch, and the formats `lower` and `upper` change its letters. Your own function `ticket` next to `GitExtension`, or your own format with one of these names, is now a name conflict: rename or remove it.
+- An expression can have up to 8 formats, such as `~{ticket | lower | conn}`, and the new formats are `slug`, `base64`, `unbase64` and `trim`. Your own format with one of these four names is now a name conflict: rename or remove it.
 
 ## 0.1.0-beta.1
 

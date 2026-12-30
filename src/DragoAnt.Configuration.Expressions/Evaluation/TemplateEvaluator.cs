@@ -98,8 +98,8 @@ internal sealed class TemplateEvaluator(
             var function = FindFunction(part);
             if (function is null && part.Name != Names.Config)
                 throw Errors.UnknownFunction(origin.Key, origin.Source, part.Position);
-            if (part.Format is not null && FindFormat(part) is null)
-                throw Errors.UnknownFormat(origin.Key, origin.Source, part.Position);
+            if (part.Formats.FirstOrDefault(format => !IsKnown(format)) is { } unknown)
+                throw Errors.UnknownFormat(origin.Key, origin.Source, unknown.Position);
 
             var expected = function is null ? 1 : function.ArgumentCount;
             if (expected is { } count && count != part.Arguments.Count)
@@ -115,9 +115,6 @@ internal sealed class TemplateEvaluator(
     private FunctionEntry? FindFunction(ExpressionPart part) =>
         registry.TryGet(part.Name, out var function) ? function : null;
 
-    private Func<string, string>? FindFormat(ExpressionPart part) =>
-        part.Format is not null && registry.TryGetFormat(part.Format, out var format) ? format : null;
-
     private string Replace(ExpressionPart part, Origin origin)
     {
         var function = FindFunction(part);
@@ -129,9 +126,7 @@ internal sealed class TemplateEvaluator(
         if (time is { } callTime)
             log.CountCall(callTime);
 
-        var value = result.Value ?? ReplaceFallback(part, result, origin);
-        if (FindFormat(part) is { } format)
-            value = Format(format, value, part, origin);
+        var value = Format(result.Value ?? ReplaceFallback(part, result, origin), part, origin);
 
         Log(part, function, result, time, origin);
         return value;
@@ -203,15 +198,34 @@ internal sealed class TemplateEvaluator(
         return raw.Text is null ? null : Evaluate(key, raw, computingKey);
     }
 
-    private string Format(Func<string, string> format, string value, ExpressionPart part, Origin origin)
+    private string Format(string value, ExpressionPart part, Origin origin)
     {
+        // An own format can return null in spite of its type.
+        string? formatted = value;
+        foreach (var format in part.Formats)
+        {
+            if (formatted is null)
+                break;
+            formatted = Format(format.Name, formatted, part, origin);
+        }
+
+        return formatted ?? "";
+    }
+
+    private string? Format(string name, string value, ExpressionPart part, Origin origin)
+    {
+        registry.TryGetFormat(name, out var format);
         try
         {
-            return format(value);
+            return format!(value);
+        }
+        catch (ExpressionException error) when (error.Detail is { Anchor: Errors.FormatAnchor } detail)
+        {
+            throw Errors.FailedInContext(PlaceOf(part, origin), $" in its format '{name}'", detail);
         }
         catch (Exception error)
         {
-            throw Errors.FormatFailed(PlaceOf(part, origin), error.GetType().Name);
+            throw Errors.FormatFailed(PlaceOf(part, origin), name, error.GetType().Name);
         }
     }
 
@@ -223,8 +237,10 @@ internal sealed class TemplateEvaluator(
     // The text of an unknown name can be part of a real password.
     private bool IsKnown(ExpressionPart part) =>
         (part.Name == Names.Config || registry.TryGet(part.Name, out _))
-        && (part.Format is null || registry.TryGetFormat(part.Format, out _))
+        && part.Formats.All(IsKnown)
         && part.Arguments.SelectMany(argument => argument.Value.Parts).OfType<ExpressionPart>().All(IsKnown);
+
+    private bool IsKnown(FormatName format) => registry.TryGetFormat(format.Name, out _);
 
     /// <summary>The value that is evaluated; when an expression computed its key, the log shows the key of that expression.</summary>
     private readonly record struct Origin(string Key, RawValue Raw, char Prefix, string? ComputingKey)
