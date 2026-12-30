@@ -4,8 +4,16 @@ internal static class Names
 {
     public const string Directive = "prefix";
     public const string Config = "config";
+    public const string Var = "var";
 
-    private static readonly string[] Reserved = [Directive, Config, "var", "arg", "preset"];
+    private const string VarsSection = "Vars";
+
+    private static readonly string[] Reserved = [Directive, Config, Var, "arg", "preset"];
+
+    public static bool ReadsKey(string name) => name is Config or Var;
+
+    /// <summary>The key that config or var reads: var is the short form of config for the section Vars.</summary>
+    public static string KeyOf(string name, string argument) => name == Var ? $"{VarsSection}:{argument}" : argument;
 
     public static bool IsWordCharacter(char value) => char.IsAsciiLetterOrDigit(value) || value is '-' or '_';
 

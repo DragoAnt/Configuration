@@ -93,7 +93,7 @@ internal static class Errors
     public static ExpressionException LaterOverride(string key, string source) => InValue(
         key,
         source,
-        "an expression reads this key with config(), but a source added after the expressions also has a value for it.",
+        "an expression reads this key with config() or var(), but a source added after the expressions also has a value for it.",
         "add the source before the call of AddConfigurationExpressions, or call it again after the source.",
         "later-override");
 
@@ -167,7 +167,7 @@ internal static class Errors
     public static ExpressionException ChainTooLong(string key, string source, string firstKey, int limit) => InValue(
         key,
         source,
-        $"the chain of config() that starts at '{firstKey}' has more than {limit} keys.",
+        $"the chain of config() or var() that starts at '{firstKey}' has more than {limit} keys.",
         "write the value into a key that is nearer to the start of the chain.",
         "config-chain",
         isMistake: true);
@@ -197,6 +197,18 @@ internal static class Errors
         "has no value.",
         "set the value where the function reads it, or add a fallback with ??.",
         "no-value");
+
+    public static ExpressionException KeyNotSet(ErrorPlace place, string key) => InExpression(
+        place,
+        $"has no value: the key {key} is not set.",
+        $"add {key} to a configuration source, or add a fallback with ??.",
+        "no-value");
+
+    public static ExpressionException EmptyVariableName(ErrorPlace place) => InExpression(
+        place,
+        "has an empty name.",
+        "write the name of a key in the section Vars: ~{var(Domain)} reads Vars:Domain.",
+        "empty-variable-name");
 
     public static ExpressionException FunctionFailed(ErrorPlace place, string part, string exceptionType) => InExpression(
         place,

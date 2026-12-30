@@ -30,7 +30,11 @@ The function takes another number of arguments. **Fix:** change them. An argumen
 
 ### no-value
 
-The function ran and there is nothing: a missing variable, file or entry, or no branch. **Fix:** add the value where the function reads it, or write `??` with a fallback. A missing value inside an argument needs its own `??` there.
+The function ran and there is nothing: a missing variable, file or entry, or no branch. **Fix:** add the value where the function reads it, or write `??` with a fallback. A missing value inside an argument needs its own `??` there. For `config` and `var` the error names the key to add: `~{var(Domain)}` needs `Vars:Domain`.
+
+### empty-variable-name
+
+`~{var('')}` has no name, or the expression inside of `var` gave an empty text. `??` does not replace it. **Fix:** write the name of a key in the section `Vars`.
 
 ### not-local
 

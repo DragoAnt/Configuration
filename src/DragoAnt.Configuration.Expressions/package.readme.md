@@ -46,7 +46,8 @@ In a web application or a worker, call `builder.AddConfigurationExpressions(o =>
 | `~{vault(app/db, password)}` | Vault or OpenBao | `VaultExtension` |
 | `~{docker(contoso-db, 5432)}` | the host port of a container | `DockerExtension` |
 | `~{kube(namespace)}` | the current context of kubectl | `KubernetesExtension` |
-| `~{config(Vars:Domain)}` | another key | nothing |
+| `~{var(Domain)}` | the key `Vars:Domain`, a value for many settings | nothing |
+| `~{config(Section:Key)}` | another key | nothing |
 
 AWS and Azure are in their own packages: [DragoAnt.Configuration.Expressions.Aws](https://www.nuget.org/packages/DragoAnt.Configuration.Expressions.Aws) and [DragoAnt.Configuration.Expressions.Azure](https://www.nuget.org/packages/DragoAnt.Configuration.Expressions.Azure).
 

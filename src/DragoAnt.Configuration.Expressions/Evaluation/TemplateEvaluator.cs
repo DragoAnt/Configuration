@@ -6,7 +6,7 @@ namespace DragoAnt.Configuration.Expressions.Evaluation;
 
 internal sealed record EvaluationSettings(ExpressionMode Mode, string? EnvironmentName);
 
-/// <summary>A key that config() got from another expression; it can be a secret, so an error shows the other two.</summary>
+/// <summary>A key that config() or var() got from another expression; it can be a secret, so an error shows the other two.</summary>
 internal readonly record struct ComputedRead(string ComputedKey, string Key, string Expression);
 
 internal sealed class TemplateEvaluator(
@@ -96,7 +96,7 @@ internal sealed class TemplateEvaluator(
         foreach (var part in template.Parts.OfType<ExpressionPart>())
         {
             var function = FindFunction(part);
-            if (function is null && part.Name != Names.Config)
+            if (function is null && !Names.ReadsKey(part.Name))
                 throw Errors.UnknownFunction(origin.Key, origin.Source, part.Position);
             if (part.Format is not null && FindFormat(part) is null)
                 throw Errors.UnknownFormat(origin.Key, origin.Source, part.Position);
@@ -104,12 +104,20 @@ internal sealed class TemplateEvaluator(
             var expected = function is null ? 1 : function.ArgumentCount;
             if (expected is { } count && count != part.Arguments.Count)
                 throw Errors.ArgumentCount(PlaceOf(part, origin), count, part.Arguments.Count);
+            if (part.Arguments is [{ Value.Parts: [LiteralPart literal] }])
+                CheckVariableName(literal.Text, part, origin);
 
             foreach (var argument in part.Arguments)
                 Check(argument.Value, origin);
             if (part.Fallback is not null)
                 Check(part.Fallback.Value, origin);
         }
+    }
+
+    private void CheckVariableName(string name, ExpressionPart part, Origin origin)
+    {
+        if (part.Name == Names.Var && name.Length == 0)
+            throw Errors.EmptyVariableName(PlaceOf(part, origin));
     }
 
     private FunctionEntry? FindFunction(ExpressionPart part) =>
@@ -143,7 +151,12 @@ internal sealed class TemplateEvaluator(
             return Replace(fallback.Value, origin);
 
         var place = PlaceOf(part, origin);
-        throw result.Failure is { } failure ? failure.Error(place) : Errors.NoValue(place);
+        if (result.Failure is { } failure)
+            throw failure.Error(place);
+
+        throw Names.ReadsKey(part.Name) && !HidesArguments(part)
+            ? Errors.KeyNotSet(place, Names.KeyOf(part.Name, Replace(part.Arguments[0].Value, origin)))
+            : Errors.NoValue(place);
     }
 
     private void Log(ExpressionPart part, FunctionEntry? function, Result result, TimeSpan? time, Origin origin)
@@ -170,8 +183,10 @@ internal sealed class TemplateEvaluator(
     private static bool HidesArguments(ExpressionPart part) =>
         part.Arguments.Any(argument => argument.IsQuoted || argument.Value.HasExpressions);
 
-    private string? ReadConfig(string key, ExpressionPart part, Origin origin)
+    private string? ReadConfig(string argument, ExpressionPart part, Origin origin)
     {
+        CheckVariableName(argument, part, origin);
+        var key = Names.KeyOf(part.Name, argument);
         if (!part.Arguments[0].Value.HasExpressions)
         {
             _referencedKeys.TryAdd(key, true);
@@ -222,7 +237,7 @@ internal sealed class TemplateEvaluator(
 
     // The text of an unknown name can be part of a real password.
     private bool IsKnown(ExpressionPart part) =>
-        (part.Name == Names.Config || registry.TryGet(part.Name, out _))
+        (Names.ReadsKey(part.Name) || registry.TryGet(part.Name, out _))
         && (part.Format is null || registry.TryGetFormat(part.Format, out _))
         && part.Arguments.SelectMany(argument => argument.Value.Parts).OfType<ExpressionPart>().All(IsKnown);
 

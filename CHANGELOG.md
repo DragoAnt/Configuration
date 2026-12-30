@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-beta.2
+
+- `~{var(Domain)}` reads the key `Vars:Domain`, so a value is written once and used in many settings.
+
 ## 0.1.0-beta.1
 
 The first beta. The packages have builds for .NET Standard 2.0, .NET 10 and .NET 11, so they also work on .NET 8, .NET 9 and .NET Framework 4.8.
