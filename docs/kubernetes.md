@@ -44,7 +44,7 @@ A context without a namespace gives `default`, the same as `kubectl` uses.
 | kube does not know this argument | write `namespace` or `context`, in lower case |
 | the command 'kubectl' is not found | install it and restart the terminal and the IDE |
 
-`??` does not hide these errors.
+`??` hides these errors only with [`FallbackOnFailure`](functions.md#fallbacks).
 
 ## Containers and CI
 

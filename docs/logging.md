@@ -30,7 +30,7 @@ Expressions were replaced in 2 values. Functions ran 2 times and took 813 ms.
 | Warning | 4 | the log has too many entries | which entries are not written any more |
 | Error | 5 | a source was added after the expressions, with [`o.MustBeLast`](builder.md#must-be-last) | each later source, and how to fix it |
 | Critical | 6 | a mistake stops the start of the host | all mistakes, with the text of the exception |
-| Information | 7 | an expression computes the name of a variable, so [unused variables](syntax.md#check-of-the-names) are not looked for | the key of the first such expression |
+| Information | 7 | an expression computes the name of a variable, so [unused variables](variables.md#check-of-the-names) are not looked for | the key of the first such expression |
 
 - Each expression is logged once for each key.
 - An entry without a time used a result that was already there.
@@ -56,7 +56,7 @@ When the check at the start finds mistakes, it writes one entry with the level `
 
 ## Results
 
-**A result is not in the log**, unless its extension says that its results are not secret. Of the built-in extensions only Git does this. So the log shows the branch, but no password, no file and no environment variable.
+**A result is not in the log**, unless its extension says that its results are not secret. Of the built-in extensions only Git does this. So the log shows the branch, but no password, no file and no environment variable. The results of `config`, `var`, `preset` and of a function of `o.AddFunc` are never in the log, because they have no extension.
 
 For your own extension, override `ShowsResults`:
 

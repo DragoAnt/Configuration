@@ -13,26 +13,32 @@ This is the rule that the .NET host uses for user secrets. A developer machine h
 
 - **Only the value that counts is checked.** When a later source has a plain value for the same key, the expression below it is ignored. So `appsettings.json` can have an expression, and production sets the key with an environment variable.
 - `~{{` and the prefix directive work in both modes. A value without an expression is the same everywhere.
-- The mode is chosen once, when you call `AddConfigurationExpressions`.
+- Each call of `AddConfigurationExpressions` chooses the mode again. The last call counts, for all values.
 
 ## Add a local environment
 
-<!-- no-run: needs a web host -->
+The program sets its environment in the code, so that you see the result:
+
 ```csharp
 using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = "Local" });
+builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
 builder.AddConfigurationExpressions(o =>
 {
     o.LocalEnvironments.Add("Local");
-    o.AddExtension<GitExtension>();
+    o.AddFunc("stand", _ => "abc-50");
 });
 
-var app = builder.Build();
-app.Run();
+Console.WriteLine(builder.Configuration["Database"]);
+// retail-abc-50
 ```
 
-Upper and lower case do not matter here. To replace expressions in every environment, call `o.ExpandEverywhere()`. Use it for a container that runs on your own machine, see [Containers and CI](containers.md).
+Upper and lower case do not matter here. To replace expressions in every environment, call `o.ExpandEverywhere()`. Use it for a container that runs on your own machine, see [Containers and CI](containers.md). A later call cannot undo it.
+
+Both count only with a host. Without one [you give the mode yourself](#a-console-application).
 
 **Warning:** in Expand mode, everybody who can write a configuration source can run your functions. Read [Security](concepts/security.md#a-shared-remote-store) before you use a shared store as a source.
 

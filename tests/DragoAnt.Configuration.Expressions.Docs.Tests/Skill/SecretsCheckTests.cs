@@ -109,7 +109,6 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
             ["ClientSecret"] = "abc",
             ["AccessToken"] = "abc",
             ["apikey"] = "abc",
-            ["Credentials:App"] = "abc",
             ["ConnectionStrings:Main"] = "Server=localhost",
             ["Pair"] = "Server=localhost;Password=abc",
             ["PairInQuotes"] = "Server=localhost;Password=\"abc\"",
@@ -140,6 +139,65 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
         };
 
         ShouldBe(await check.RunOnValues(values), 1, [.. values.Keys.Select(key => (key, Secret))]);
+    }
+
+    [Theory]
+    [InlineData("Queue", "amqp://app:123;456@mq.contoso.com")]
+    [InlineData("Queue", "amqp://app:123,456@mq.contoso.com")]
+    [InlineData("Queue", "amqp://app:123?456@mq.contoso.com")]
+    [InlineData("Login", "sa:2024Summer")]
+    [InlineData("Password", "true")]
+    [InlineData("Db", "Server=localhost;Password=true")]
+    public async Task A_password_that_looks_like_another_part_is_found(string key, string value) =>
+        ShouldBe(await check.RunOnValues(new Dictionary<string, string> { [key] = value }), 1, (key, Secret));
+
+    [Fact]
+    public async Task A_name_that_can_be_a_secret_is_not_shown()
+    {
+        var result = await check.RunOnText("""
+            {
+              "ApiKeys": { "k8Jw2nQx7LpR4tVz": "partner-a", "hunter2": true },
+              "Partners": { "k8Jw2nQx7LpR4tVz": "partner-a", "3f2504e0-4f89-11d3-9a0c-0305e82c3301": { "Url": "https://contoso.com" } },
+              "Credentials:App:Name": "contoso",
+              "Tokens": ["abc", { "Deep": "abc" }],
+              "Server=db;Pin=12": 1,
+              "https://app:abc@contoso.com": "partner-a"
+            }
+            """);
+
+        ShouldBe(
+            result,
+            1,
+            ("ApiKeys:<name>", Secret),
+            ("ApiKeys:<name>", Plain),
+            ("Partners:<name>", Secret),
+            ("Partners:<name>:Url", Secret),
+            ("Credentials:<name>:<name>", Secret),
+            ("Tokens:0", Secret),
+            ("Tokens:1:<name>", Secret),
+            ("<name>", Secret),
+            ("<name>", Secret));
+    }
+
+    [Fact]
+    public async Task A_usual_name_is_shown()
+    {
+        var result = await check.RunOnText("""
+            {
+              "$schema": "https://json.schemastore.org/appsettings.json",
+              "ConnectionStrings": { "Main": "Server=localhost" },
+              "Logging": { "LogLevel": { "Microsoft.EntityFrameworkCore.Database.Command": "Debug" } },
+              "MySql": "Server=localhost;AllowPublicKeyRetrieval=true"
+            }
+            """);
+
+        ShouldBe(
+            result,
+            1,
+            ("$schema", Plain),
+            ("ConnectionStrings:Main", Secret),
+            ("Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command", Plain),
+            ("MySql", Plain));
     }
 
     [Fact]

@@ -18,7 +18,7 @@ public abstract class ExpressionExtension
     /// <summary>The time that one call of a function of this extension has; null by default, so the time of the options counts.</summary>
     /// <remarks>
     /// After a timeout the other functions of the extension are not called for the same time.
-    /// Zero, less, or more than 24 days throws: <see href="https://dragoant.github.io/Configuration/functions/#timeout"/>
+    /// Zero, less, or 25 days and more throws: <see href="https://dragoant.github.io/Configuration/functions/#timeout"/>
     /// </remarks>
     /// <example><code>o.AddExtension&lt;GitExtension&gt;(git => git.CommandTimeout = TimeSpan.FromMinutes(1));</code></example>
     public TimeSpan? CommandTimeout

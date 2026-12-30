@@ -48,7 +48,7 @@ The file is here. Create it, when it does not exist:
 ```jsonc
 {
   "ConnectionStrings": {
-    "Main": "Server=localhost;Database=~{branch ?? main | conn};User Id=~{keyring-user(my-db) | conn}; Password=~{keyring(my-db) | conn}"
+    "Main": "Server=~{var(Server)};Database=~{branch ?? main | conn};User Id=~{keyring-user(my-db) | conn}; Password=~{keyring(my-db) | conn}"
   },
   // the service that runs on this machine
   "Payments": {
@@ -62,7 +62,7 @@ The file is here. Create it, when it does not exist:
 }
 ```
 
-`ConfigurationExpressions` is the [section of the package](syntax.md#the-section-of-the-package). A [variable](syntax.md#variables) or a value of a [preset](presets.md#change-one-value-on-one-machine) that you change here counts only on this machine. A variable with a typo in its name is an [error at the start](errors.md#unknown-variable) that shows the right name. When several projects have the same `UserSecretsId`, one of them does not know the variables of the other: set [`o.AllowUnusedVars = true`](syntax.md#check-of-the-names) there.
+`ConfigurationExpressions` is the [section of the package](variables.md#the-section-of-the-package). A [variable](variables.md) or a value of a [preset](presets.md#change-one-value-on-one-machine) that you change here counts only on this machine. A variable with a typo in its name is an [error at the start](errors.md#unknown-variable) that shows the right name. When several projects have the same `UserSecretsId`, one of them does not know the variables of the other: set [`o.AllowUnusedVars = true`](variables.md#check-of-the-names) there.
 
 **4. Add the extensions** in `Program.cs`. `CreateBuilder` has already added `secrets.json`, so the expressions come after it:
 
@@ -92,15 +92,18 @@ dotnet run --file <folder of the skill>/check-secrets.cs -- .
 
 The argument is a folder with one project, a `UserSecretsId`, or the path of a `secrets.json`. Write `--file`: without it, `dotnet run` in the folder of a project starts the project.
 
-It shows each key, but never a value, a part of a value or its length:
+It shows each key, but never a value, a part of a value or its length. For the file above:
 
 ```text
+File: C:\Users\app\AppData\Roaming\Microsoft\UserSecrets\contoso-orders\secrets.json
 ConnectionStrings:Main: expression
 Payments:Url: plain
 Queue: expression
 ConfigurationExpressions:Vars:Server: plain
-Smtp:Password: secret?
+No value looks like a secret.
 ```
+
+A part of a key can be a secret too. A part that looks like one, or that stands below a name such as `ApiKeys`, is shown as `<name>`: `ApiKeys:<name>: secret?`. Look for it in the file yourself.
 
 | Text | Meaning |
 | --- | --- |
@@ -117,7 +120,7 @@ Smtp:Password: secret?
 - **It decides on the safe side.** Plain text is `secret?` when the key has a word such as `Password`, `Token`, `Key` or `ConnectionString`, also when it is harmless. A plain connection string without a password belongs in `appsettings.Development.json`.
 - **A text after `??` counts too.** `~{keyring(smtp) ?? abc}` has a plain secret.
 - **A comment counts too**, because who opens the file reads it.
-- **It is a guess.** A short password under a key such as `Note` looks like a name, and so does a secret in the argument of a function. Look at your own file once before you give it to an agent.
+- **It is a guess.** A short password under a key such as `Note` looks like a name, and so does a secret in the argument of a function. A short secret that is a key itself is shown, unless the name above it says that it is one. Look at your own file once before you give it to an agent.
 
 ## Which value wins
 

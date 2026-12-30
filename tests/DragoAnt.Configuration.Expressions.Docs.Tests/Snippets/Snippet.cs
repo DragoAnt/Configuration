@@ -8,7 +8,10 @@ namespace DragoAnt.Configuration.Expressions.Docs.Tests;
 internal sealed class Snippet
 {
     // C# 14 is the version of the oldest SDK that builds for net10.0.
-    private static readonly CSharpParseOptions Language = new(LanguageVersion.CSharp14);
+    internal static readonly CSharpParseOptions Language = new(LanguageVersion.CSharp14);
+
+    internal static readonly Lazy<MetadataReference[]> References = new(() =>
+        [.. Assemblies.All.Select(file => MetadataReference.CreateFromFile(file))]);
 
     private static readonly string[] ConsoleUsings =
     [
@@ -22,9 +25,6 @@ internal sealed class Snippet
         "Microsoft.AspNetCore.Routing", "Microsoft.Extensions.Configuration", "Microsoft.Extensions.DependencyInjection",
         "Microsoft.Extensions.Hosting", "Microsoft.Extensions.Logging",
     ];
-
-    private static readonly Lazy<MetadataReference[]> References = new(() =>
-        [.. Assemblies.All.Select(file => MetadataReference.CreateFromFile(file))]);
 
     private readonly CodeBlock _block;
     private readonly SyntaxNode _root;

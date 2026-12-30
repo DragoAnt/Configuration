@@ -10,7 +10,7 @@ There is only a beta now, so the install command needs `--prerelease`.
 
 ## Give it to your AI agent
 
-The agent skill is in [skills/dragoant-configuration-expressions](https://github.com/DragoAnt/Configuration/tree/main/skills/dragoant-configuration-expressions). Copy the folder to the place where your agent looks for skills. Then ask, for example:
+The agent skill is in [skills/dragoant-configuration-expressions](https://github.com/DragoAnt/Configuration/tree/main/skills/dragoant-configuration-expressions). The NuGet package has the same folder below `skills`. Copy the folder to the place where your agent looks for skills. Then ask, for example:
 
 ```text
 Move the database password from appsettings.Development.json to 1Password.
@@ -74,19 +74,25 @@ Console.WriteLine(configuration["Database"]);
 | --- | --- | --- |
 | the git branch | `~{branch}` | `GitExtension` |
 | the id of the task in the branch | `~{ticket}` | `GitExtension` |
+| the name of the worktree | `~{worktree}` | `GitExtension` |
 | another port in each worktree | `~{port(5000)}` | `GitExtension` |
 | an environment variable | `~{env(DB_PWD)}` | `EnvironmentExtension` |
 | a file, such as a container secret | `~{file(/run/secrets/db)}` | `EnvironmentExtension` |
+| the user or the machine | `~{user}`, `~{machine}` | `EnvironmentExtension` |
 | a password from the keyring of the system | `~{keyring(contoso)}` | `KeyringExtension` |
+| the login of the same entry | `~{keyring-user(contoso)}` | `KeyringExtension` |
 | a password from 1Password | `~{1pass(op://dev/retail/password)}` | `OnePasswordExtension` |
 | a secret from Vault or OpenBao | `~{vault(app/db, password)}` | `VaultExtension` |
 | the host port of a container | `~{docker(contoso-db, 5432)}` | `DockerExtension` |
 | the current Kubernetes namespace | `~{kube(namespace)}` | `KubernetesExtension` |
-| a secret from AWS | `~{aws-secret(contoso/db)}` | `AwsExtension`, package `DragoAnt.Configuration.Expressions.Aws` |
+| a secret or a parameter from AWS | `~{aws-secret(contoso/db)}`, `~{aws-param(/contoso/api/key)}` | `AwsExtension`, package `DragoAnt.Configuration.Expressions.Aws` |
 | a secret from Azure Key Vault | `~{azure-secret(contoso-dev, db-password)}` | `AzureExtension`, package `DragoAnt.Configuration.Expressions.Azure` |
 | a value that many settings use, from the section `ConfigurationExpressions:Vars` | `~{var(Domain)}` | nothing, it is built in |
 | another key of the configuration | `~{config(Section:Key)}` | nothing, it is built in |
+| the name of the chosen [preset](https://dragoant.github.io/Configuration/presets/) | `~{preset}` | `o.UsePresets()` |
 | your own value | `~{stand}` | `o.AddFunc("stand", ctx => ...)` |
+
+[Reference](https://dragoant.github.io/Configuration/reference/) has all functions, formats and options.
 
 ## Key features
 
@@ -106,6 +112,7 @@ Everything is on [dragoant.github.io/Configuration](https://dragoant.github.io/C
 | [Local settings in secrets.json](https://dragoant.github.io/Configuration/secrets-json/) | the settings of one machine, also for an agent |
 | [Functions](https://dragoant.github.io/Configuration/functions/) | names, schemas, fallbacks, timeouts, commands |
 | [Syntax](https://dragoant.github.io/Configuration/syntax/) | the grammar, escapes, quotes in shells |
+| [Reference](https://dragoant.github.io/Configuration/reference/) | tables of all functions, formats, options and limits |
 | [Containers and CI](https://dragoant.github.io/Configuration/containers/) | `docker run`, secrets as files |
 | [Testing](https://dragoant.github.io/Configuration/testing/) | overrides in `WebApplicationFactory` |
 | [Security](https://dragoant.github.io/Configuration/concepts/security/) | what it protects from, and what not |

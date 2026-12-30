@@ -40,7 +40,7 @@ You do not need an extension for one function: [`o.AddFunc`](functions.md) is en
 
 ## Context
 
-`CreateContext` makes the first parameter of every function in the extension. It runs for each call of a function.
+`CreateContext` makes the first parameter of every function in the extension. It runs for each call of a function. An exception in it counts as a failure of the function.
 
 - Take a class that extends `ExpressionContext`, as above, to add members to it.
 - When you need nothing more, use `ExpressionExtension<ExpressionContext>` and return the context as it is.
@@ -49,7 +49,7 @@ You do not need an extension for one function: [`o.AddFunc`](functions.md) is en
 
 | Member | What it does |
 | --- | --- |
-| `AddBuiltInFunctions` | adds the functions and formats that the extension always has; it runs once |
+| `AddBuiltInFunctions` | adds the functions and formats that the extension always has; it runs once for each instance, before the callback of `AddExtension` |
 | `AddFunc`, `AddFuncAny` | adds a function, inside the extension or in the callback of `AddExtension` |
 | `AddFallback`, `AddFallbackAny` | adds a [fallback in code](functions.md#fallbacks) |
 | `AddFormat` | adds a [format](formats.md#formats-of-an-extension), which works for all values |
@@ -59,9 +59,12 @@ You do not need an extension for one function: [`o.AddFunc`](functions.md) is en
 | `ShowsResults` | `true` says that no result is a secret, so [the log shows the results](logging.md#results) |
 | `SectionName` | [chooses the section](#choose-the-section) of the package |
 
+- The extension needs a constructor without parameters. A project gives it values with settings, such as `Team` above.
+- `AddBuiltInFunctions` does not see these settings yet. Read a setting inside of a function or in `CreateContext`.
+
 ## Choose the section
 
-An extension of a company can choose the [section of the package](syntax.md#the-section-of-the-package) for all its applications:
+An extension of a company can choose the [section of the package](variables.md#the-section-of-the-package) for all its applications:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
@@ -91,7 +94,7 @@ public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
 
 ## Declare a variable
 
-An extension can declare the [variables](syntax.md#declare-a-variable) that its applications have. An application that sets one of them gets no error, also when no expression uses it:
+An extension can declare the [variables](variables.md#declare-a-variable) that its applications have. An application that sets one of them gets no error, also when no expression uses it:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;

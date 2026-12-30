@@ -70,7 +70,7 @@ The user secrets file, `secrets.json`, has the settings of one developer on one 
 dotnet run --file <this folder>/check-secrets.cs -- <folder of the project>
 ```
 
-The argument can also be a `UserSecretsId` or the path of a `secrets.json`. The check needs the .NET SDK 10 or newer. It shows the keys and the path of the file, never a value.
+The argument can also be a `UserSecretsId` or the path of a `secrets.json`. The check needs the .NET SDK 10 or newer. It shows the keys and the path of the file, never a value. A part of a key that can be a secret itself is shown as `<name>`.
 
 | Exit code | Do |
 | --- | --- |
@@ -82,7 +82,7 @@ With another exit code, or 1 without a list of keys, the check did not run. Do n
 
 For exit code 1:
 
-1. Name the keys with `secret?` to the user. A `comment in line 3` is an old value in a comment: the user deletes it.
+1. Name the keys with `secret?` to the user. A `comment in line 3` is an old value in a comment: the user deletes it. For a key with `<name>`, the user looks for the real name. Do not ask for it.
 2. For each key give the command that stores the secret, and the expression to write. The user runs the command and edits the file, because it still has the secret. On Windows with the keyring:
 
     ```text
@@ -179,7 +179,7 @@ The start of the host checks the names in this section:
 2. **`??` is for no value.** `~{env(STAND) ?? dev}` gives `dev` when the variable is missing. It does not hide a failure, such as a locked store, unless the extension has `FallbackOnFailure = true`.
 3. **Quote special text.** An argument or a fallback with `,` `(` `)` `{` `}` `'` `|` or `??` goes into single quotes, and `'` is written `''`: `~{file('keys/a, b.txt')}`. No expression is allowed inside the quotes. An empty text is `''`.
 4. **One name, one function.** A name of a function, a format or a schema has only `a` to `z`, digits and single `-` between them: `sql-server`, not `SqlServer` or `sql_server`. Two packages with the same name need `o.WithSchema("co", x => x.AddContoso())`, then write `~{co:name}`, or `o.Rename("old", "new", x => x.AddContoso())`.
-5. **A result stays until the process ends.** After a change of the branch or the secret, restart the application. A failure is tried again after the timeout, 30 seconds by default.
+5. **A result stays as long as the configuration lives,** in an application until it ends. After a change of the branch or the secret, restart the application. A failure is tried again after the timeout, 30 seconds by default.
 6. **Only configuration.** `applicationUrl`, `ASPNETCORE_ENVIRONMENT`, configuration keys and code that calls `Environment.GetEnvironmentVariable` get no replacement.
 7. **`~{{` is the text `~{`.** When a value has many `${...}` or `~{...}` of another tool, see "Escape" in `examples.md`.
 8. **Not in production.** Everywhere else than in the local environments an expression is an error at the start, and no function runs. Override the key there with a plain value from the usual source, for example an environment variable.

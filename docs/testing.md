@@ -105,8 +105,44 @@ public static class ContosoExpressions
 ```
 
 - Two configurations share no result, so tests do not change each other.
-- A test for the Git extension needs a folder with a repository as `o.ContentRoot`. [Add functions to an extension](extensions.md#add-functions-to-an-extension) shows one.
+- A test of a function that uses `~{branch}` or `~{ticket}` needs no repository: put the key `ConfigurationExpressions:GitBranch` into the values of the test.
+- Only `~{worktree}` and `~{port(...)}` need a folder with a repository as `o.ContentRoot`. [Add functions to an extension](extensions.md#add-functions-to-an-extension) shows how to make one.
 
 ## Check the settings files in CI
 
-`VerifyExpressions()` finds a wrong name or a missing value before the application starts. It runs the functions, so give functions with fixed values in place of the stores.
+`VerifyExpressions()` finds a wrong name or a missing value before the application starts. It runs the functions, so give functions with fixed values in place of the stores:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+// Only for this example: a test reads the real file of the project.
+File.WriteAllText("appsettings.json", """
+    {
+      "Main": "Server=db;Password=~{1pass(op://dev/retail/password) | conn}",
+      "Cache": "~{env(CACHE)}",
+      "Mail": "~{evn(MAIL)}"
+    }
+    """);
+
+var configuration = new ConfigurationBuilder()
+    .SetBasePath(Directory.GetCurrentDirectory())
+    .AddJsonFile("appsettings.json")
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .AddFunc(OnePasswordExtension.Names.OnePass, (ctx, reference) => "fake")
+        .AddFunc(EnvironmentExtension.Names.Env, (ctx, name) => "fake"))
+    .Build();
+
+try
+{
+    configuration.VerifyExpressions();
+    Console.WriteLine("all correct");
+}
+catch (ExpressionException error)
+{
+    Console.WriteLine(string.Join(", ", error.Keys));
+    // Mail
+}
+```
+
+Do not add the real extension next to a function with the same name: that is a [name conflict](errors.md#name-conflict).

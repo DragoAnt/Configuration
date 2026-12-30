@@ -1,5 +1,7 @@
 # Functions
 
+This page is about your own functions and the rules for all of them. [Reference](reference.md#functions) lists the functions that the library brings.
+
 ## Add a function
 
 A function gives the value for an expression. Add it with a name, and write the name in a setting:
@@ -32,11 +34,13 @@ Console.WriteLine(configuration["Queue"]);
 
 **A function runs once for the same name and arguments.** The result stays as long as the configuration lives, also after a settings file is loaded again. "No value" stays too. A failure stays for the [timeout](#timeout), then the next read calls the function again.
 
+**It can run on several threads at once,** for different arguments. So protect what the calls share, for example a list or a client that is made at the first call.
+
 ## Names
 
 A name has only the letters `a` to `z`, digits and single `-` between them: `stand`, `1pass`, `sql-server`. The same rule holds for functions, [formats](formats.md) and [schemas](#schemas). Another name is an error in the call that adds it, and the error suggests a correct one: `short-name` for `short_name` or `shortName`. In a value, `~{Stand}` is a [syntax error](errors.md#syntax).
 
-The names `prefix`, `config`, `var`, `arg` and `preset` are reserved.
+The names `prefix`, `config`, `var`, `arg` and `preset` are reserved. `arg` does nothing today.
 
 **One name, one function.** A name that is already used is an error in the call that adds it. The error lists all names with a conflict and who uses them. Nothing of this call is added.
 
@@ -122,7 +126,7 @@ The first of these that gives a value wins:
 
 1. The function.
 2. The fallback in code, `AddFallback`. It counts when the function has no value and when it fails. It gets the same arguments.
-3. The fallback in the text, after `??`. It counts when the function has no value. After a failure it counts only when the extension has `FallbackOnFailure = true`.
+3. The fallback in the text, after `??`. It counts when the function has no value. After a failure it counts only when the extension has `FallbackOnFailure = true`. A function of `o.AddFunc` has no extension, so there `??` never replaces a failure.
 4. An error.
 
 So `??` does not hide a locked store, unless you allow it:
@@ -138,7 +142,7 @@ Rules for a fallback in code:
 - It takes the same number of arguments as the function. `AddFallbackAny` fits every function.
 - `WithSchema` and `Rename` change the function and its fallback together.
 
-**A fallback after a failure stays until the application ends.** So a running application does not change to another database when the store answers again. With `??` this is true for expressions that have a `??`. The same expression without `??` works again when the store does. The log has a warning each time a fallback replaces a failure.
+**A fallback after a failure stays as long as the configuration lives.** So a running application does not change to another database when the store answers again. With `??` this is true for expressions that have a `??`. The same expression without `??` works again when the store does. The log has one warning for each key and expression where a fallback replaced a failure.
 
 ## No value
 
@@ -203,12 +207,13 @@ o.CommandTimeout = TimeSpan.FromMinutes(1);
 o.AddExtension<OnePasswordExtension>(op => op.CommandTimeout = TimeSpan.FromMinutes(2));
 ```
 
-- The time must be more than zero and at most 24 days.
+- The time must be more than zero and at most 24 days and 20 hours.
 - The timeout cancels `ctx.CancellationToken`. Pass the token to everything that waits. A function that ignores the token is not stopped.
-- `ctx.RunCommand` uses the token: at the timeout it stops the command and its child processes.
+- `ctx.RunCommand` uses the token: at the timeout it stops the command and its child processes. When a command ends but a child process still writes, its output is waited for at most 1 second.
 - A fallback in code gets the same time again.
 - After a timeout, the other functions of the same extension are not called for as long as the timeout is. So you do not wait 30 seconds for each password. Functions of `o.AddFunc` do not block each other. But one such function blocks itself: after a timeout of `~{slow(a)}`, `~{slow(b)}` is not called for the same time either.
 - The timeout is also the time that a failure is kept. After it, the next read tries again.
+- When another thread already runs the same call, a read waits for its result: at most the timeout and 5 seconds, or twice the timeout and 5 seconds with a fallback in code. After that it is an [error](errors.md#reads-itself).
 
 ## Commands
 
@@ -243,7 +248,7 @@ Console.WriteLine(configuration["Author"]);
 
 - There is no shell. Each argument reaches the program as it is, and `|` or `%PATH%` has no special meaning.
 - The program cannot ask in the terminal: its input is closed. On .NET Framework with a UTF-8 console, the program first gets a byte order mark, 3 bytes, as its input.
-- It runs in the [content root](environments.md#content-root). Without one, it runs in its own folder.
+- It runs in the [content root](environments.md#content-root). Without one, it runs in the folder of the program file, such as the folder of `git`.
 - Only absolute folders in `PATH` are searched, not the current folder and not the folder of the application. You can also give an absolute path.
 - A `.cmd` or `.bat` file is not started. On Windows, use the `.exe` or `.com` file.
 - The output is read as UTF-8. A command whose output is not UTF-8 is an error.
@@ -265,6 +270,6 @@ The first parameter of a function has these members:
 
 The context does not say which key is read, because the same result is used for all keys.
 
-A function may read the configuration. A function that reads a key that needs the same call is an [error](errors.md#reads-itself).
+A function may read the configuration that it belongs to, for example `builder.Configuration["Region"]`. The context does not have it, so the function takes it from the code around it. A function that reads a key that needs the same call is an [error](errors.md#reads-itself).
 
 A function of an extension can have a context with more members. The Git extension has [the branch](git.md#context), and you can write [your own](extensions.md#context).
