@@ -123,6 +123,11 @@ internal static class Errors
         "correct o.ContentRoot, or the content root of the host, to the folder of the project.",
         "content-root"));
 
+    public static ExpressionException ContentRootNotAbsolute() => InContext(new(
+        "the content root is not an absolute path.",
+        "correct o.ContentRoot, or the content root of the host, to an absolute path.",
+        "content-root"));
+
     public static ExpressionException CommandNotFound(string command) => InContext(new(
         $"the command '{command}' is not found.",
         "install it and add its folder to PATH, or use its absolute path; a .cmd or .bat file is not started.",
@@ -169,6 +174,14 @@ internal static class Errors
         source,
         $"the chain of config() that starts at '{firstKey}' has more than {limit} keys.",
         "write the value into a key that is nearer to the start of the chain.",
+        "config-chain",
+        isMistake: true);
+
+    public static ExpressionException ChainTooDeep(string key, string source, string firstKey, int limit) => InValue(
+        key,
+        source,
+        $"the chain of config() that starts at '{firstKey}' has more than {limit} expressions inside of each other.",
+        "write the value into a key that is nearer to the start of the chain, or use fewer expressions inside of others.",
         "config-chain",
         isMistake: true);
 

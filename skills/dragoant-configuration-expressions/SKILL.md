@@ -1,6 +1,6 @@
 ---
 name: dragoant-configuration-expressions
-description: Use expressions like ~{branch}, ~{env(NAME)} or ~{1pass(op://vault/item/field)} in .NET configuration values with DragoAnt.Configuration.Expressions. Use it to take a plain password out of appsettings.json, secrets.json or launchSettings.json, to make one launch profile follow the git branch, to read a value from 1Password, the OS keyring, Vault, Docker, kubectl, AWS or Azure Key Vault, to write an own function or a company package, to test such a configuration, or when an error has a link to dragoant.github.io/Configuration/errors.
+description: Use expressions like ~{branch}, ~{env(NAME)} or ~{1pass(op://vault/item/field)} in .NET configuration values with DragoAnt.Configuration.Expressions. Use it to take a plain password out of appsettings.json, secrets.json or launchSettings.json, to read or change local settings, the local environment or user secrets (secrets.json, dotnet user-secrets) without seeing a secret, to make one launch profile follow the git branch, to read a value from 1Password, the OS keyring, Vault, Docker, kubectl, AWS or Azure Key Vault, to write an own function or a company package, to test such a configuration, or when an error has a link to dragoant.github.io/Configuration/errors.
 license: MIT
 ---
 
@@ -24,6 +24,7 @@ This folder has everything for work without web access:
 | `stores.md` | setup, first value and errors of each store |
 | `errors.md` | every error, by the last part of its `Docs:` link |
 | `testing.md` | tests of a configuration with expressions |
+| `check-secrets.cs` | nothing: run it before you open a `secrets.json` |
 
 The same for people: [the documentation](https://dragoant.github.io/Configuration/).
 
@@ -58,6 +59,46 @@ builder.Build().Run();
 ```
 
 The same call works on `WebApplication.CreateBuilder(args)` and on `Host.CreateDefaultBuilder(args)`. Without a host: `AddExpressions(ExpressionMode.Expand, o => ...)` on the configuration builder.
+
+## The local environment: secrets.json
+
+The user secrets file, `secrets.json`, has the settings of one developer on one machine. It is not in git and wins over `appsettings*.json`. When every secret in it is an expression, you may read and edit it.
+
+**Run the check before you open the file**, each time, because the user can change it. Do not run `dotnet user-secrets list` before it either: it prints all values.
+
+```sh
+dotnet run --file <this folder>/check-secrets.cs -- <folder of the project>
+```
+
+The argument can also be a `UserSecretsId` or the path of a `secrets.json`. The check needs the .NET SDK 10 or newer. It shows the keys and the path of the file, never a value.
+
+| Exit code | Do |
+| --- | --- |
+| 0 | Read and edit the file freely. Put local settings there, not into `appsettings*.json`: the local database, the address of a service on this machine, a value with `~{branch}`. |
+| 1 | Do not open the file, not even a part of it. Follow the steps below. |
+| 2 | Read the message. When the file does not exist yet, create it at the path of the message. When the project has no `UserSecretsId`, run `dotnet user-secrets init`. |
+
+With another exit code, or 1 without a list of keys, the check did not run. Do not open the file then.
+
+For exit code 1:
+
+1. Name the keys with `secret?` to the user. A `comment in line 3` is an old value in a comment: the user deletes it.
+2. For each key give the command that stores the secret, and the expression to write. The user runs the command and edits the file, because it still has the secret. On Windows with the keyring:
+
+    ```text
+    cmdkey /generic:contoso-smtp /user:app /pass
+    "Smtp:Password": "~{keyring(contoso-smtp)}"
+    ```
+
+    In a connection string only the password changes: `Password=~{keyring(contoso) | conn}`. The commands of macOS, Linux and the other stores are in `stores.md`.
+3. When a key is `secret?` but harmless, the user moves it to `appsettings.Development.json` or tells you what to do. Do not decide it yourself.
+4. Check that the extension is added in the code.
+5. Run the check again, and go on when it says 0.
+6. Tell the user to change a secret that a tool or an agent could have read before.
+
+**Never write a plain secret into the file**, also not for a test and not after `??`. When the user gives you one in the chat, do not store it: give the command. After each change of the file run the check again.
+
+.NET loads the file only in `Development`, and only for a project with a `UserSecretsId`. `AddConfigurationExpressions` must come after it, which is so in a standard host.
 
 ## Choose the function
 

@@ -70,6 +70,11 @@ internal static class VaultClient
         // Nothing else ends a read that waits for the server.
         using var end = context.CancellationToken.Register(response.Dispose);
         using var stream = response.Content.ReadAsStream();
+        return new((int)response.StatusCode, ReadBody(context, stream));
+    }
+
+    internal static MemoryStream ReadBody(ExpressionContext context, Stream stream)
+    {
         var body = new MemoryStream();
         var bytes = new byte[4096];
         int count;
@@ -85,8 +90,10 @@ internal static class VaultClient
             body.Write(bytes, 0, count);
         }
 
+        // A stream that the timeout disposed ends like a complete one.
+        context.CancellationToken.ThrowIfCancellationRequested();
         body.Position = 0;
-        return new((int)response.StatusCode, body);
+        return body;
     }
 
     // A missing secret has an empty list of errors, a deleted version has metadata; a wrong mount has an error.

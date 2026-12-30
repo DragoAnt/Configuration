@@ -42,7 +42,7 @@ Two keys read each other with `config(...)`. The error shows the path, `A -> B -
 
 ### config-chain
 
-More than 100 keys read each other in a row with `config(...)`. The error shows the first key and the key where it stopped, and `??` does not replace it. **Fix:** write the value into a key that is nearer to the start, or let the keys read one common key.
+More than 100 keys read each other in a row with `config(...)`. The error shows the first key and the key where it stopped, and `??` does not replace it. The same error comes for more than 200 expressions inside of each other in such a chain. **Fix:** write the value into a key that is nearer to the start, or let the keys read one common key.
 
 ### computed-key
 
@@ -80,7 +80,7 @@ On Linux or macOS with a runtime older than .NET 7 nobody can tell who may execu
 
 ### content-root
 
-A relative path, the git repository or a started command needs the folder of the project, and it is not set or does not exist. **Fix:** set `o.ContentRoot` to an absolute path, or add the expressions on the host builder, which knows it.
+A relative path, the git repository or a started command needs the folder of the project, and it is not set, is not an absolute path or does not exist. **Fix:** set `o.ContentRoot` or the content root of the host to an absolute path, or add the expressions on the host builder, which knows it.
 
 ## In the order of the sources
 

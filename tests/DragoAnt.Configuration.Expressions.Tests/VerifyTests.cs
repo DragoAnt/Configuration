@@ -134,8 +134,8 @@ public sealed class VerifyTests
         var error = Fail(builder.Build());
 
         error.Keys.Should().Equal("A");
-        error.Message.Should().StartWith("A: ").And.Contain("also has a value").And.EndWith("#later-override").And
-            .NotContain("hunter2").And.NotContain(Environment.NewLine);
+        error.Message.Should().StartWith("A: ~{config(~{first})} ").And.Contain("also has a value").And.EndWith("#later-override").And
+            .NotContain("hunter2").And.NotContain("second").And.NotContain(Environment.NewLine);
     }
 
     [Fact]

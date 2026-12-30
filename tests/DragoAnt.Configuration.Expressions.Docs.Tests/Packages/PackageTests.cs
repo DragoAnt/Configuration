@@ -27,7 +27,7 @@ public sealed class PackageTests(PackedPackages packages) : IClassFixture<Packed
     public void The_engine_has_its_comments_the_skill_and_the_notices() => packages.Open(Engine).Files.Should().BeEquivalentTo(
         [
             .. CommonFiles(Engine),
-            .. new[] { "SKILL.md", "examples.md", "stores.md", "errors.md", "testing.md" }
+            .. new[] { "SKILL.md", "examples.md", "stores.md", "errors.md", "testing.md", "check-secrets.cs", "Directory.Build.props" }
                 .Select(file => $"{Repository.SkillFolder}/{file}"),
         ]);
 

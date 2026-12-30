@@ -17,7 +17,7 @@ Move the database password from appsettings.Development.json to 1Password.
 Use DragoAnt.Configuration.Expressions.
 ```
 
-The settings file holds only the reference to the password, so an agent that reads the file does not see the password. This does not stop a program that runs as you: read [Security](https://dragoant.github.io/Configuration/concepts/security/).
+The settings file holds only the reference to the password, so an agent that reads the file does not see the password. The settings of your own machine go into the user secrets file in the same way: [Local settings in secrets.json](https://dragoant.github.io/Configuration/secrets-json/) has the steps and a check that shows no value. This does not stop a program that runs as you: read [Security](https://dragoant.github.io/Configuration/concepts/security/).
 
 ## Use it
 
@@ -101,6 +101,7 @@ Everything is on [dragoant.github.io/Configuration](https://dragoant.github.io/C
 | Page | What is in it |
 | --- | --- |
 | [Quickstart](https://dragoant.github.io/Configuration/quickstart/) | from an empty web application to a value that follows the branch |
+| [Local settings in secrets.json](https://dragoant.github.io/Configuration/secrets-json/) | the settings of one machine, also for an agent |
 | [Functions](https://dragoant.github.io/Configuration/functions/) | names, schemas, fallbacks, timeouts, commands |
 | [Syntax](https://dragoant.github.io/Configuration/syntax/) | the grammar, escapes, quotes in shells |
 | [Containers and CI](https://dragoant.github.io/Configuration/containers/) | `docker run`, secrets as files |

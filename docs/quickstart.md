@@ -102,6 +102,7 @@ You need the 1Password app and its command-line tool `op`. [1Password](1password
 
 ## Next steps
 
+- [Local settings in secrets.json](secrets-json.md): keep the settings of your own machine out of the project, in a file that an agent may read.
 - [Functions](functions.md): add your own function, for example a test environment from the branch name.
 - [Containers and CI](containers.md): run the same application in a container.
 - [How it works](concepts/how-it-works.md): who answers when a value is read.

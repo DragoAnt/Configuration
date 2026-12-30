@@ -159,6 +159,17 @@ public sealed class VaultTests : IDisposable
         time.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
     }
 
+    [Fact]
+    public void An_answer_that_the_timeout_cuts_is_not_read_as_complete()
+    {
+        using var source = new CancellationTokenSource();
+        using var stream = new CutStream(source);
+
+        var read = () => VaultClient.ReadBody(new(null, source.Token), stream);
+
+        read.Should().Throw<OperationCanceledException>();
+    }
+
     [Theory]
     [InlineData("hunter2")]
     [InlineData("")]
@@ -332,4 +343,14 @@ public sealed class VaultTests : IDisposable
         vault.ReadVariable = _variables.GetValueOrDefault;
         configure?.Invoke(vault);
     });
+
+    /// <summary>Ends like the stream of an answer that the timeout disposed: with 0 bytes and without an error.</summary>
+    private sealed class CutStream(CancellationTokenSource source) : MemoryStream
+    {
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            source.Cancel();
+            return 0;
+        }
+    }
 }

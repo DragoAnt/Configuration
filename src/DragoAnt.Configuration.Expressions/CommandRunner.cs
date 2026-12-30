@@ -8,6 +8,9 @@ internal sealed record CommandResult(int ExitCode, string Output, string Error);
 
 internal static class CommandRunner
 {
+    private const int WindowsNameTooLong = 206;
+    private const int UnixArgumentsTooLong = 7;
+
     private static readonly TimeSpan PipeLimit = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan CheckInterval = TimeSpan.FromMilliseconds(50);
     private static readonly Encoding StrictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
@@ -54,11 +57,11 @@ internal static class CommandRunner
         try
         {
             WaitForExit(process, CheckSize, cancellationToken);
+            WaitForPipes(output, error);
             CheckSize();
             if (process.ExitCode != 0 && !readsFailure)
                 return new(process.ExitCode, "", "");
 
-            WaitForPipes(output, error);
             var result = new CommandResult(
                 process.ExitCode,
                 output.Decode(StrictUtf8),
@@ -93,6 +96,12 @@ internal static class CommandRunner
         try
         {
             return Process.Start(start)!;
+        }
+        catch (Win32Exception error) when (error.NativeErrorCode == (OperatingSystem.IsWindows() ? WindowsNameTooLong : UnixArgumentsTooLong))
+        {
+            throw context.Fail(
+                $"the arguments for the command '{fileName}' are too long.",
+                "pass shorter arguments, or write the long text into a file and pass its path.");
         }
         catch (Win32Exception)
         {

@@ -18,8 +18,9 @@ internal sealed class TemplateEvaluator(
     IRawValues values,
     Func<EvaluationSettings> settings)
 {
-    // Each key takes a part of the stack, and nobody can catch an overflow.
+    // Each key and each nested expression takes a part of the stack, and nobody can catch an overflow.
     private const int LongestChain = 100;
+    private const int DeepestNesting = 200;
 
     // A function can read another configuration on the same thread, so each key has its evaluator.
     [ThreadStatic]
@@ -27,6 +28,9 @@ internal sealed class TemplateEvaluator(
 
     [ThreadStatic]
     private static List<ResolutionLog>? _unwritten;
+
+    [ThreadStatic]
+    private static int _nesting;
 
     private readonly FunctionCaller _caller = new(options, cache, replaced);
     private readonly ConcurrentDictionary<string, bool> _referencedKeys = new(StringComparer.OrdinalIgnoreCase);
@@ -39,7 +43,7 @@ internal sealed class TemplateEvaluator(
 
     public string Evaluate(string key, RawValue raw) => Evaluate(key, raw, null);
 
-    private string Evaluate(string key, RawValue raw, string? computingKey)
+    private string Evaluate(string key, RawValue raw, ComputingExpression? computing)
     {
         if (raw.Text is not { } text || !TemplateParser.NeedsParsing(text))
             return raw.Text ?? "";
@@ -48,7 +52,7 @@ internal sealed class TemplateEvaluator(
         if (parsed.Template is not { } template)
             throw Errors.Syntax(key, raw.Source, parsed.Error!);
 
-        var origin = new Origin(key, raw, parsed.Prefix, computingKey);
+        var origin = new Origin(key, raw, parsed.Prefix, computing);
         var (mode, environmentName) = settings();
         if (mode == ExpressionMode.Verify && template.Parts.OfType<ExpressionPart>().FirstOrDefault() is { } first)
             throw Errors.NotLocal(PlaceOf(first, origin), environmentName, options.LocalEnvironments);
@@ -120,21 +124,32 @@ internal sealed class TemplateEvaluator(
 
     private string Replace(ExpressionPart part, Origin origin)
     {
-        var function = FindFunction(part);
-        string[] arguments = [.. part.Arguments.Select(argument => Replace(argument.Value, origin))];
-        TimeSpan? time = null;
-        var result = function is null
-            ? new(ReadConfig(arguments[0], part, origin))
-            : _caller.Call(function, arguments, hasText: part.Fallback is not null, out time);
-        if (time is { } callTime)
-            log.CountCall(callTime);
+        if (_nesting >= DeepestNesting)
+            throw Errors.ChainTooDeep(origin.Key, origin.Source, KeysInReading().First(), DeepestNesting);
 
-        var value = result.Value ?? ReplaceFallback(part, result, origin);
-        if (FindFormat(part) is { } format)
-            value = Format(format, value, part, origin);
+        _nesting++;
+        try
+        {
+            var function = FindFunction(part);
+            string[] arguments = [.. part.Arguments.Select(argument => Replace(argument.Value, origin))];
+            TimeSpan? time = null;
+            var result = function is null
+                ? new(ReadConfig(arguments[0], part, origin))
+                : _caller.Call(function, arguments, hasText: part.Fallback is not null, out time);
+            if (time is { } callTime)
+                log.CountCall(callTime);
 
-        Log(part, function, result, time, origin);
-        return value;
+            var value = result.Value ?? ReplaceFallback(part, result, origin);
+            if (FindFormat(part) is { } format)
+                value = Format(format, value, part, origin);
+
+            Log(part, function, result, time, origin);
+            return value;
+        }
+        finally
+        {
+            _nesting--;
+        }
     }
 
     private string ReplaceFallback(ExpressionPart part, Result result, Origin origin)
@@ -149,7 +164,7 @@ internal sealed class TemplateEvaluator(
     private void Log(ExpressionPart part, FunctionEntry? function, Result result, TimeSpan? time, Origin origin)
     {
         var expression = new LoggedExpression(
-            origin.ComputingKey ?? origin.Key,
+            origin.Computing?.Key ?? origin.Key,
             part.ToMaskedText(origin.Prefix),
             origin.Raw.Text!.Substring(part.Position, part.Length));
         if (result.Failure is { } failure)
@@ -159,7 +174,7 @@ internal sealed class TemplateEvaluator(
         }
 
         // The expression that computed the key has its own entry.
-        if (origin.ComputingKey is not null)
+        if (origin.Computing is not null)
             return;
 
         var isPublic = function?.Extension is { HasPublicResults: true } && !result.IsFallback && !HidesArguments(part);
@@ -178,11 +193,11 @@ internal sealed class TemplateEvaluator(
             return ReadKey(key, origin, null);
         }
 
-        var computingKey = origin.ComputingKey ?? origin.Key;
-        _computedReads.TryAdd(new(key, computingKey, part.ToMaskedText(origin.Prefix)), true);
+        var computing = origin.Computing ?? new(origin.Key, part.ToMaskedText(origin.Prefix));
+        _computedReads.TryAdd(new(key, computing.Key, computing.Text), true);
         try
         {
-            return ReadKey(key, origin, computingKey);
+            return ReadKey(key, origin, computing);
         }
         catch (ExpressionException error)
         {
@@ -190,9 +205,12 @@ internal sealed class TemplateEvaluator(
         }
     }
 
-    private string? ReadKey(string key, Origin origin, string? computingKey)
+    private IEnumerable<string> KeysInReading() =>
+        _reading!.Where(entry => entry.Evaluator == this).Select(entry => entry.Key);
+
+    private string? ReadKey(string key, Origin origin, ComputingExpression? computing)
     {
-        var path = _reading!.Where(entry => entry.Evaluator == this).Select(entry => entry.Key).ToList();
+        var path = KeysInReading().ToList();
         var start = path.FindLastIndex(read => string.Equals(read, key, StringComparison.OrdinalIgnoreCase));
         if (start >= 0)
             throw Errors.Cycle(origin.Key, origin.Source, path.Skip(start).Append(path[start]));
@@ -200,7 +218,7 @@ internal sealed class TemplateEvaluator(
             throw Errors.ChainTooLong(origin.Key, origin.Source, path[0], LongestChain);
 
         var raw = values.ReadFinal(key);
-        return raw.Text is null ? null : Evaluate(key, raw, computingKey);
+        return raw.Text is null ? null : Evaluate(key, raw, computing);
     }
 
     private string Format(Func<string, string> format, string value, ExpressionPart part, Origin origin)
@@ -227,8 +245,11 @@ internal sealed class TemplateEvaluator(
         && part.Arguments.SelectMany(argument => argument.Value.Parts).OfType<ExpressionPart>().All(IsKnown);
 
     /// <summary>The value that is evaluated; when an expression computed its key, the log shows the key of that expression.</summary>
-    private readonly record struct Origin(string Key, RawValue Raw, char Prefix, string? ComputingKey)
+    private readonly record struct Origin(string Key, RawValue Raw, char Prefix, ComputingExpression? Computing)
     {
         public string Source => Raw.Source;
     }
+
+    /// <summary>The first expression that computed a key, and the key that has it in its value.</summary>
+    private sealed record ComputingExpression(string Key, string Text);
 }

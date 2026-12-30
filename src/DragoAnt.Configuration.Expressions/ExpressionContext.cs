@@ -39,7 +39,7 @@ public class ExpressionContext
     {
         var root = RequireContentRoot();
         if (!Path.IsPathFullyQualified(root))
-            throw Fail("the content root is not an absolute path.", "set o.ContentRoot to an absolute path.");
+            throw Errors.ContentRootNotAbsolute();
         return Directory.Exists(root) ? root : throw Errors.ContentRootMissing(root);
     }
 

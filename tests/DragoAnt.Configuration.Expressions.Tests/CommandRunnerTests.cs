@@ -116,6 +116,17 @@ public sealed class CommandRunnerTests : IDisposable
             .Contain($"'{Probe.File}' wrote more than 16 MB").And.Contain("Fix: ");
     }
 
+    // The output arrives after the end of the command, as the last bytes in a pipe can.
+    [Theory]
+    [InlineData("0")]
+    [InlineData("3")]
+    public void Too_much_output_is_the_same_error_for_every_exit_code(string exitCode)
+    {
+        var run = () => Context().RunCommand(Probe.File, "late", exitCode, Path.Combine(_temp.Path, "ready.txt"));
+
+        run.Should().Throw<ExpressionException>().Which.Message.Should().Contain("wrote more than 16 MB");
+    }
+
     [Theory]
     [InlineData("output")]
     [InlineData("error")]
@@ -166,6 +177,17 @@ public sealed class CommandRunnerTests : IDisposable
 
         run.Should().Throw<ExpressionException>().Which.Message.Should()
             .Contain($"the command '{name}' cannot be started").And.Contain($"'{file}'").And.Contain("Fix: ");
+    }
+
+    // Windows allows 32,767 characters for all arguments, Linux 128 KB for one.
+    [Fact]
+    public void A_command_line_that_is_too_long_is_an_error_that_says_so()
+    {
+        var run = () => Context().RunCommand(Probe.File, "print", new string('x', 2 * 1024 * 1024));
+
+        run.Should().Throw<ExpressionException>().Which.Message.Should()
+            .Contain($"the arguments for the command '{Probe.File}' are too long").And.Contain("Fix: ").And
+            .NotContain("cannot be started").And.NotContain("xxx");
     }
 
     [Fact]
@@ -326,7 +348,7 @@ public sealed class CommandRunnerTests : IDisposable
         var run = () => Context(".").RunCommand(Probe.File, "folder");
 
         run.Should().Throw<ExpressionException>().Which.Message.Should()
-            .Contain("the content root is not an absolute path").And.Contain("o.ContentRoot");
+            .Contain("the content root is not an absolute path").And.Contain("o.ContentRoot").And.EndWith("#content-root");
     }
 
     [Fact]

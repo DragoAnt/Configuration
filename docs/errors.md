@@ -173,11 +173,11 @@ The error is kept for the [timeout](functions.md#timeout), 30 seconds by default
 
 ## Content root
 
-A function needs the folder of the application, and it is not known or does not exist. Git and a relative path in `file` need it, and a started command runs in it.
+A function needs the folder of the application, and it is not known, is not an absolute path or does not exist. Git and a relative path in `file` need it, and a started command runs in it.
 
 `??` replaces this error only with `FallbackOnFailure`.
 
-**Fix:** set `o.ContentRoot` to the folder of the project, as an absolute path.
+**Fix:** set `o.ContentRoot` to the folder of the project, as an absolute path. When you did not set it, correct the content root of the host, for example the argument `--contentRoot`.
 
 **Or:** add the expressions on the host builder, which knows the folder. See [Content root](environments.md#content-root).
 
@@ -244,6 +244,8 @@ Two or more keys read each other with `config(...)`. The path starts and ends wi
 `K100: the chain of config() that starts at 'K1' has more than 100 keys.`
 
 A key reads another key with `config(...)`, that key reads the next one, and so on. The error has the key where the library stopped, and the first key of the chain. A fallback does not hide this mistake.
+
+A second text is `has more than 200 expressions inside of each other`. It counts every level, also `~{f(~{config(K2)})}`, which has two. Both limits keep the application from a stack overflow.
 
 **Fix:** write the value into a key that is nearer to the start of the chain.
 

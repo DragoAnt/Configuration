@@ -22,6 +22,7 @@ The library is for local development. It has two uses:
 | You want | Read |
 | --- | --- |
 | to see it work in five minutes | [Quickstart](quickstart.md) |
+| to keep the settings of your own machine, also for an agent | [Local settings in secrets.json](secrets-json.md) |
 | to add your own function | [Functions](functions.md) |
 | to share functions in a company | [Your own extension](extensions.md) |
 | to use a password in a connection string or an address | [Special characters](formats.md) |
@@ -59,7 +60,13 @@ An extension does nothing until you add it with `AddExtension`.
 
 All three packages have a build for .NET Standard 2.0, .NET 10 and .NET 11. The build for .NET Standard is tested on .NET Framework 4.8 and .NET 9, and was tried by hand in a web host on .NET 8. The functions, the settings and the errors are the same everywhere, but .NET Framework has three differences. `file` cannot read a named pipe there, and a path such as `ab:c` is an error and not a missing file. A proxy variable such as `HTTPS_PROXY` that cannot be read is an error of `vault` there. In a console with UTF-8, a command that reads its input gets a byte order mark and not an empty input. A secure connection uses the TLS versions that your system and your application allow. The library does not change them.
 
-The examples in these pages use new C#. A .NET Framework project has C# 7.3 by default, so set `<LangVersion>latest</LangVersion>` in the project file to compile them.
+The examples in these pages use new C#. A .NET Framework project has C# 7.3 by default, so set `<LangVersion>latest</LangVersion>` in the project file, and add `using System;` and `using System.IO;` where an example needs them. These examples do not compile on .NET Framework:
+
+| Example | Why | Use |
+| --- | --- | --- |
+| all with `WebApplication` or `WebApplicationFactory` | ASP.NET Core of today is only for .NET | [`Host.CreateApplicationBuilder`](host.md#a-worker) |
+| the repository or folder in [Environment](environment.md), [Git](git.md) and [Your own extension](extensions.md#add-functions-to-an-extension) | `Directory.CreateTempSubdirectory` does not exist | a folder of your own |
+| the ticket from the branch in [Git](git.md#context) | a range such as `["feature/".Length..]` does not exist | `Substring` |
 
 The build for .NET 11 adds two things for the commands that the library starts, such as `op` or `kubectl`:
 

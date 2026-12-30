@@ -4,6 +4,8 @@ namespace DragoAnt.Configuration.Expressions.Tests;
 
 public sealed class TemplateEvaluatorTests
 {
+    private const int NormalStack = 1024 * 1024;
+
     private readonly EvaluatorHost _host = new();
 
     public TemplateEvaluatorTests() => _host.Options
@@ -325,6 +327,36 @@ public sealed class TemplateEvaluatorTests
         _host.FailKey("K1").Message.Should().StartWith("K100: ").And.Contain("starts at 'K1'");
     }
 
+    // An overflow of the stack ends the process, so without the limit the whole test run ends here.
+    [Theory]
+    [InlineData("~{f(", ")}")]
+    [InlineData("~{none ?? ", "}")]
+    public void A_chain_of_100_keys_with_deep_nesting_is_an_error_and_no_overflow(string open, string close)
+    {
+        AddNestedChain(open, close, depth: 15);
+        ExpressionException? error = null;
+
+        RunWithStack(NormalStack, () => error = _host.FailKey("K1"));
+
+        error!.Keys.Should().ContainSingle().Which.Should().StartWith("K");
+        error.Message.Should().Contain("starts at 'K1'").And.Contain("more than 200 expressions").And
+            .Contain("Fix: ").And.EndWith("#config-chain");
+    }
+
+    // Half of the stack shows that the limit leaves room for the code of the application.
+    [Theory]
+    [InlineData("~{f(", ")}")]
+    [InlineData("~{none ?? ", "}")]
+    public void A_chain_near_the_limit_of_the_nesting_works_with_half_of_the_stack(string open, string close)
+    {
+        AddNestedChain(open, close, depth: 1);
+        string? value = null;
+
+        RunWithStack(NormalStack / 2, () => value = _host.EvaluateKey("K1"));
+
+        value!.Trim('<', '>').Should().Be("end");
+    }
+
     [Fact]
     public void Verify_reports_an_expression_and_runs_nothing()
     {
@@ -374,5 +406,21 @@ public sealed class TemplateEvaluatorTests
         for (var i = 1; i < keys; i++)
             _host.Values[$"K{i}"] = $"~{{config(K{i + 1}) ?? x}}";
         _host.Values[$"K{keys}"] = "end";
+    }
+
+    private void AddNestedChain(string open, string close, int depth)
+    {
+        for (var i = 1; i < 100; i++)
+            _host.Values[$"K{i}"] = $"{Repeat(open)}~{{config(K{i + 1})}}{Repeat(close)}";
+        _host.Values["K100"] = "end";
+
+        string Repeat(string text) => string.Concat(Enumerable.Repeat(text, depth));
+    }
+
+    private static void RunWithStack(int size, Action action)
+    {
+        var thread = new Thread(() => action(), size);
+        thread.Start();
+        thread.Join();
     }
 }
