@@ -1,3 +1,4 @@
+using DragoAnt.Configuration.Expressions.Evaluation;
 using Microsoft.Extensions.Configuration;
 
 namespace DragoAnt.Configuration.Expressions.Tests;
@@ -94,7 +95,8 @@ public sealed class CommandTimeoutTests
         try
         {
             var second = await Read(() => _host.Fail("~{busy}").Message).WaitAsync(TimeSpan.FromSeconds(15), cancellation);
-            second.Should().Contain("reads itself").And.Contain("another thread is still waiting for it");
+            second.Should().Contain("reads itself").And
+                .Contain("a parallel call of the same function takes longer than 0.05 s").And.Contain("CommandTimeout");
         }
         finally
         {
@@ -130,6 +132,16 @@ public sealed class CommandTimeoutTests
         _host.Evaluate("~{late}").Should().Be("done");
 
         (await first).Should().Be("done");
+    }
+
+    [Fact]
+    public void A_parallel_call_waits_for_the_function_and_its_fallback()
+    {
+        var limit = TimeSpan.FromSeconds(30);
+
+        ResultCache.WaitFor(limit, hasFallback: false).Should().Be(TimeSpan.FromSeconds(35));
+        ResultCache.WaitFor(limit, hasFallback: true).Should().Be(TimeSpan.FromSeconds(65));
+        ResultCache.WaitFor(Longest, hasFallback: true).Should().Be(Longest);
     }
 
     [Fact]

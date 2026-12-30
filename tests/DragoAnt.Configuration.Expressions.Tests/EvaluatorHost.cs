@@ -16,7 +16,13 @@ internal sealed class EvaluatorHost : IRawValues
 
     public ManualTime Time { get; } = new();
 
-    public TemplateEvaluator Evaluator => _evaluator ??= new(Options, Options.Registry, new(Time), this, () => Settings);
+    public TemplateEvaluator Evaluator => _evaluator ??= new(
+        Options,
+        Options.Registry,
+        new(Time),
+        new(Options),
+        this,
+        () => Settings);
 
     public string Evaluate(string text, string key = "Main") => Evaluator.Evaluate(key, new(text, Source));
 

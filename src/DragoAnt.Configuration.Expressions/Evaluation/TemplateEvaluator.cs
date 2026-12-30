@@ -11,6 +11,7 @@ internal sealed class TemplateEvaluator(
     ExpressionOptions options,
     FunctionRegistry registry,
     ResultCache cache,
+    ResolutionLog log,
     IRawValues values,
     Func<EvaluationSettings> settings)
 {
@@ -18,6 +19,7 @@ internal sealed class TemplateEvaluator(
     [ThreadStatic]
     private static List<(TemplateEvaluator Evaluator, string Key)>? _reading;
 
+    private readonly FunctionCaller _caller = new(options, cache);
     private readonly ConcurrentDictionary<string, bool> _referencedKeys = new(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyCollection<string> ReferencedKeys => [.. _referencedKeys.Keys];
@@ -42,7 +44,10 @@ internal sealed class TemplateEvaluator(
         reading.Add((this, key));
         try
         {
-            return Replace(template, origin);
+            var value = Replace(template, origin);
+            if (template.HasExpressions)
+                log.CountValue(key);
+            return value;
         }
         finally
         {
@@ -88,16 +93,47 @@ internal sealed class TemplateEvaluator(
     {
         var function = FindFunction(part);
         string[] arguments = [.. part.Arguments.Select(argument => Replace(argument.Value, origin))];
-        var value = function is null ? ReadConfig(arguments[0], origin) : Call(function, arguments, part, origin);
-        if (value is null)
+        TimeSpan? time = null;
+        var result = function is null
+            ? new(ReadConfig(arguments[0], origin))
+            : _caller.Call(function, arguments, out time);
+        if (time is { } callTime)
+            log.CountCall(callTime);
+
+        var value = result.Value ?? ReplaceFallback(part, result, origin);
+        if (FindFormat(part) is { } format)
+            value = Format(format, value, part, origin);
+
+        Log(part, function, result, time, origin);
+        return value;
+    }
+
+    private string ReplaceFallback(ExpressionPart part, Result result, Origin origin)
+    {
+        if (part.Fallback is { } fallback && !result.IsError)
+            return Replace(fallback.Value, origin);
+
+        var place = PlaceOf(part, origin);
+        throw result.Failure is { } failure ? failure.Error(place) : Errors.NoValue(place);
+    }
+
+    private void Log(ExpressionPart part, FunctionEntry? function, Result result, TimeSpan? time, Origin origin)
+    {
+        var expression = part.ToMaskedText(origin.Prefix);
+        if (result.Failure is { } failure)
         {
-            value = part.Fallback is { } fallback
-                ? Replace(fallback.Value, origin)
-                : throw Errors.NoValue(PlaceOf(part, origin));
+            var kind = result.IsFallback ? FallbackKind.InCode : FallbackKind.InText;
+            log.AddFallback(origin.Key, expression, kind, failure.Reason);
+            return;
         }
 
-        return FindFormat(part) is { } format ? Format(format, value, part, origin) : value;
+        var isPublic = function?.Extension is { HasPublicResults: true } && !result.IsFallback && !HidesArguments(part);
+        log.AddReplaced(origin.Key, expression, origin.Raw, isPublic ? result.Value : null, time);
     }
+
+    // A public function can return its argument, and that can be a secret of another function.
+    private static bool HidesArguments(ExpressionPart part) =>
+        part.Arguments.Any(argument => argument.IsQuoted || argument.Value.HasExpressions);
 
     private string? ReadConfig(string key, Origin origin)
     {
@@ -110,43 +146,6 @@ internal sealed class TemplateEvaluator(
 
         var raw = values.ReadFinal(key);
         return raw.Text is null ? null : Evaluate(key, raw);
-    }
-
-    private string? Call(FunctionEntry function, string[] arguments, ExpressionPart part, Origin origin)
-    {
-        var limit = (function.ExtensionKey as ExpressionExtension)?.CommandTimeout ?? options.CommandTimeout;
-        var result = cache.Get(function, arguments, limit, () => Run(function, arguments, limit));
-        return result.Error is null ? result.Value : throw result.Error(PlaceOf(part, origin));
-    }
-
-    private Result Run(FunctionEntry function, string[] arguments, TimeSpan limit)
-    {
-        var token = CancellationToken.None;
-        try
-        {
-            using var timeout = new CancellationTokenSource(limit);
-            token = timeout.Token;
-            return new(function.Invoke(new(options.ContentRoot, token), arguments));
-        }
-        catch (NoValueException)
-        {
-            return new(null);
-        }
-        catch (ExpressionException error)
-        {
-            return new(null, place => error.Detail is { } detail
-                ? Errors.FailedInContext(place, detail)
-                : new(error.Message, error.Keys));
-        }
-        catch (Exception) when (token.IsCancellationRequested)
-        {
-            return new(null, place => Errors.TookTooLong(place, limit), IsTimeout: true);
-        }
-        catch (Exception error)
-        {
-            var type = error.GetType().Name;
-            return new(null, place => Errors.FunctionFailed(place, type));
-        }
     }
 
     private string Format(Func<string, string> format, string value, ExpressionPart part, Origin origin)

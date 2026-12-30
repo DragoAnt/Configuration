@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace DragoAnt.Configuration.Expressions.Tests;
 
@@ -42,6 +43,20 @@ public abstract class HostTests : IAsyncDisposable
         configuration["Db"].Should().Be($"r-{Result}");
         configuration["E"].Should().Be("~{x}");
         _contentRoots.Select(root => Path.TrimEndingDirectorySeparator(root!)).Should().Equal(_temp.Path);
+    }
+
+    [Fact]
+    public async Task The_log_of_the_host_gets_the_entries_and_a_summary()
+    {
+        var log = new RecordingLoggerProvider();
+        Create("Development", """{"Db":"~{stand}"}""");
+        AddStand();
+        AddServices(services => services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(log)));
+
+        await Start();
+
+        log.Entries.Select(entry => entry.Id).Should().Equal(1, 2);
+        log.Entries[0].Text.Should().StartWith("Db: replaced ~{stand} in ").And.Contain("appsettings.json").And.NotContain(Result);
     }
 
     [Fact]

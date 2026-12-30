@@ -1,3 +1,5 @@
+using DragoAnt.Configuration.Expressions.Registration;
+
 namespace DragoAnt.Configuration.Expressions;
 
 /// <summary>A set of functions that is added with one call.</summary>
@@ -18,6 +20,20 @@ public abstract class ExpressionExtension
         get;
         set => field = value is { } time ? ExpressionOptions.CheckTimeout(time) : null;
     }
+
+    /// <summary>Lets the fallback in the text, after <c>??</c>, also replace a failure of a function of this extension.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#fallbacks"/></remarks>
+    /// <example><code>o.AddExtension&lt;OnePasswordExtension&gt;(op => op.FallbackOnFailure = true);</code></example>
+    public bool FallbackOnFailure { get; set; }
+
+    /// <summary>Says that the results of this extension are not secret, so the log shows them.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/logging/#results"/></remarks>
+    /// <example><code>protected override bool ShowsResults => true;</code></example>
+    protected virtual bool ShowsResults => false;
+
+    internal bool HasPublicResults => ShowsResults;
+
+    private ExpressionOptions Options => _options ?? throw Errors.ExtensionNotAdded(GetType().Name);
 
     /// <summary>Adds the functions that the extension always has; it runs once for each instance.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/extensions/"/></remarks>
@@ -46,12 +62,14 @@ public abstract class ExpressionExtension
         }
     }
 
-    internal void Register(string name, int? argumentCount, Func<ExpressionContext, IReadOnlyList<string>, string?> invoke)
-    {
-        if (_options is null)
-            throw Errors.ExtensionNotAdded(GetType().Name);
-        _options.Add(name, argumentCount, _owner, this, invoke);
-    }
+    internal void Register(string name, int? argumentCount, Func<ExpressionContext, IReadOnlyList<string>, string?> invoke) =>
+        Options.Add(name, argumentCount, _owner, this, invoke);
+
+    internal void RegisterFallback(
+        string name,
+        int? argumentCount,
+        Func<ExpressionContext, IReadOnlyList<string>, string?> invoke) =>
+        Options.AddFallback(new FallbackEntry(name, _owner, argumentCount, this, invoke));
 }
 
 /// <summary>A set of functions that get their own context.</summary>
@@ -118,12 +136,66 @@ public abstract class ExpressionExtension<TContext> : ExpressionExtension
         return Add(name, null, func);
     }
 
+    /// <summary>Adds a fallback for a function of this extension without arguments; it runs when the function has no value or fails.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#fallbacks"/></remarks>
+    /// <example><code>git.AddFallback("stand", ctx => "abc-50");</code></example>
+    public ExpressionExtension<TContext> AddFallback(string name, Func<TContext, string?> fallback)
+    {
+        ArgumentNullException.ThrowIfNull(fallback);
+        return AddFallback(name, 0, (context, _) => fallback(context));
+    }
+
+    /// <summary>Adds a fallback for a function of this extension with one argument.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#fallbacks"/></remarks>
+    /// <example><code>git.AddFallback("on", (ctx, stand) => stand);</code></example>
+    public ExpressionExtension<TContext> AddFallback(string name, Func<TContext, string, string?> fallback)
+    {
+        ArgumentNullException.ThrowIfNull(fallback);
+        return AddFallback(name, 1, (context, arguments) => fallback(context, arguments[0]));
+    }
+
+    /// <summary>Adds a fallback for a function of this extension with two arguments.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#fallbacks"/></remarks>
+    /// <example><code>git.AddFallback("join", (ctx, left, right) => left);</code></example>
+    public ExpressionExtension<TContext> AddFallback(string name, Func<TContext, string, string, string?> fallback)
+    {
+        ArgumentNullException.ThrowIfNull(fallback);
+        return AddFallback(name, 2, (context, arguments) => fallback(context, arguments[0], arguments[1]));
+    }
+
+    /// <summary>Adds a fallback for a function of this extension with three arguments.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#fallbacks"/></remarks>
+    /// <example><code>git.AddFallback("path", (ctx, a, b, c) => $"{a}/{b}");</code></example>
+    public ExpressionExtension<TContext> AddFallback(string name, Func<TContext, string, string, string, string?> fallback)
+    {
+        ArgumentNullException.ThrowIfNull(fallback);
+        return AddFallback(name, 3, (context, arguments) => fallback(context, arguments[0], arguments[1], arguments[2]));
+    }
+
+    /// <summary>Adds a fallback that gets the arguments of its function, whatever their number is.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#fallbacks"/></remarks>
+    /// <example><code>git.AddFallbackAny("list", (ctx, items) => "");</code></example>
+    public ExpressionExtension<TContext> AddFallbackAny(string name, Func<TContext, IReadOnlyList<string>, string?> fallback)
+    {
+        ArgumentNullException.ThrowIfNull(fallback);
+        return AddFallback(name, null, fallback);
+    }
+
     private ExpressionExtension<TContext> Add(
         string name,
         int? argumentCount,
         Func<TContext, IReadOnlyList<string>, string?> func)
     {
         Register(name, argumentCount, (context, arguments) => func(CreateContext(context), arguments));
+        return this;
+    }
+
+    private ExpressionExtension<TContext> AddFallback(
+        string name,
+        int? argumentCount,
+        Func<TContext, IReadOnlyList<string>, string?> fallback)
+    {
+        RegisterFallback(name, argumentCount, (context, arguments) => fallback(CreateContext(context), arguments));
         return this;
     }
 }

@@ -6,8 +6,8 @@ namespace DragoAnt.Configuration.Expressions.Provider;
 
 internal sealed class ExpressionConfigurationSource : IConfigurationSource
 {
-    // ConfigurationManager builds all providers again when a source is removed or inserted; the results must stay.
-    private readonly ConditionalWeakTable<IConfigurationRoot, ResultCache> _caches = [];
+    // ConfigurationManager builds all providers again when a source is removed or inserted; the results and the log must stay.
+    private readonly ConditionalWeakTable<IConfigurationRoot, Memory> _memories = [];
 
     public ExpressionOptions Options { get; } = new();
 
@@ -16,12 +16,20 @@ internal sealed class ExpressionConfigurationSource : IConfigurationSource
     public IConfigurationProvider Build(IConfigurationBuilder builder)
     {
         if (builder is IConfigurationRoot root)
-            return new ExpressionConfigurationProvider(Options, _caches.GetValue(root, _ => new()), () => Settings, () => root.Providers);
+            return Create(_memories.GetValue(root, _ => CreateMemory()), () => Settings, () => root.Providers);
 
         var settings = Settings;
         var earlier = EarlierProviders(builder);
-        return new ExpressionConfigurationProvider(Options, new ResultCache(), () => settings, () => earlier);
+        return Create(CreateMemory(), () => settings, () => earlier);
     }
+
+    private Memory CreateMemory() => new(new(), new(Options));
+
+    private ExpressionConfigurationProvider Create(
+        Memory memory,
+        Func<EvaluationSettings> settings,
+        Func<IEnumerable<IConfigurationProvider>> providers) =>
+        new(Options, memory.Results, memory.Log, settings, providers);
 
     private List<IConfigurationProvider> EarlierProviders(IConfigurationBuilder builder) =>
     [
@@ -31,4 +39,6 @@ internal sealed class ExpressionConfigurationSource : IConfigurationSource
                 ? provider
                 : throw Errors.SourceAddedLater(source.GetType().Name)),
     ];
+
+    private sealed record Memory(ResultCache Results, ResolutionLog Log);
 }

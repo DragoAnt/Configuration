@@ -16,8 +16,24 @@ internal static class Errors
     public static ExpressionException NameConflicts(IReadOnlyList<string> conflicts) => new(Text(
         $"These names are already used: {string.Join("; ", conflicts)}.",
         """put the second registration inside o.WithSchema("co", x => x.AddContoso()) to call its functions as co:name, """
-        + """or inside o.Rename("name", "new-name", x => x.AddContoso()) to change one name; give a format another name.""",
+        + """or inside o.Rename("name", "new-name", x => x.AddContoso()) to change one name; give a format another name; """
+        + "keep one fallback for each function.",
         "name-conflict"));
+
+    public static ExpressionException FallbackUnknown(string name, string owner) => new(Text(
+        $"The fallback '{name}' of {owner} has no function with this name.",
+        "correct the name, and add the fallback inside the same WithSchema or AddExtension as its function.",
+        "fallback-unknown"));
+
+    public static ExpressionException FallbackOwner(string name, string functionOwner, string fallbackOwner) => new(Text(
+        $"The function '{name}' comes from {functionOwner}, but its fallback comes from {fallbackOwner}.",
+        "add the fallback for a function of an extension in the callback of AddExtension, and for any other function on the options.",
+        "fallback-owner"));
+
+    public static ExpressionException FallbackArguments(string name, int? expected, int actual) => new(Text(
+        $"The fallback '{name}' takes {actual} arguments, but its function takes {expected?.ToString(CultureInfo.InvariantCulture) ?? "any number"}.",
+        "give both the same number of arguments, or use AddFallbackAny.",
+        "fallback-arguments"));
 
     public static ExpressionException ReservedName(string name) => new(Text(
         $"The function name '{name}' is reserved for the package.",
@@ -151,9 +167,9 @@ internal static class Errors
         "set the value where the function reads it, or add a fallback with ??.",
         "no-value");
 
-    public static ExpressionException FunctionFailed(ErrorPlace place, string exceptionType) => InExpression(
+    public static ExpressionException FunctionFailed(ErrorPlace place, string part, string exceptionType) => InExpression(
         place,
-        $"failed with {exceptionType}.",
+        $"failed{part} with {exceptionType}.",
         "debug the function; the message of the exception is not shown, because it can contain a secret.",
         "function-failed");
 
@@ -163,12 +179,12 @@ internal static class Errors
         "debug the format; the message of the exception is not shown, because it can contain a secret.",
         "format-failed");
 
-    public static ExpressionException FailedInContext(ErrorPlace place, ErrorDetail detail) =>
-        InExpression(place, $"failed: {detail.Problem}", detail.Fix, detail.Anchor);
+    public static ExpressionException FailedInContext(ErrorPlace place, string part, ErrorDetail detail) =>
+        InExpression(place, $"failed{part}: {detail.Problem}", detail.Fix, detail.Anchor);
 
-    public static ExpressionException TookTooLong(ErrorPlace place, TimeSpan limit) => InExpression(
+    public static ExpressionException TookTooLong(ErrorPlace place, string part, TimeSpan limit) => InExpression(
         place,
-        $"took longer than {Seconds(limit)} s.",
+        $"took longer than {Seconds(limit)} s{part}.",
         "check what the function waits for, or set a longer CommandTimeout on its extension or on the options.",
         "timeout");
 
@@ -178,11 +194,15 @@ internal static class Errors
         "check what that function waits for, or set a longer CommandTimeout on the extension or on the options.",
         "timeout");
 
-    public static ExpressionException ReadsItself(ErrorPlace place) => InExpression(
+    public static ExpressionException ReadsItself(ErrorPlace place, TimeSpan limit) => InExpression(
         place,
-        "reads itself, because its function reads a key that needs the same call, or another thread is still waiting for it.",
-        "do not read this key inside the function; if the function does not read it, check what it waits for.",
+        "reads itself, because its function reads a key that needs the same call, "
+        + $"or a parallel call of the same function takes longer than {Seconds(limit)} s.",
+        "do not read this key inside the function; if the function does not read it, check what it waits for, "
+        + "or set a longer CommandTimeout on its extension or on the options.",
         "reads-itself");
+
+    public static string LinkTo(string anchor) => Page + anchor;
 
     private static ExpressionException InContext(ErrorDetail detail) =>
         new(Text($"The function failed: {detail.Problem}", detail.Fix, detail.Anchor)) { Detail = detail };
@@ -193,7 +213,7 @@ internal static class Errors
     private static ExpressionException InValue(string key, string source, string problem, string fix, string anchor) =>
         new(Text($"{key}: {problem} Source: {source}.", fix, anchor), key);
 
-    private static string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
+    public static string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
 
-    private static string Text(string problem, string fix, string anchor) => $"{problem} Fix: {fix} Docs: {Page}{anchor}";
+    private static string Text(string problem, string fix, string anchor) => $"{problem} Fix: {fix} Docs: {LinkTo(anchor)}";
 }

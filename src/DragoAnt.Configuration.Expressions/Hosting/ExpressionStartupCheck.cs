@@ -1,13 +1,14 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace DragoAnt.Configuration.Expressions.Hosting;
 
-internal sealed class ExpressionStartupCheck(IConfiguration configuration) : IHostedLifecycleService
+internal sealed class ExpressionStartupCheck(IConfiguration configuration, ILoggerFactory loggerFactory) : IHostedLifecycleService
 {
     public Task StartingAsync(CancellationToken cancellationToken)
     {
-        ExpressionVerifier.Verify(configuration);
+        ExpressionVerifier.VerifyAtStart(configuration, loggerFactory);
         return Task.CompletedTask;
     }
 

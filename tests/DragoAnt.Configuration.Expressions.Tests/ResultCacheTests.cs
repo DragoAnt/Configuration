@@ -107,7 +107,7 @@ public sealed class ResultCacheTests
             var error = _host.FailKey("A");
             error.Keys.Should().Equal("A");
             error.Message.Should().StartWith("A: ~{own} reads itself").And
-                .Contain("another thread is still waiting for it").And.Contain("Fix: ").And.Contain("Docs: ");
+                .Contain("a parallel call of the same function takes longer than 30 s").And.Contain("Fix: ").And.Contain("Docs: ");
         }
     }
 

@@ -1,5 +1,6 @@
 using DragoAnt.Configuration.Expressions.Parsing;
 using DragoAnt.Configuration.Expressions.Registration;
+using Microsoft.Extensions.Logging;
 
 namespace DragoAnt.Configuration.Expressions;
 
@@ -24,6 +25,11 @@ public sealed class ExpressionOptions
     /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#timeout"/></remarks>
     /// <example><code>o.CommandTimeout = TimeSpan.FromMinutes(1);</code></example>
     public TimeSpan CommandTimeout { get; set => field = CheckTimeout(value); } = TimeSpan.FromSeconds(30);
+
+    /// <summary>Where the log goes; without it the entries wait for the start of the host and go to its log.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/logging/"/></remarks>
+    /// <example><code>o.LoggerFactory = LoggerFactory.Create(logging => logging.AddConsole());</code></example>
+    public ILoggerFactory? LoggerFactory { get; set; }
 
     internal bool ExpandsEverywhere { get; private set; }
 
@@ -83,6 +89,55 @@ public sealed class ExpressionOptions
         return AddDirect(func, name, null, func);
     }
 
+    /// <summary>Adds a fallback for a function without arguments; it runs when the function has no value or fails.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#fallbacks"/></remarks>
+    /// <example><code>o.AddFallback("stand", ctx => "abc-50");</code></example>
+    public ExpressionOptions AddFallback(string name, Func<ExpressionContext, string?> fallback)
+    {
+        ArgumentNullException.ThrowIfNull(fallback);
+        return AddDirectFallback(fallback, name, 0, (context, _) => fallback(context));
+    }
+
+    /// <summary>Adds a fallback for a function with one argument.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#fallbacks"/></remarks>
+    /// <example><code>o.AddFallback("upper", (ctx, text) => text);</code></example>
+    public ExpressionOptions AddFallback(string name, Func<ExpressionContext, string, string?> fallback)
+    {
+        ArgumentNullException.ThrowIfNull(fallback);
+        return AddDirectFallback(fallback, name, 1, (context, arguments) => fallback(context, arguments[0]));
+    }
+
+    /// <summary>Adds a fallback for a function with two arguments.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#fallbacks"/></remarks>
+    /// <example><code>o.AddFallback("join", (ctx, left, right) => left);</code></example>
+    public ExpressionOptions AddFallback(string name, Func<ExpressionContext, string, string, string?> fallback)
+    {
+        ArgumentNullException.ThrowIfNull(fallback);
+        return AddDirectFallback(fallback, name, 2, (context, arguments) => fallback(context, arguments[0], arguments[1]));
+    }
+
+    /// <summary>Adds a fallback for a function with three arguments.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#fallbacks"/></remarks>
+    /// <example><code>o.AddFallback("path", (ctx, a, b, c) => $"{a}/{b}");</code></example>
+    public ExpressionOptions AddFallback(string name, Func<ExpressionContext, string, string, string, string?> fallback)
+    {
+        ArgumentNullException.ThrowIfNull(fallback);
+        return AddDirectFallback(
+            fallback,
+            name,
+            3,
+            (context, arguments) => fallback(context, arguments[0], arguments[1], arguments[2]));
+    }
+
+    /// <summary>Adds a fallback that gets the arguments of its function, whatever their number is.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#fallbacks"/></remarks>
+    /// <example><code>o.AddFallbackAny("list", (ctx, items) => "");</code></example>
+    public ExpressionOptions AddFallbackAny(string name, Func<ExpressionContext, IReadOnlyList<string>, string?> fallback)
+    {
+        ArgumentNullException.ThrowIfNull(fallback);
+        return AddDirectFallback(fallback, name, null, fallback);
+    }
+
     /// <summary>Adds a format that makes a value safe for the text around it.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/formats/"/></remarks>
     /// <example><code>o.AddFormat("xml", value => SecurityElement.Escape(value));</code></example>
@@ -135,7 +190,7 @@ public sealed class ExpressionOptions
             try
             {
                 register(this);
-                Registry.Change(start, entry => entry with { Name = $"{schema}:{entry.Name}" });
+                Registry.ChangeNames(start, name => $"{schema}:{name}");
             }
             finally
             {
@@ -160,7 +215,7 @@ public sealed class ExpressionOptions
             var inside = Registry.StagedNames(start);
             if (!inside.Contains(name))
                 throw Errors.RenameUnknown(name, inside);
-            Registry.Change(start, entry => entry.Name == name ? entry with { Name = newName } : entry);
+            Registry.ChangeNames(start, added => added == name ? newName : added);
         });
         return this;
     }
@@ -171,8 +226,11 @@ public sealed class ExpressionOptions
     internal void Apply(Action<ExpressionOptions> configure)
     {
         var (contentRoot, commandTimeout, expandsEverywhere) = (ContentRoot, CommandTimeout, ExpandsEverywhere);
+        var loggerFactory = LoggerFactory;
         string[] localEnvironments = [.. LocalEnvironments];
-        var extensionTimeouts = Registry.Extensions.Select(extension => (extension, extension.CommandTimeout)).ToList();
+        var extensions = Registry.Extensions
+            .Select(extension => (extension, extension.CommandTimeout, extension.FallbackOnFailure))
+            .ToList();
         try
         {
             Registry.Scope(_ => configure(this));
@@ -180,10 +238,11 @@ public sealed class ExpressionOptions
         catch
         {
             (ContentRoot, CommandTimeout, ExpandsEverywhere) = (contentRoot, commandTimeout, expandsEverywhere);
+            LoggerFactory = loggerFactory;
             LocalEnvironments.Clear();
             LocalEnvironments.UnionWith(localEnvironments);
-            foreach (var (extension, timeout) in extensionTimeouts)
-                extension.CommandTimeout = timeout;
+            foreach (var (extension, timeout, fallbackOnFailure) in extensions)
+                (extension.CommandTimeout, extension.FallbackOnFailure) = (timeout, fallbackOnFailure);
             throw;
         }
     }
@@ -202,6 +261,12 @@ public sealed class ExpressionOptions
         Registry.Scope(_ => Registry.Add(new(name, owner, argumentCount, extensionKey, invoke)));
     }
 
+    internal void AddFallback(FallbackEntry entry)
+    {
+        RequireFunctionName(entry.Name);
+        Registry.Scope(_ => Registry.AddFallback(entry));
+    }
+
     private ExpressionOptions AddDirect(
         Delegate func,
         string name,
@@ -209,6 +274,16 @@ public sealed class ExpressionOptions
         Func<ExpressionContext, IReadOnlyList<string>, string?> invoke)
     {
         Add(name, argumentCount, Owner(nameof(AddFunc), func), new object(), invoke);
+        return this;
+    }
+
+    private ExpressionOptions AddDirectFallback(
+        Delegate fallback,
+        string name,
+        int? argumentCount,
+        Func<ExpressionContext, IReadOnlyList<string>, string?> invoke)
+    {
+        AddFallback(new FallbackEntry(name, Owner(nameof(AddFallback), fallback), argumentCount, null, invoke));
         return this;
     }
 

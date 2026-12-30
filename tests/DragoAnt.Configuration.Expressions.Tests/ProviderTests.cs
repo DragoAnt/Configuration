@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace DragoAnt.Configuration.Expressions.Tests;
@@ -359,6 +360,7 @@ public abstract class ProviderTests : IDisposable
             o =>
             {
                 o.ContentRoot = "root";
+                o.LoggerFactory = NullLoggerFactory.Instance;
                 o.CommandTimeout = TimeSpan.FromSeconds(1);
                 o.LocalEnvironments.Clear();
                 o.LocalEnvironments.Add("Local");
@@ -371,6 +373,7 @@ public abstract class ProviderTests : IDisposable
         Builder.Build()["Db"].Should().Be("f1");
         var options = Builder.Sources.OfType<ExpressionConfigurationSource>().Should().ContainSingle().Which.Options;
         options.ContentRoot.Should().BeNull();
+        options.LoggerFactory.Should().BeNull();
         options.CommandTimeout.Should().Be(TimeSpan.FromSeconds(30));
         options.LocalEnvironments.Should().Equal("Development");
         options.ExpandsEverywhere.Should().BeFalse();

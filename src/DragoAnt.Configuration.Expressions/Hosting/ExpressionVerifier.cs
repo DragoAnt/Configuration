@@ -2,6 +2,7 @@ using DragoAnt.Configuration.Expressions.Evaluation;
 using DragoAnt.Configuration.Expressions.Parsing;
 using DragoAnt.Configuration.Expressions.Provider;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace DragoAnt.Configuration.Expressions.Hosting;
 
@@ -14,8 +15,11 @@ internal sealed class ExpressionVerifier
     private readonly IConfigurationProvider[] _laterFromLast;
     private readonly List<ExpressionException> _errors = [];
 
-    private ExpressionVerifier(IConfigurationRoot root)
+    private ExpressionVerifier(IConfiguration configuration)
     {
+        if (configuration is not IConfigurationRoot root)
+            throw Errors.NotTheRoot();
+
         var providers = root.Providers.ToList();
         var index = providers.FindLastIndex(provider => provider is ExpressionConfigurationProvider);
         if (index < 0)
@@ -26,15 +30,22 @@ internal sealed class ExpressionVerifier
         _laterFromLast = [.. providers.Skip(index + 1).Reverse()];
     }
 
-    public static void Verify(IConfiguration configuration)
-    {
-        if (configuration is not IConfigurationRoot root)
-            throw Errors.NotTheRoot();
+    public static void Verify(IConfiguration configuration) => new ExpressionVerifier(configuration).Check();
 
-        var verifier = new ExpressionVerifier(root);
-        verifier.CheckValues();
-        verifier.CheckReferencedKeys();
-        verifier.ThrowErrors();
+    public static void VerifyAtStart(IConfiguration configuration, ILoggerFactory loggerFactory)
+    {
+        var verifier = new ExpressionVerifier(configuration);
+        var log = verifier._expressions.Log;
+        log.UseHost(loggerFactory);
+        verifier.Check();
+        log.AddSummary();
+    }
+
+    private void Check()
+    {
+        CheckValues();
+        CheckReferencedKeys();
+        ThrowErrors();
     }
 
     private void CheckValues()
