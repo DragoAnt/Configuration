@@ -1,49 +1,87 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace DragoAnt.Configuration.Expressions.Tests;
 
-/// <summary>Reads one value with the AWS functions through the real provider.</summary>
+/// <summary>Reads values with the AWS functions through the real provider; no error and no log entry may have the secret.</summary>
 internal static class AwsReader
 {
     public const string Secret = "hunter2";
 
-    public static string? Read(string value, Action<AwsExtension> configure) => Build(configure, ("Db", value))["Db"];
+    private const string FallbackWarning = "because the function";
 
-    /// <summary>Returns the message of the error, after a check that neither it nor the log has the secret.</summary>
+    public static string? Read(string value, Action<AwsExtension> configure)
+    {
+        using var log = new RecordingLoggerProvider();
+        using var factory = log.CreateFactory();
+        try
+        {
+            return Build(configure, factory, ("Db", value))["Db"];
+        }
+        finally
+        {
+            HasNoSecret(log);
+        }
+    }
+
+    /// <summary>Checks that the function has no value, which is not a failure.</summary>
+    public static void HasNoValue(string expression, Action<AwsExtension> configure)
+    {
+        using var log = new RecordingLoggerProvider();
+        using var factory = log.CreateFactory();
+        var root = Build(configure, factory, ("Db", $"~{{{expression}}}"), ("Logged", $"~{{{expression} ?? abc-50}}"));
+
+        ReadError(root).Should().Contain("has no value");
+        root["Logged"].Should().Be("abc-50");
+
+        log.Entries.Should().NotBeEmpty().And.NotContain(entry => entry.Text.Contains(FallbackWarning));
+        HasNoSecret(log);
+    }
+
+    /// <summary>Checks that the function fails, and returns the message.</summary>
     public static string Fail(string expression, Action<AwsExtension> configure)
     {
         using var log = new RecordingLoggerProvider();
         using var factory = log.CreateFactory();
-        var root = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
+        var root = Build(
+            aws =>
             {
-                ["Db"] = $"~{{{expression}}}",
-                ["Logged"] = $"~{{{expression} ?? abc-50}}",
-            })
+                aws.FallbackOnFailure = true;
+                configure(aws);
+            },
+            factory,
+            ("Db", $"~{{{expression}}}"),
+            ("Logged", $"~{{{expression} ?? abc-50}}"));
+
+        var message = ReadError(root);
+        root["Logged"].Should().Be("abc-50");
+
+        log.Entries.Should().ContainSingle(entry => entry.Text.Contains(FallbackWarning));
+        HasNoSecret(log);
+        return message;
+    }
+
+    public static IConfigurationRoot Build(
+        Action<AwsExtension> configure,
+        ILoggerFactory? factory,
+        params (string Key, string Value)[] values) =>
+        new ConfigurationBuilder()
+            .AddInMemoryCollection(values.Select(value => KeyValuePair.Create(value.Key, (string?)value.Value)))
             .AddExpressions(ExpressionMode.Expand, o =>
             {
                 o.LoggerFactory = factory;
-                o.AddExtension<AwsExtension>(aws =>
-                {
-                    aws.FallbackOnFailure = true;
-                    configure(aws);
-                });
+                o.AddExtension(configure);
             })
             .Build();
 
+    private static string ReadError(IConfigurationRoot root)
+    {
         var read = () => root["Db"];
-
         var error = read.Should().Throw<ExpressionException>().Which;
         error.ToString().Should().NotContain(Secret);
-        root["Logged"].Should().Be("abc-50");
-        log.Entries.Should().ContainSingle(entry => entry.Text.Contains("because the function"))
-            .Which.Text.Should().NotContain(Secret);
         return error.Message;
     }
 
-    public static IConfigurationRoot Build(Action<AwsExtension> configure, params (string Key, string Value)[] values) =>
-        new ConfigurationBuilder()
-            .AddInMemoryCollection(values.Select(value => KeyValuePair.Create(value.Key, (string?)value.Value)))
-            .AddExpressions(ExpressionMode.Expand, o => o.AddExtension(configure))
-            .Build();
+    private static void HasNoSecret(RecordingLoggerProvider log) =>
+        log.Entries.Should().NotContain(entry => entry.Text.Contains(Secret));
 }

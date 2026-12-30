@@ -19,6 +19,11 @@ updates:
       microsoft:
         patterns:
           - Microsoft.*
+    ignore:
+      # 4.1 warns in every net8.0 build, see the project of the AWS package.
+      - dependency-name: AWSSDK.*
+        update-types:
+          - version-update:semver-minor
 
   - package-ecosystem: dotnet-sdk
     directory: /

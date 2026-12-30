@@ -26,16 +26,23 @@ internal sealed class AwsStore(AwsExtension settings)
 
         var request = new GetSecretValueRequest { SecretId = arguments[0] };
         var secret = Call(ctx, () => Secrets().GetSecretValueAsync(request, ctx.CancellationToken));
-        var text = secret.SecretString
-            ?? throw ctx.Fail("the secret is binary.", "store it as a text; a binary secret cannot be a configuration value.");
+        if (secret is { SecretString: null, SecretBinary: not null })
+            throw ctx.Fail("the secret is binary.", "store it as a text; a binary secret cannot be a configuration value.");
+
+        var text = secret.SecretString ?? throw WithoutValue(ctx);
         return arguments.Count == 1 ? text : ReadField(ctx, text, arguments[1]);
     }
 
     public string? ReadParameter(ExpressionContext ctx, string name)
     {
         var request = new GetParameterRequest { Name = name, WithDecryption = true };
-        return Call(ctx, () => Parameters().GetParameterAsync(request, ctx.CancellationToken)).Parameter.Value;
+        var answer = Call(ctx, () => Parameters().GetParameterAsync(request, ctx.CancellationToken));
+        return answer.Parameter?.Value ?? throw WithoutValue(ctx);
     }
+
+    private static Exception WithoutValue(ExpressionContext ctx) => ctx.Fail(
+        "AWS answered without a value.",
+        "check the value in AWS, and the address when ServiceUrl or AWS_ENDPOINT_URL is set.");
 
     private static string? ReadField(ExpressionContext ctx, string secret, string field)
     {
@@ -62,7 +69,8 @@ internal sealed class AwsStore(AwsExtension settings)
     {
         try
         {
-            return call().GetAwaiter().GetResult();
+            // The SDK looks for the login without the token, so the wait ends here and not in the SDK.
+            return Task.Run(call, ctx.CancellationToken).WaitAsync(ctx.CancellationToken).GetAwaiter().GetResult();
         }
         // By type, not by code: the login with SSO has a ResourceNotFoundException too, for a wrong role.
         catch (Exception error) when (error is SecretNotFoundException or ParameterNotFoundException)
@@ -83,21 +91,59 @@ internal sealed class AwsStore(AwsExtension settings)
 
     private string LoginFix()
     {
-        var profile = string.IsNullOrEmpty(settings.Profile) ? "" : $" --profile {settings.Profile}";
+        var profile = settings.Profile switch
+        {
+            null or "" => "",
+            var name when name.Contains(' ') => $" --profile \"{name}\"",
+            var name => $" --profile {name}",
+        };
         return $"run 'aws sso login{profile}', or set Profile and Region of AwsExtension to the account that has the value.";
     }
 
     private AmazonSecretsManagerClient Secrets()
     {
         lock (_gate)
-            return _secrets ??= new(Configure(new AmazonSecretsManagerConfig()));
+        {
+            if (_secrets is not null)
+                return _secrets;
+
+            var config = Configure(new AmazonSecretsManagerConfig());
+            return _secrets = FindSsoLogin() is { } login ? new(login, config) : new(config);
+        }
     }
 
     private AmazonSimpleSystemsManagementClient Parameters()
     {
         lock (_gate)
-            return _parameters ??= new(Configure(new AmazonSimpleSystemsManagementConfig()));
+        {
+            if (_parameters is not null)
+                return _parameters;
+
+            var config = Configure(new AmazonSimpleSystemsManagementConfig());
+            return _parameters = FindSsoLogin() is { } login ? new(login, config) : new(config);
+        }
     }
+
+    // The search of the SDK refuses a profile with SSO, from the settings and from the environment.
+    private AWSCredentials? FindSsoLogin()
+    {
+        var name = settings.Profile;
+        if (string.IsNullOrEmpty(name))
+        {
+            if (IsSet("AWS_ACCESS_KEY_ID") || IsSet("AWS_WEB_IDENTITY_TOKEN_FILE"))
+                return null;
+            name = IsSet("AWS_PROFILE") ? Environment.GetEnvironmentVariable("AWS_PROFILE") : "default";
+        }
+
+        var profiles = new CredentialProfileStoreChain();
+        return profiles.TryGetProfile(name, out var profile)
+            && !string.IsNullOrEmpty(profile.Options.SsoAccountId)
+            && profiles.TryGetAWSCredentials(name, out var login)
+                ? login
+                : null;
+    }
+
+    private static bool IsSet(string variable) => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(variable));
 
     private T Configure<T>(T config)
         where T : ClientConfig

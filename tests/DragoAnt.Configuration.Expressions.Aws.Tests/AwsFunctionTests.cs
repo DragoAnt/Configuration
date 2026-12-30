@@ -53,7 +53,7 @@ public sealed class AwsFunctionTests
     {
         using var aws = FakeAws.Answers(SecretWith("""{"text":"hunter2"}"""));
 
-        AwsReader.Read($"~{{aws-secret(contoso/db, {field}) ?? abc-50}}", x => x.ServiceUrl = aws.Url).Should().Be("abc-50");
+        AwsReader.HasNoValue($"aws-secret(contoso/db, {field})", x => x.ServiceUrl = aws.Url);
     }
 
     [Theory]
@@ -64,10 +64,20 @@ public sealed class AwsFunctionTests
     {
         using var aws = FakeAws.Fails(code);
 
-        AwsReader.Read($"~{{{expression} ?? abc-50}}", x => x.ServiceUrl = aws.Url).Should().Be("abc-50");
+        AwsReader.HasNoValue(expression, x => x.ServiceUrl = aws.Url);
+    }
 
-        var read = () => AwsReader.Read($"~{{{expression}}}", x => x.ServiceUrl = aws.Url);
-        read.Should().Throw<ExpressionException>().Which.Message.Should().Contain("has no value").And.NotContain(Secret);
+    [Theory]
+    [InlineData("aws-secret(contoso)", "{}")]
+    [InlineData("aws-secret(contoso, field)", """{"Name":"hunter2"}""")]
+    [InlineData("aws-param(contoso)", "{}")]
+    [InlineData("aws-param(contoso)", """{"Parameter":{"Name":"hunter2"}}""")]
+    public void An_answer_without_a_value_is_an_error(string expression, string answer)
+    {
+        using var aws = FakeAws.Answers(answer);
+
+        AwsReader.Fail(expression, x => x.ServiceUrl = aws.Url).Should()
+            .Contain("failed: AWS answered without a value.").And.Contain("ServiceUrl or AWS_ENDPOINT_URL");
     }
 
     [Theory]
@@ -106,6 +116,18 @@ public sealed class AwsFunctionTests
 
         AwsReader.Fail("aws-secret(contoso)", x => x.ServiceUrl = aws.Url).Should()
             .Contain("the call of AWS failed with AmazonSecretsManagerException.");
+    }
+
+    [Theory]
+    [InlineData(64, true)]
+    [InlineData(65, false)]
+    public void A_code_is_shown_up_to_64_letters(int length, bool isShown)
+    {
+        var code = new string('A', length);
+        using var aws = FakeAws.Fails(code);
+
+        AwsReader.Fail("aws-secret(contoso)", x => x.ServiceUrl = aws.Url).Should()
+            .Contain($"the call of AWS failed with {(isShown ? code : "AmazonSecretsManagerException")}.");
     }
 
     [Theory]

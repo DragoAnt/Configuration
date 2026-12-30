@@ -7,11 +7,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="AWSSDK.SecretsManager" Version="4.1.100.1" />
-    <PackageReference Include="AWSSDK.SimpleSystemsManagement" Version="4.1.100.1" />
-    <!-- The SDK loads these two by name for a profile with SSO; no code here uses them. -->
-    <PackageReference Include="AWSSDK.SSO" Version="4.1.100.1" />
-    <PackageReference Include="AWSSDK.SSOOIDC" Version="4.1.100.1" />
+    <!-- 4.0 on purpose: 4.1 brings System.IO.Hashing 11, which warns in every net8.0 build. The SDK loads the two SSO packages by name. -->
+    <PackageReference Include="AWSSDK.SecretsManager" Version="4.0.100.26" />
+    <PackageReference Include="AWSSDK.SimpleSystemsManagement" Version="4.0.105.1" />
+    <PackageReference Include="AWSSDK.SSO" Version="4.0.100.27" />
+    <PackageReference Include="AWSSDK.SSOOIDC" Version="4.0.100.26" />
   </ItemGroup>
 
   <ItemGroup>
