@@ -1,0 +1,20 @@
+<Project>
+
+  <!-- The build SDK wires xunit.v3 only for .NET, but xunit.v3 also runs on .NET Framework: Directory.Build.targets does it. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net48'">
+    <DASDK_TestingFramework>None</DASDK_TestingFramework>
+  </PropertyGroup>
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- net48 and net9.0 have no build of their own in the libraries, so they run the one for netstandard2.0. -->
+  <PropertyGroup Condition="'$(IsTestsProject)' == 'True'">
+    <TargetFrameworks>net9.0;net10.0;net11.0</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net48;$(TargetFrameworks)</TargetFrameworks>
+  </PropertyGroup>
+
+  <!-- The coverage tool of the test SDK brings 10.0.10, which has known vulnerabilities. -->
+  <ItemGroup>
+    <PackageReference Include="System.Text.Json" Version="$(MicrosoftVersion)" />
+  </ItemGroup>
+</Project>

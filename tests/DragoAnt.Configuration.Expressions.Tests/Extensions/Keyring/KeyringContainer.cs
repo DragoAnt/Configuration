@@ -1,0 +1,72 @@
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
+
+namespace DragoAnt.Configuration.Expressions.Tests;
+
+/// <summary>A Linux container with an unlocked GNOME keyring; the commands run in its D-Bus session.</summary>
+internal sealed class KeyringContainer : IAsyncDisposable
+{
+    private const string Start =
+        """
+        set -e
+        apk add --no-cache dbus gnome-keyring libsecret
+        exec dbus-run-session -- sh -c '
+            printf %s "$DBUS_SESSION_BUS_ADDRESS" > /tmp/bus
+            printf test | gnome-keyring-daemon --unlock --components=secrets
+            touch /tmp/ready
+            exec sleep 3600'
+        """;
+
+    private readonly IContainer _container = new ContainerBuilder("alpine:3.22.1")
+        // The daemon has this capability on its file and does not start without it.
+        .WithCreateParameterModifier(parameters => parameters.HostConfig!.CapAdd = ["IPC_LOCK"])
+        .WithEntrypoint("sh", "-c")
+        .WithCommand(Start)
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilCommandIsCompleted(
+            ["test", "-f", "/tmp/ready"],
+            strategy => strategy.WithTimeout(TimeSpan.FromMinutes(3))))
+        .Build();
+
+    public static async Task<KeyringContainer> StartNew(CancellationToken cancellation)
+    {
+        var keyring = new KeyringContainer();
+        try
+        {
+            await keyring._container.StartAsync(cancellation);
+            return keyring;
+        }
+        catch
+        {
+            await keyring.DisposeAsync();
+            throw;
+        }
+    }
+
+    public ValueTask DisposeAsync() => _container.DisposeAsync();
+
+    public async Task Store(string service, string? user, string password, CancellationToken cancellation) =>
+        (await Run(
+            """password="$1"; shift; printf %s "$password" | secret-tool store --label=test -- "$@" """,
+            [password, "service", service, .. user is null ? Array.Empty<string>() : ["username", user]],
+            cancellation)).Should().Be(new Reply(0));
+
+    public async Task Lock(CancellationToken cancellation) =>
+        (await Run(
+            """
+            dbus-send --session --print-reply --dest=org.freedesktop.secrets /org/freedesktop/secrets \
+                org.freedesktop.Secret.Service.Lock array:objpath:/org/freedesktop/secrets/collection/login
+            """,
+            [],
+            cancellation)).ExitCode.Should().Be(0);
+
+    public Task<Reply> SecretTool(string[] arguments, CancellationToken cancellation) =>
+        Run("""secret-tool "$@" """, arguments, cancellation);
+
+    private async Task<Reply> Run(string script, string[] arguments, CancellationToken cancellation)
+    {
+        var result = await _container.ExecAsync(
+            ["sh", "-c", $"export DBUS_SESSION_BUS_ADDRESS=\"$(cat /tmp/bus)\"\n{script}", "sh", .. arguments],
+            cancellation);
+        return new((int)result.ExitCode!.Value, result.Stdout, result.Stderr);
+    }
+}

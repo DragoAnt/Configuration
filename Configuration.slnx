@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="src/DragoAnt.Configuration.Expressions.Aws/DragoAnt.Configuration.Expressions.Aws.csproj" />
+  <Project Path="src/DragoAnt.Configuration.Expressions.Azure/DragoAnt.Configuration.Expressions.Azure.csproj" />
+  <Project Path="src/DragoAnt.Configuration.Expressions/DragoAnt.Configuration.Expressions.csproj" />
+  <Project Path="tests/CommandProbe/CommandProbe.csproj" />
+  <Project Path="tests/DragoAnt.Configuration.Expressions.Aws.Tests/DragoAnt.Configuration.Expressions.Aws.Tests.csproj" />
+  <Project Path="tests/DragoAnt.Configuration.Expressions.Azure.Tests/DragoAnt.Configuration.Expressions.Azure.Tests.csproj" />
+  <Project Path="tests/DragoAnt.Configuration.Expressions.Docs.Tests/DragoAnt.Configuration.Expressions.Docs.Tests.csproj" />
+  <Project Path="tests/DragoAnt.Configuration.Expressions.Tests/DragoAnt.Configuration.Expressions.Tests.csproj" />
+  <Project Path="tests/TestWeb/TestWeb.csproj" />
+</Solution>

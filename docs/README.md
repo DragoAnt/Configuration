@@ -1,0 +1,67 @@
+# DragoAnt.Configuration.Expressions
+
+Write an expression in a settings file, and .NET configuration replaces it when the value is read:
+
+```jsonc
+{
+  "ConnectionStrings": {
+    "Main": "Server=localhost;Database=~{branch | conn};Password=~{1pass(op://dev/retail/password) | conn}"
+  }
+}
+```
+
+`~{branch}` becomes the current git branch. `~{1pass(...)}` becomes a password from 1Password. Your code reads `ConnectionStrings:Main` as before.
+
+The library is for local development. It has two uses:
+
+- **No plain password in a settings file.** The file holds a reference, and a store holds the password.
+- **One profile instead of one for each test environment.** The value follows the git branch, the worktree or your own function.
+
+## Start
+
+| You want | Read |
+| --- | --- |
+| to see it work in five minutes | [Quickstart](quickstart.md) |
+| to add your own function | [Functions](functions.md) |
+| to share functions in a company | [Your own extension](extensions.md) |
+| to use a password in a connection string or an address | [Special characters](formats.md) |
+| to use it in a container or in CI | [Containers and CI](containers.md) |
+| to write tests | [Testing](testing.md) |
+| to understand an error | [Errors](errors.md) |
+| to know what it protects from | [Security](concepts/security.md) |
+
+## Where a value can come from
+
+| Source | Example | Page |
+| --- | --- | --- |
+| environment variable, file, user, machine | `~{env(DB_PWD)}` | [Environment](environment.md) |
+| git branch, worktree, port | `~{branch}` | [Git](git.md) |
+| 1Password | `~{1pass(op://dev/retail/password)}` | [1Password](1password.md) |
+| keyring of Windows, macOS or Linux | `~{keyring(contoso)}` | [Keyring](keyring.md) |
+| Vault or OpenBao | `~{vault(app/db, password)}` | [Vault](vault.md) |
+| port of a container | `~{docker(contoso-db, 5432)}` | [Docker](docker.md) |
+| context of kubectl | `~{kube(namespace)}` | [Kubernetes](kubernetes.md) |
+| AWS Secrets Manager, Parameter Store | `~{aws-secret(contoso/db)}` | [AWS](aws.md) |
+| Azure Key Vault | `~{azure-secret(contoso-dev, db-password)}` | [Azure](azure.md) |
+| another key of the configuration | `~{config(Vars:Domain)}` | [Syntax](syntax.md#read-another-key) |
+
+## Packages
+
+| Package | What is in it |
+| --- | --- |
+| [DragoAnt.Configuration.Expressions](https://www.nuget.org/packages/DragoAnt.Configuration.Expressions) | the engine, Environment, Git, 1Password, Keyring, Vault, Docker, Kubernetes |
+| [DragoAnt.Configuration.Expressions.Aws](https://www.nuget.org/packages/DragoAnt.Configuration.Expressions.Aws) | AWS |
+| [DragoAnt.Configuration.Expressions.Azure](https://www.nuget.org/packages/DragoAnt.Configuration.Expressions.Azure) | Azure |
+
+An extension does nothing until you add it with `AddExtension`.
+
+## Supported targets
+
+All three packages have a build for .NET Standard 2.0, .NET 10 and .NET 11. The build for .NET Standard is tested on .NET Framework 4.8 and .NET 9, and was tried by hand in a web host on .NET 8. The functions, the settings and the errors are the same everywhere, but .NET Framework has three differences. `file` cannot read a named pipe there, and a path such as `ab:c` is an error and not a missing file. A proxy variable such as `HTTPS_PROXY` that cannot be read is an error of `vault` there. In a console with UTF-8, a command that reads its input gets a byte order mark and not an empty input. A secure connection uses the TLS versions that your system and your application allow. The library does not change them.
+
+The examples in these pages use new C#. A .NET Framework project has C# 7.3 by default, so set `<LangVersion>latest</LangVersion>` in the project file to compile them.
+
+The build for .NET 11 adds two things for the commands that the library starts, such as `op` or `kubectl`:
+
+- On Windows, a running command ends when your application is killed.
+- A running command does not hold files or pipes of your application open.

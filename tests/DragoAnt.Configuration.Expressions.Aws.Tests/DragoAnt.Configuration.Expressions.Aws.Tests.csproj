@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <DefineConstants Condition="'$(TargetFramework)' == 'net11.0'">$(DefineConstants);RUNS_CONTAINERS</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Testcontainers" Version="4.17.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="$(MicrosoftVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/DragoAnt.Configuration.Expressions.Aws/DragoAnt.Configuration.Expressions.Aws.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Shared/*.cs" LinkBase="Shared" />
+    <Compile Include="../DragoAnt.Configuration.Expressions.Tests/RecordingLoggerProvider.cs" LinkBase="Shared" />
+    <None Update="aws/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,127 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+
+if (Fake.IsUsed)
+    return Fake.Run(args);
+
+switch (args)
+{
+    case ["print", .. var lines]:
+        Console.WriteLine(string.Join('\n', lines));
+        return 0;
+
+    case ["exit", var code]:
+        Console.WriteLine("output");
+        return int.Parse(code, CultureInfo.InvariantCulture);
+
+    case ["large", var length]:
+        var text = new string('x', int.Parse(length, CultureInfo.InvariantCulture));
+        Console.Error.WriteLine(text);
+        Console.WriteLine(text);
+        return 0;
+
+    case ["input"]:
+        using (var input = Console.OpenStandardInput())
+        using (var copy = new MemoryStream())
+        {
+            input.CopyTo(copy);
+            Console.WriteLine(copy.Length);
+        }
+
+        return 0;
+
+    case ["folder"]:
+        Console.WriteLine(Environment.CurrentDirectory);
+        return 0;
+
+    case ["sleep", var processIdFile]:
+        return Sleep(processIdFile);
+
+    case ["child", var processIdFile]:
+        using (var child = Process.Start(Environment.ProcessPath!, ["sleep", processIdFile]))
+            child.WaitForExit();
+        return 0;
+
+    case ["leave", var processIdFile]:
+        Console.WriteLine("output");
+        Process.Start(Environment.ProcessPath!, ["sleep", processIdFile]).Dispose();
+        return 0;
+
+    case ["repeat", var part, var count]:
+        WriteOnce(string.Concat(Enumerable.Repeat(part, int.Parse(count, CultureInfo.InvariantCulture))));
+        return 0;
+
+    case ["bytes", var output, var error, var count]:
+        using (var stream = Console.OpenStandardError())
+            stream.Write(Convert.FromHexString(error));
+        using (var stream = Console.OpenStandardOutput())
+        {
+            stream.Write(Convert.FromHexString(output));
+            stream.Write(Encoding.UTF8.GetBytes(new string('x', int.Parse(count, CultureInfo.InvariantCulture))));
+        }
+
+        return 0;
+
+    case ["hold", var part, var count, var processIdFile]:
+        WriteOnce(string.Concat(Enumerable.Repeat(part, int.Parse(count, CultureInfo.InvariantCulture))));
+        Process.Start(Environment.ProcessPath!, ["sleep", processIdFile]).Dispose();
+        return 0;
+
+    case ["flood", var code, var processIdFile]:
+        Process.Start(Environment.ProcessPath!, ["pour", processIdFile]).Dispose();
+        return int.Parse(code, CultureInfo.InvariantCulture);
+
+    case ["fill", var name, var count, var processIdFile]:
+        WriteProcessId(processIdFile);
+        var megabyte = CreateMegabyte();
+        using (var stream = name == "error" ? Console.OpenStandardError() : Console.OpenStandardOutput())
+        {
+            for (var i = 0; i < int.Parse(count, CultureInfo.InvariantCulture); i++)
+                stream.Write(megabyte);
+        }
+
+        Thread.Sleep(TimeSpan.FromMinutes(1));
+        return 0;
+
+    case ["pour", var processIdFile]:
+        var block = CreateMegabyte();
+        using (var output = Console.OpenStandardOutput())
+        using (var error = Console.OpenStandardError())
+        {
+            for (var i = 0; i < 100; i++)
+            {
+                output.Write(block);
+                error.Write(block);
+            }
+        }
+
+        return Sleep(processIdFile);
+
+    default:
+        return 64;
+}
+
+static int Sleep(string processIdFile)
+{
+    WriteProcessId(processIdFile);
+    Thread.Sleep(TimeSpan.FromMinutes(1));
+    return 0;
+}
+
+static void WriteProcessId(string file) =>
+    File.WriteAllText(file, Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+
+static byte[] CreateMegabyte()
+{
+    var bytes = new byte[1024 * 1024];
+    Array.Fill(bytes, (byte)'x');
+    return bytes;
+}
+
+// Console.Write splits the text; the tests need one write.
+static void WriteOnce(string text)
+{
+    using var output = Console.OpenStandardOutput();
+    output.Write(Encoding.UTF8.GetBytes(text));
+}
