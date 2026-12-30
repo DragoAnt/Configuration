@@ -7,8 +7,7 @@ namespace DragoAnt.Configuration.Expressions.Tests;
 /// <summary>An OpenBao server in dev mode, which answers like Vault.</summary>
 internal sealed class OpenBao : IAsyncDisposable
 {
-    public const string Image =
-        "openbao/openbao:latest@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908";
+    public const string Image = "openbao/openbao:2.7.4";
 
     public const ushort Port = 8200;
 

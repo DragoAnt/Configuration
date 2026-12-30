@@ -64,6 +64,9 @@ internal sealed class VaultRequestBuilder(ExpressionContext context, Func<string
     {
         // The Vault command also takes HOME first, on Windows too.
         var home = NotBlank(readVariable("HOME")) ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (!Path.IsPathFullyQualified(home))
+            return null;
+
         var file = Path.Combine(home, TokenFile);
         try
         {

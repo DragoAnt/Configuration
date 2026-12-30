@@ -64,7 +64,8 @@ public sealed class VaultTests : IDisposable
     }
 
     [Theory]
-    [InlineData(404, """{"errors":["hunter2"]}""")]
+    [InlineData(404, """{"errors":[]}""")]
+    [InlineData(404, """{"data":{"data":null,"metadata":{"custom_metadata":"hunter2"}}}""")]
     [InlineData(200, """{"data":{"data":{"other":"hunter2"}}}""")]
     public async Task A_missing_secret_or_field_has_no_value(int status, string body)
     {
@@ -76,17 +77,44 @@ public sealed class VaultTests : IDisposable
     }
 
     [Theory]
-    [InlineData(403, "vault login")]
-    [InlineData(204, "the status 204")]
-    [InlineData(400, "the status 400")]
-    [InlineData(500, "the status 500")]
-    [InlineData(503, "the status 503")]
-    public async Task Another_status_is_an_error_that_shows_only_the_status(int status, string expected)
+    [InlineData("")]
+    [InlineData("<html>hunter2</html>")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{"errors":["hunter2"]}""")]
+    [InlineData("""{"errors":"hunter2"}""")]
+    [InlineData("""{"data":{"data":"hunter2","metadata":null}}""")]
+    public async Task Another_answer_with_404_is_an_error_that_a_fallback_does_not_hide(string body)
+    {
+        await using var server = await FakeVault.Start(404, body);
+        var reader = Reader(server.Address);
+
+        reader.Fail("~{vault(app, password)}").Should()
+            .Contain("the status 404").And.Contain("Address").And.Contain("Mount");
+        var read = () => reader.Read("~{vault(app, password) ?? abc-50}");
+        read.Should().Throw<ExpressionException>().Which.Message.Should().Contain("the status 404");
+    }
+
+    [Theory]
+    [InlineData(204)]
+    [InlineData(400)]
+    [InlineData(500)]
+    [InlineData(503)]
+    public async Task Another_status_is_an_error_that_shows_only_the_status(int status)
     {
         await using var server = await FakeVault.Start(status, """{"errors":["hunter2"]}""");
 
         Reader(server.Address).Fail("~{vault(app, password)}").Should()
-            .Contain($"the status {status}").And.Contain(expected).And.EndWith("#failed-by-author");
+            .Contain($"the status {status}").And.EndWith("#failed-by-author");
+    }
+
+    [Fact]
+    public async Task A_refused_token_is_an_error_that_names_everything_to_check()
+    {
+        await using var server = await FakeVault.Start(403, """{"errors":["hunter2"]}""");
+
+        Reader(server.Address).Fail("~{vault(app, password)}").Should()
+            .Contain("the status 403").And.Contain("VAULT_TOKEN wins over 'vault login'").And.Contain("Namespace");
     }
 
     [Theory]
@@ -203,8 +231,29 @@ public sealed class VaultTests : IDisposable
     {
         _variables["VAULT_TOKEN"] = null;
         using var locked = new FileStream(TokenFile, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+        locked.Write("hunter2"u8);
+        locked.Flush();
 
         Reader("http://127.0.0.1:1").Fail("~{vault(app, password)}").Should().Contain(".vault-token cannot be read");
+    }
+
+    [Fact]
+    public async Task A_token_file_in_a_relative_home_folder_is_not_read()
+    {
+        await using var server = await FakeVault.Start(200, Answer);
+        await File.WriteAllTextAsync(TokenFile, Token, TestContext.Current.CancellationToken);
+
+        // On Windows the temp folder can be on another drive, and C:folder is the relative path to it.
+        var drive = OperatingSystem.IsWindows() ? Path.GetPathRoot(_home.Path)![..2] : "";
+        var home = drive + Path.GetRelativePath(Path.GetFullPath(drive.Length > 0 ? drive : "."), _home.Path);
+        Path.IsPathFullyQualified(home).Should().BeFalse();
+        File.Exists(Path.Combine(home, ".vault-token")).Should().BeTrue();
+        _variables["VAULT_TOKEN"] = null;
+        _variables["HOME"] = home;
+
+        Reader(server.Address).Fail("~{vault(app, password)}").Should().Contain("there is no Vault token");
+
+        server.Requests.Should().BeEmpty();
     }
 
     [Theory]
