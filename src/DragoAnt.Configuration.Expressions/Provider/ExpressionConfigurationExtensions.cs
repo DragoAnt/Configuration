@@ -40,6 +40,10 @@ public static class ExpressionConfigurationExtensions
 
         var sources = builder.Sources;
         var added = sources.OfType<ExpressionConfigurationSource>().FirstOrDefault();
+        var mustMove = added is not null && sources[^1] != added;
+        if (mustMove && builder is IConfigurationRoot && sources.OfType<StreamConfigurationSource>().FirstOrDefault() is { } stream)
+            throw Errors.StreamSource(stream.GetType().Name);
+
         var source = added ?? new ExpressionConfigurationSource();
         source.Options.Apply(configure);
         source.Settings = settings(source.Options);
@@ -51,7 +55,7 @@ public static class ExpressionConfigurationExtensions
         {
             sources.Add(source);
         }
-        else if (sources[^1] != source)
+        else if (mustMove)
         {
             // Added before the old one is removed: a listener of ConfigurationManager must not see raw text in between.
             sources.Add(source);

@@ -5,12 +5,13 @@ namespace DragoAnt.Configuration.Expressions.Tests;
 public sealed class CommandTimeoutTests
 {
     private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan Longest = TimeSpan.FromMilliseconds(int.MaxValue);
 
     private readonly EvaluatorHost _host = new();
     private int _runs;
 
     public static TheoryData<TimeSpan> WrongTimes =>
-        [TimeSpan.Zero, TimeSpan.FromTicks(-1), Timeout.InfiniteTimeSpan, TimeSpan.MaxValue];
+        [TimeSpan.Zero, TimeSpan.FromTicks(-1), Timeout.InfiniteTimeSpan, Longest + TimeSpan.FromMilliseconds(1), TimeSpan.MaxValue];
 
     [Fact]
     public void The_time_of_an_extension_replaces_the_one_of_the_options()
@@ -92,8 +93,8 @@ public sealed class CommandTimeoutTests
 
         try
         {
-            var second = await Read(() => _host.Fail("~{busy}").Message).WaitAsync(TimeSpan.FromSeconds(10), cancellation);
-            second.Should().Contain("reads itself");
+            var second = await Read(() => _host.Fail("~{busy}").Message).WaitAsync(TimeSpan.FromSeconds(15), cancellation);
+            second.Should().Contain("reads itself").And.Contain("another thread is still waiting for it");
         }
         finally
         {
@@ -104,6 +105,40 @@ public sealed class CommandTimeoutTests
 
         Task<string> Read(Func<string> read) =>
             Task.Factory.StartNew(read, cancellation, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    }
+
+    [Fact]
+    public async Task A_parallel_call_gets_the_result_of_a_call_that_ends_just_after_its_time()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        using var started = new ManualResetEventSlim();
+        _host.Options.CommandTimeout = Short;
+        _host.Options.AddFunc("late", _ =>
+        {
+            started.Set();
+            Thread.Sleep(1000);
+            return "done";
+        });
+        _ = _host.Evaluator;
+        var first = Task.Factory.StartNew(
+            () => _host.Evaluate("~{late}"),
+            cancellation,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
+        started.Wait(cancellation);
+
+        _host.Evaluate("~{late}").Should().Be("done");
+
+        (await first).Should().Be("done");
+    }
+
+    [Fact]
+    public void The_longest_time_can_be_used()
+    {
+        _host.Options.CommandTimeout = Longest;
+        _host.Options.AddFunc("stand", _ => "abc-50");
+
+        _host.Evaluate("~{stand}").Should().Be("abc-50");
     }
 
     [Fact]

@@ -9,7 +9,10 @@ internal sealed record Result(string? Value, Func<ErrorPlace, ExpressionExceptio
 
 internal sealed class ResultCache(TimeProvider? time = null)
 {
-    private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private static readonly TimeSpan ExtraWait = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan LongestWait = TimeSpan.FromMilliseconds(int.MaxValue);
+
+    private readonly TimeProvider _time =time ?? TimeProvider.System;
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<object, Moment> _timeouts = new(ReferenceEqualityComparer.Instance);
 
@@ -20,7 +23,7 @@ internal sealed class ResultCache(TimeProvider? time = null)
             return kept;
 
         // Two functions that read each other on two threads would wait for ever without the limit.
-        if (Monitor.IsEntered(entry) || !Monitor.TryEnter(entry, limit))
+        if (Monitor.IsEntered(entry) || !Monitor.TryEnter(entry, WaitFor(limit)))
             return new(null, Errors.ReadsItself);
 
         try
@@ -32,6 +35,9 @@ internal sealed class ResultCache(TimeProvider? time = null)
             Monitor.Exit(entry);
         }
     }
+
+    // The call itself can end at the limit, so a thread that waits for it gives up later.
+    private static TimeSpan WaitFor(TimeSpan limit) => limit < LongestWait - ExtraWait ? limit + ExtraWait : LongestWait;
 
     private Result? Find(Entry entry) =>
         entry.Kept is { } kept && (kept.Result.Error is null || !IsOver(kept.At)) ? kept.Result : null;

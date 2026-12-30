@@ -19,6 +19,19 @@ public sealed class BuilderProviderTests : ProviderTests
     }
 
     [Fact]
+    public void A_second_call_that_moves_works_with_a_stream_source()
+    {
+        AddJson("""{"Db":"~{stand}"}""");
+        AddStand();
+        AddValue("Later", "~{next}");
+
+        var root = Add(o => o.AddFunc("next", _ => "n")).Build();
+
+        root["Db"].Should().Be("f1");
+        root["Later"].Should().Be("n");
+    }
+
+    [Fact]
     public void Config_reads_only_the_earlier_sources()
     {
         AddValue("Db", "~{config(Domain)}");

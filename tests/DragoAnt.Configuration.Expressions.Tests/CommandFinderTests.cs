@@ -37,6 +37,20 @@ public sealed class CommandFinderTests : IDisposable
         CommandFinder.Find(Path.Combine(_first.Path, "other.txt"), null).Should().BeNull();
     }
 
+    [Fact]
+    public void On_windows_an_absolute_path_prefers_a_program_to_the_file_without_an_extension()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), OnlyWindows);
+        var file = _first.Add("tool");
+        CommandFinder.Find(file, null).Should().Be(file);
+
+        var program = _first.Add("tool.exe");
+        CommandFinder.Find(file, null).Should().Be(program);
+
+        var command = _first.Add("tool.com");
+        CommandFinder.Find(file, null).Should().Be(command);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

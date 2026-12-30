@@ -204,7 +204,7 @@ public sealed class ExtensionTests
     [Fact]
     public void The_context_has_the_content_root()
     {
-        var context = new ExpressionContext("root",TestContext.Current.CancellationToken);
+        var context = new ExpressionContext("root", TestContext.Current.CancellationToken);
 
         context.RequireContentRoot().Should().Be("root");
     }
@@ -231,7 +231,7 @@ public sealed class ExtensionTests
         options.ExpandEverywhere().ExpandsEverywhere.Should().BeTrue();
     }
 
-    private static ExpressionContext Context() => new("root",TestContext.Current.CancellationToken);
+    private static ExpressionContext Context() => new("root", TestContext.Current.CancellationToken);
 
     private static string? Call(ExpressionOptions options, string name, params string[] arguments)
     {

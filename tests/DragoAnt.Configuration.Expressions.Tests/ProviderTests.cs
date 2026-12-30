@@ -379,6 +379,23 @@ public abstract class ProviderTests : IDisposable
     }
 
     [Fact]
+    public void An_extension_of_a_call_that_throws_can_be_added_again_with_its_built_in_functions()
+    {
+        AddValue("Db", "~{a}-~{stand}");
+        AddStand();
+        var add = () => Add(o =>
+        {
+            o.AddExtension<ContosoExtension>();
+            throw new TimeoutException();
+        });
+        add.Should().Throw<TimeoutException>();
+
+        Add(o => o.AddExtension<ContosoExtension>());
+
+        Builder.Build()["Db"].Should().Be("A-f1");
+    }
+
+    [Fact]
     public void A_first_call_that_throws_changes_nothing()
     {
         AddValue("Db", "x");
@@ -410,6 +427,8 @@ public abstract class ProviderTests : IDisposable
 
     protected void AddValue(string key, string value) => Builder.AddInMemoryCollection([new(key, value)]);
 
+    protected void AddJson(string json) => Builder.AddJsonStream(ToStream(json));
+
     protected IConfigurationBuilder AddStand(Action<ExpressionOptions>? more = null) => Add(o =>
     {
         o.AddFunc("stand", _ => $"f{++_runs}");
@@ -424,8 +443,6 @@ public abstract class ProviderTests : IDisposable
 
     private static ExpressionConfigurationProvider ProviderOf(IConfigurationRoot root) =>
         root.Providers.OfType<ExpressionConfigurationProvider>().Should().ContainSingle().Which;
-
-    private void AddJson(string json) => Builder.AddJsonStream(ToStream(json));
 
     // The file is moved into place, so a watcher never sees half of it.
     private string WriteJson(string json)

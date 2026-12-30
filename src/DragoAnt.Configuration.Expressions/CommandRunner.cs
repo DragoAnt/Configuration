@@ -35,6 +35,25 @@ internal static class CommandRunner
         var error = new PipeReader(process.StandardError);
         try
         {
+            WaitForExit(process, cancellationToken);
+            if (process.ExitCode != 0)
+                return null;
+
+            WaitForPipes(output, error);
+            return WithoutLastLineBreak(output.Text);
+        }
+        finally
+        {
+            // A child that is left behind can write for ever.
+            output.StopCollecting();
+            error.StopCollecting();
+        }
+    }
+
+    private static void WaitForExit(Process process, CancellationToken cancellationToken)
+    {
+        try
+        {
             process.WaitForExitAsync(cancellationToken).GetAwaiter().GetResult();
         }
         catch (OperationCanceledException)
@@ -42,10 +61,10 @@ internal static class CommandRunner
             Stop(process);
             throw;
         }
+    }
 
-        if (process.ExitCode != 0)
-            return null;
-
+    private static void WaitForPipes(PipeReader output, PipeReader error)
+    {
         try
         {
             Task.WhenAll(output.End, error.End).WaitAsync(PipeLimit, CancellationToken.None).GetAwaiter().GetResult();
@@ -54,8 +73,6 @@ internal static class CommandRunner
         {
             // A child that still runs holds the pipes open; the output of the command itself is complete.
         }
-
-        return WithoutLastLineBreak(output.Take());
     }
 
     private static void Stop(Process process)
@@ -77,39 +94,58 @@ internal static class CommandRunner
 
     private sealed class PipeReader
     {
-        private readonly StringBuilder _text = new();
-        private bool _isTaken;
+        private const char ByteOrderMark = '\uFEFF';
+
+        private readonly object _gate = new();
+        private StringBuilder? _text = new();
 
         // An own thread: a busy thread pool must not cut the output at the limit.
         public PipeReader(StreamReader reader) => End = Task.Factory.StartNew(
-            () => Read(reader),
+            () => Read(reader.BaseStream, reader.CurrentEncoding),
             CancellationToken.None,
             TaskCreationOptions.LongRunning,
             TaskScheduler.Default);
 
         public Task End { get; }
 
-        public string Take()
+        public string Text
         {
-            lock (_text)
+            get
             {
-                _isTaken = true;
-                return _text.ToString();
+                lock (_gate)
+                {
+                    var text = _text?.ToString() ?? "";
+                    return text.StartsWith(ByteOrderMark) ? text[1..] : text;
+                }
             }
         }
 
-        private void Read(StreamReader reader)
+        public void StopCollecting()
         {
-            var buffer = new char[4096];
+            lock (_gate)
+                _text = null;
+        }
+
+        // Reads bytes: a StreamReader with a full buffer waits for more before it returns what it has.
+        private void Read(Stream stream, Encoding encoding)
+        {
+            var decoder = encoding.GetDecoder();
+            var bytes = new byte[4096];
+            var characters = new char[encoding.GetMaxCharCount(bytes.Length)];
             int count;
-            while ((count = reader.Read(buffer)) > 0)
+            do
             {
-                lock (_text)
-                {
-                    if (!_isTaken)
-                        _text.Append(buffer, 0, count);
-                }
+                count = stream.Read(bytes);
+                Append(characters.AsSpan(0, decoder.GetChars(bytes.AsSpan(0, count), characters, flush: count == 0)));
             }
+            while (count > 0);
+        }
+
+        // Its own method: a local copy of the text in Read would keep it in memory while Read waits.
+        private void Append(ReadOnlySpan<char> characters)
+        {
+            lock (_gate)
+                _text?.Append(characters);
         }
     }
 }

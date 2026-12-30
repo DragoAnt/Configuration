@@ -54,7 +54,13 @@ internal static class Errors
         "add the source before this call, or call AddExpressions again after it.",
         "source-added-later"));
 
-    public static ExpressionException ExpressionsMissing() => new(Text(
+    public static ExpressionException StreamSource(string type) => new(Text(
+        "The expressions must move behind the sources that were added after them. "
+        + $"This loads every source again, but a source of the type {type} can be read only once.",
+        "add the expressions only once, after the last source, or read a file instead of the stream.",
+        "stream-source"));
+
+    public static ExpressionException ExpressionsMissing()=> new(Text(
         "This configuration cannot replace expressions: AddExpressions is missing.",
         "call AddConfigurationExpressions on the host builder or AddExpressions on the configuration builder.",
         "expressions-missing"));
@@ -81,7 +87,7 @@ internal static class Errors
     public static ExpressionException FailedByAuthor(string problem, string fix) =>
         InContext(new(problem, fix, "failed-by-author"));
 
-    public static ExpressionException ContentRootNotSet()=> InContext(new(
+    public static ExpressionException ContentRootNotSet() =>InContext(new(
         "the content root is not set.",
         "set o.ContentRoot to the folder of the project, or add the expressions on the host builder.",
         "content-root"));
@@ -174,8 +180,8 @@ internal static class Errors
 
     public static ExpressionException ReadsItself(ErrorPlace place) => InExpression(
         place,
-        "reads itself: its function reads a key that needs the same call.",
-        "do not read this key inside the function.",
+        "reads itself, because its function reads a key that needs the same call, or another thread is still waiting for it.",
+        "do not read this key inside the function; if the function does not read it, check what it waits for.",
         "reads-itself");
 
     private static ExpressionException InContext(ErrorDetail detail) =>

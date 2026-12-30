@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 
 switch (args)
 {
@@ -22,9 +23,7 @@ switch (args)
         return 0;
 
     case ["sleep", var processIdFile]:
-        File.WriteAllText(processIdFile, Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
-        Thread.Sleep(TimeSpan.FromMinutes(1));
-        return 0;
+        return Sleep(processIdFile);
 
     case ["child", var processIdFile]:
         using (var child = Process.Start(Environment.ProcessPath!, ["sleep", processIdFile]))
@@ -36,6 +35,48 @@ switch (args)
         Process.Start(Environment.ProcessPath!, ["sleep", processIdFile]).Dispose();
         return 0;
 
+    case ["repeat", var part, var count]:
+        WriteOnce(string.Concat(Enumerable.Repeat(part, int.Parse(count, CultureInfo.InvariantCulture))));
+        return 0;
+
+    case ["hold", var part, var count, var processIdFile]:
+        WriteOnce(string.Concat(Enumerable.Repeat(part, int.Parse(count, CultureInfo.InvariantCulture))));
+        Process.Start(Environment.ProcessPath!, ["sleep", processIdFile]).Dispose();
+        return 0;
+
+    case ["flood", var code, var processIdFile]:
+        Process.Start(Environment.ProcessPath!, ["pour", processIdFile]).Dispose();
+        return int.Parse(code, CultureInfo.InvariantCulture);
+
+    case ["pour", var processIdFile]:
+        var block = new byte[1024 * 1024];
+        Array.Fill(block, (byte)'x');
+        using (var output = Console.OpenStandardOutput())
+        using (var error = Console.OpenStandardError())
+        {
+            for (var i = 0; i < 100; i++)
+            {
+                output.Write(block);
+                error.Write(block);
+            }
+        }
+
+        return Sleep(processIdFile);
+
     default:
         return 64;
+}
+
+static int Sleep(string processIdFile)
+{
+    File.WriteAllText(processIdFile, Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+    Thread.Sleep(TimeSpan.FromMinutes(1));
+    return 0;
+}
+
+// Console.Write splits the text; the tests need one write.
+static void WriteOnce(string text)
+{
+    using var output = Console.OpenStandardOutput();
+    output.Write(Encoding.UTF8.GetBytes(text));
 }

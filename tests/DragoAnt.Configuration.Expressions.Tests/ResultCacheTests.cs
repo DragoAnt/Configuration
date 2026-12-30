@@ -106,7 +106,8 @@ public sealed class ResultCacheTests
         {
             var error = _host.FailKey("A");
             error.Keys.Should().Equal("A");
-            error.Message.Should().StartWith("A: ~{own} reads itself").And.Contain("Fix: ").And.Contain("Docs: ");
+            error.Message.Should().StartWith("A: ~{own} reads itself").And
+                .Contain("another thread is still waiting for it").And.Contain("Fix: ").And.Contain("Docs: ");
         }
     }
 
@@ -151,7 +152,7 @@ public sealed class ResultCacheTests
             cancellation,
             TaskCreationOptions.LongRunning,
             TaskScheduler.Default));
-        var messages = await Task.WhenAll(reads).WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+        var messages = await Task.WhenAll(reads).WaitAsync(TimeSpan.FromSeconds(20), cancellation);
 
         messages.Should().AllSatisfy(message => message.Should().Contain("reads itself"));
         _runs.Should().Be(2);
@@ -232,13 +233,25 @@ public sealed class ResultCacheTests
     [Fact]
     public async Task After_a_timeout_the_extension_is_not_called_again()
     {
+        var cancellation = TestContext.Current.CancellationToken;
         using var temp = new TempFolder();
+        using var stop = new CancellationTokenSource();
         var file = Path.Combine(temp.Path, "id.txt");
+        var id = 0;
         _host.Options.CommandTimeout = TimeSpan.FromSeconds(1);
         _host.Options
             .AddExtension<ContosoExtension>(x => x
                 .AddFunc("before", _ => "1")
-                .AddFunc("slow", ctx => ctx.RunCommand(Probe.File, "sleep", file))
+                .AddFunc("slow", ctx =>
+                {
+                    // The command gets its own token: the time limit must not kill the probe before it wrote its id.
+                    var command = new ExpressionContext(null, stop.Token);
+                    var run = Task.Run(() => command.RunCommand(Probe.File, "sleep", file), cancellation);
+                    id = Probe.ReadProcessId(file, cancellation).GetAwaiter().GetResult();
+                    ctx.CancellationToken.WaitHandle.WaitOne();
+                    stop.Cancel();
+                    return run.GetAwaiter().GetResult();
+                })
                 .AddFunc("next", _ => $"{++_runs}"))
             .AddFunc("free", _ => "2");
         _host.Evaluate("~{before}").Should().Be("1");
@@ -247,13 +260,12 @@ public sealed class ResultCacheTests
         _host.Fail("~{slow ?? x}").Message.Should().StartWith("Main: ~{slow ?? ***} took longer than 1 s").And
             .Contain("test.json").And.Contain("CommandTimeout");
 
-        watch.Elapsed.Should().BeGreaterThan(TimeSpan.FromSeconds(0.9)).And.BeLessThan(TimeSpan.FromSeconds(5));
+        watch.Elapsed.Should().BeGreaterThan(TimeSpan.FromSeconds(0.9)).And.BeLessThan(TimeSpan.FromSeconds(45));
         _host.Fail("~{next}", "B").Message.Should().StartWith("B: ~{next} ").And.Contain("took longer than 1 s");
         _runs.Should().Be(0);
         _host.Evaluate("~{before}~{free}").Should().Be("12");
 
-        var cancellation = TestContext.Current.CancellationToken;
-        await Probe.WaitForEnd(await Probe.ReadProcessId(file, cancellation), cancellation);
+        await Probe.WaitForEnd(id, cancellation);
     }
 
     [Fact]

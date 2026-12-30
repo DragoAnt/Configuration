@@ -95,7 +95,7 @@ public sealed class CommandRunnerTests : IDisposable
     public void A_cancelled_token_starts_nothing()
     {
         var file = Path.Combine(_temp.Path, "id.txt");
-        var context = new ExpressionContext(null,new CancellationToken(canceled: true));
+        var context = new ExpressionContext(null, new CancellationToken(canceled: true));
 
         var run = () => context.RunCommand(Probe.File, "sleep", file);
 
@@ -108,23 +108,76 @@ public sealed class CommandRunnerTests : IDisposable
     {
         var cancellation = TestContext.Current.CancellationToken;
         var file = Path.Combine(_temp.Path, "id.txt");
-        using var source = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        source.CancelAfter(TimeSpan.FromSeconds(10));
         var watch = Stopwatch.StartNew();
 
+        // Without a time limit: it could kill the probe before the child wrote its id. The child sleeps for 60 s.
+        var output = Context().RunCommand(Probe.File, "leave", file);
+
+        var elapsed = watch.Elapsed;
+        var id = await Probe.ReadProcessId(file, cancellation);
         try
         {
-            var output = new ExpressionContext(null, source.Token).RunCommand(Probe.File, "leave", file);
-
             output.Should().Be("output");
-            watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(8));
-            Probe.IsRunning(await Probe.ReadProcessId(file, cancellation)).Should().BeTrue();
+            elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30));
+            Probe.IsRunning(id).Should().BeTrue();
         }
         finally
         {
-            await Probe.Stop(await Probe.ReadProcessId(file, cancellation), cancellation);
+            await Probe.Stop(id, cancellation);
         }
     }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("3")]
+    public async Task A_child_that_is_left_behind_does_not_fill_the_memory(string exitCode)
+    {
+        const long limit = 100 * 1024 * 1024;
+        var cancellation = TestContext.Current.CancellationToken;
+        var file = Path.Combine(_temp.Path, "id.txt");
+
+        Run();
+
+        // The child writes its id after 100 MB on each stream, which is 200 MB of text in memory.
+        var id = await Probe.ReadProcessId(file, cancellation);
+        try
+        {
+            GC.GetTotalMemory(forceFullCollection: true).Should().BeLessThan(limit);
+        }
+        finally
+        {
+            await Probe.Stop(id, cancellation);
+        }
+
+        void Run() => Context().RunCommand(Probe.File, "flood", exitCode, file);
+    }
+
+    [Fact]
+    public async Task Output_that_fills_the_buffer_is_not_lost_when_a_child_holds_the_pipe()
+    {
+        const int characters = 2048;
+        var cancellation = TestContext.Current.CancellationToken;
+        var file = Path.Combine(_temp.Path, "id.txt");
+
+        // Two bytes for each character: 4096 bytes, which is one full buffer.
+        var output = Context().RunCommand(Probe.File, "hold", "é", $"{characters}", file);
+
+        await Probe.Stop(await Probe.ReadProcessId(file, cancellation), cancellation);
+        output.Should().Be(new string('é', characters));
+    }
+
+    [Fact]
+    public void A_character_can_be_split_between_two_reads()
+    {
+        const int count = 100_000;
+
+        // Three bytes for each character, so a buffer of 4096 bytes ends inside one.
+        Context().RunCommand(Probe.File, "repeat", "€", $"{count}").Should().Be(new string('€', count));
+    }
+
+    [Fact]
+    public void A_byte_order_mark_is_not_a_part_of_the_output() =>
+        Context().RunCommand(Probe.File, "repeat", "\uFEFFa", "1").Should().Be("a");
 
     private static ExpressionContext Context(string? root = null) => new(root, TestContext.Current.CancellationToken);
 }

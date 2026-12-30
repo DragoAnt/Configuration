@@ -2,8 +2,6 @@ namespace DragoAnt.Configuration.Expressions;
 
 internal static class CommandFinder
 {
-    private const string ProgramExtension = ".exe";
-
     private const UnixFileMode AnyExecute = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
 
     public static string? Find(string name, string? path)
@@ -20,7 +18,7 @@ internal static class CommandFinder
     }
 
     private static string[] AbsolutePaths(string file) =>
-        OperatingSystem.IsWindows() && !Path.HasExtension(file) ? [file, file + ProgramExtension] : [file];
+        OperatingSystem.IsWindows() && !Path.HasExtension(file) ? [.. Programs(file), file] : [file];
 
     // A relative folder in PATH would mean the current folder, which can belong to somebody else.
     private static IEnumerable<string> Folders(string? path) => (path ?? "")
@@ -32,7 +30,9 @@ internal static class CommandFinder
     private static string[] FileNames(string name) =>
         !OperatingSystem.IsWindows() || Path.GetExtension(name).ToUpperInvariant() is ".COM" or ".EXE"
             ? [name]
-            : [name + ".com", name + ProgramExtension];
+            : Programs(name);
+
+    private static string[] Programs(string name) => [name + ".com", name + ".exe"];
 
     private static bool CanRun(string file) =>
         File.Exists(file) && (OperatingSystem.IsWindows() || (File.GetUnixFileMode(file) & AnyExecute) != 0);
