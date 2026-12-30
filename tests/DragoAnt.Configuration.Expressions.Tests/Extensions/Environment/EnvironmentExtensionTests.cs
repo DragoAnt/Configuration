@@ -216,7 +216,7 @@ public sealed class EnvironmentExtensionTests : IDisposable
         using var pipe = new SilentPipe(_temp.Path);
         using var values = new LocalValues<EnvironmentExtension>(
             _temp.Path,
-            env => env.CommandTimeout = TimeSpan.FromMilliseconds(200));
+            env => env.FunctionTimeout = TimeSpan.FromMilliseconds(200));
 
         var fail = Task.Run(() => values.Fail($"~{{file('{pipe.File}') ?? dev}}"), cancellation);
 

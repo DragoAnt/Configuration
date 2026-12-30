@@ -11,7 +11,7 @@ internal sealed class ExpressionConfigurationSource : IConfigurationSource
 
     public ExpressionOptions Options { get; } = new();
 
-    public EvaluationSettings Settings { get; set; } = new(ExpressionMode.Verify, null);
+    public EvaluationSettings Settings { get; set; } = new(ExpressionMode.Reject, null);
 
     public IConfigurationProvider Build(IConfigurationBuilder builder)
     {
@@ -20,7 +20,23 @@ internal sealed class ExpressionConfigurationSource : IConfigurationSource
 
         var settings = Settings;
         var earlier = EarlierProviders(builder);
-        return Create(CreateMemory(), () => settings, () => earlier);
+        var provider = Create(CreateMemory(), () => settings, () => earlier);
+        if (Options.ChecksOrder && builder.Sources.SkipWhile(source => source != this).Skip(1).ToList() is [_, ..] later)
+            throw provider.NotLast([.. later.Select(source => NameOf(source, builder))]);
+        return provider;
+    }
+
+    // Only a provider knows its file. It is not disposed: a source can hand out a configuration that the user still needs.
+    private static string NameOf(IConfigurationSource source, IConfigurationBuilder builder)
+    {
+        try
+        {
+            return $"{source.Build(builder)}";
+        }
+        catch (Exception)
+        {
+            return source.GetType().Name;
+        }
     }
 
     private Memory CreateMemory() => new(new(), new(), new(Options));
@@ -37,7 +53,7 @@ internal sealed class ExpressionConfigurationSource : IConfigurationSource
             .TakeWhile(source => source != this)
             .Select(source => source is RememberingSource { Provider: { } provider }
                 ? provider
-                : throw Errors.SourceAddedLater(source.GetType().Name)),
+                : throw Errors.SourceInserted(source.GetType().Name)),
     ];
 
     private sealed record Memory(ResultCache Results, ReplacedFailures Replaced, ResolutionLog Log);

@@ -56,7 +56,8 @@ public abstract class HostTests : IAsyncDisposable
 
         await Start();
 
-        log.Entries.Select(entry => entry.Id).Should().Equal(1, 2);
+        // The environment of a CI can have expressions in a commit message; they have the entry 8.
+        log.Entries.Select(entry => entry.Id).Where(id => id != 8).Should().Equal(1, 2);
         log.Entries[0].Text.Should().StartWith("Db: replaced ~{stand} in ").And.Contain("appsettings.json").And.NotContain(Result);
     }
 
@@ -86,10 +87,27 @@ public abstract class HostTests : IAsyncDisposable
             .Contain("is not allowed in the environment 'Production'").And
             .Contain("appsettings.json").And
             .Contain("Fix: ").And
+            .Contain("DOTNET_ENVIRONMENT").And
+            .NotContain("ExpandEverywhere").And.NotContain("LocalEnvironments.Add").And
             .EndWith("Docs: https://dragoant.github.io/Configuration/errors/#not-local"));
         lines[0].Should().StartWith("A:Z: ~{stand} ");
         lines[1].Should().StartWith("B: ~{stand} ");
         Runs.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_typo_stops_the_start_and_is_one_critical_entry_in_the_log_of_the_host()
+    {
+        var log = new RecordingLoggerProvider();
+        Create("Development", """{"Db":"~{var(Server)}","ConfigurationExpressions":{"Vars":{"Server":"db1","Srver":"db2"}}}""");
+        AddStand();
+        AddServices(services => services.AddLogging(logging => logging.AddProvider(log)));
+
+        var error = await FailStart();
+
+        error.Keys.Should().Equal("ConfigurationExpressions:Vars:Srver");
+        error.Message.Should().Contain("Did you mean Server?").And.Contain("appsettings.json").And.NotContain("db2");
+        log.Entries.Should().ContainSingle(entry => entry.Level == LogLevel.Critical).Which.Text.Should().Be(error.Message);
     }
 
     [Fact]
@@ -112,6 +130,37 @@ public abstract class HostTests : IAsyncDisposable
         {
             Environment.SetEnvironmentVariable(key, null);
         }
+    }
+
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public async Task A_foreign_environment_variable_does_not_stop_the_start(string environment)
+    {
+        var log = new RecordingLoggerProvider();
+        var key = $"CONTOSO_{Guid.NewGuid():N}";
+        using var variable = new ProcessVariable(key, "~{stand}");
+        Create(environment, """{"E":"~{{x}"}""");
+        AddStand();
+        AddServices(services => services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Trace).AddProvider(log)));
+
+        var configuration = await Start();
+
+        Runs.Should().Be(0);
+        log.Entries.Should().ContainSingle(entry => entry.Id == 8 && entry.Text.Contains(key)).Which.Text.Should().NotContain("stand");
+        configuration["E"].Should().Be("~{x}", "the package is active");
+        configuration[key].Should().Be("~{stand}");
+        configuration.AsEnumerable().Should().Contain(new KeyValuePair<string, string?>(key, "~{stand}"));
+        Runs.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task In_another_environment_the_error_says_how_to_make_it_local()
+    {
+        Create("Test", """{"Db":"~{stand}"}""");
+        AddStand();
+
+        (await FailStart()).Message.Should().Contain("""o.LocalEnvironments.Add("Test")""").And.Contain("o.ExpandEverywhere()");
     }
 
     [Fact]
@@ -146,6 +195,27 @@ public abstract class HostTests : IAsyncDisposable
         configuration["Late"].Should().Be(Result);
         _host!.Services.GetServices<IHostedService>()
             .Should().ContainSingle(service => service.GetType().Name == "ExpressionStartupCheck");
+    }
+
+    [Fact]
+    public async Task The_host_itself_adds_no_source_after_the_expressions()
+    {
+        Create("Development", """{"Db":"~{stand}"}""");
+        AddStand(o => o.MustBeLast = true);
+
+        (await Start())["Db"].Should().Be(Result);
+    }
+
+    [Fact]
+    public async Task A_later_source_with_plain_values_stops_the_start_when_the_expressions_must_be_last()
+    {
+        Create("Production", """{"P":"x"}""");
+        AddStand(o => o.MustBeLast = true);
+        AddLater("Plain", "x");
+
+        var error = await FailStart();
+
+        error.Message.Should().Contain($"after the expressions: {LaterSource}.").And.EndWith("#must-be-last");
     }
 
     [Fact]
@@ -278,17 +348,58 @@ public abstract class HostTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("Presets")]
-    [InlineData("presets")]
+    [InlineData("ConfigurationExpressions:Presets")]
+    [InlineData("configurationexpressions:presets")]
     public async Task The_section_of_the_presets_is_not_checked(string section)
     {
         Create("Development", $$"""{"{{section}}:Contoso:Db":"~{var(X)}","Db":"~{stand}"}""");
-        AddStand();
+        AddStand(o => o.UsePresets());
         AddLater($"{section}:Contoso:Late", "~{var(X)}");
 
         await Start();
 
         Runs.Should().Be(1, "the other values are checked");
+    }
+
+    [Fact]
+    public async Task A_plain_preset_works_in_production()
+    {
+        Create("Production", """{"Preset":"stage","Db":"x","ConfigurationExpressions:Presets":{"stage":{"Db":"s"},"other":{"Db":"~{stand}"}}}""");
+        AddStand(o => o.UsePresets("Preset"));
+
+        (await Start())["Db"].Should().Be("s");
+        Runs.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task An_environment_variable_chooses_the_preset()
+    {
+        var key = $"Contoso{Guid.NewGuid():N}";
+        Environment.SetEnvironmentVariable(key, "stage");
+        try
+        {
+            Create("Development", """{"Db":"x","ConfigurationExpressions:Presets":{"stage":{"Db":"s-~{stand}"}}}""");
+            AddStand(o => o.UsePresets(key));
+
+            (await Start())["Db"].Should().Be($"s-{Result}");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(key, null);
+        }
+    }
+
+    [Fact]
+    public async Task An_unknown_preset_stops_the_start()
+    {
+        Create("Development", """{"Preset":"stgae","Db":"~{stand}","ConfigurationExpressions:Presets":{"stage":{},"other":{}}}""");
+        AddStand(o => o.UsePresets("Preset"));
+
+        var error = await FailStart();
+
+        error.Keys.Should().Equal("Preset");
+        error.Message.Should().Contain("other, stage").And.EndWith("#unknown-preset");
+        Runs.Should().Be(0);
     }
 
     [Fact]

@@ -24,12 +24,15 @@ internal sealed class EvaluatorHost : IRawValues
         new(Time, ExtraWait),
         new(),
         new(Options),
-        this,
         () => Settings);
 
-    public string Evaluate(string text, string key = "Main") => Evaluator.Evaluate(key, new(text, Source));
+    public string? Preset => null;
 
-    public string EvaluateKey(string key) => Evaluator.Evaluate(key, ReadFinal(key));
+    public bool RemembersReads => false;
+
+    public string Evaluate(string text, string key = "Main") => Evaluator.Evaluate(key, new(text, Source), this);
+
+    public string EvaluateKey(string key) => Evaluator.Evaluate(key, ReadFinal(key), this);
 
     public ExpressionException Fail(string text, string key = "Main")
     {
@@ -39,7 +42,12 @@ internal sealed class EvaluatorHost : IRawValues
 
     public ExpressionException FailKey(string key) => Fail(Values[key], key);
 
-    public RawValue ReadBefore(string key) => throw new NotSupportedException();
+    /// <summary>For the calls after a timeout that must give a value: on a busy machine even an answer at once is late for a short limit.</summary>
+    public void SetLongLimit()
+    {
+        Options.FunctionTimeout = TimeSpan.FromMinutes(1);
+        Options.AddExtension<ContosoExtension>(x => x.FunctionTimeout = null);
+    }
 
     public RawValue ReadFinal(string key) => new(Values.GetValueOrDefault(key), Source);
 }

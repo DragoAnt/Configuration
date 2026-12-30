@@ -25,6 +25,18 @@ public sealed class WebFactoryTests : IDisposable
     }
 
     [Fact]
+    public async Task A_late_expression_is_replaced_when_the_test_adds_the_expressions_again()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        await using var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration(configuration => configuration
+            .AddInMemoryCollection([new("ConnectionStrings:Main", "late ~{1pass(x)}")])
+            .AddExpressions(_ => { })));
+        using var client = factory.CreateClient();
+
+        (await client.GetStringAsync("/db", cancellation)).Should().StartWith("late hunter2");
+    }
+
+    [Fact]
     public async Task Without_a_late_value_the_expression_is_replaced()
     {
         var cancellation = TestContext.Current.CancellationToken;

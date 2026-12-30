@@ -6,12 +6,18 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Microsoft.Extensions.Hosting;
 
 /// <summary>Adds expressions to the configuration of a host.</summary>
-/// <remarks><see href="https://dragoant.github.io/Configuration/host/"/></remarks>
+/// <remarks><see href="https://dragoant.github.io/Configuration/host/#what-the-call-does"/></remarks>
 /// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
 public static class ExpressionHostExtensions
 {
     /// <summary>Replaces expressions in a local environment and checks all values at the start of the host; call it after the last source.</summary>
-    /// <remarks><see href="https://dragoant.github.io/Configuration/host/"/></remarks>
+    /// <remarks>
+    /// A value is replaced as soon as the call returns. In an environment that is not local, an expression stops the start.
+    /// A second call adds to the first: its functions and settings count for all values, and the sources in between are replaced too.
+    /// A setting that it does not name keeps its value, also a switch such as <see cref="ExpressionOptions.UseTextFormats"/>.
+    /// When the call throws, nothing of it is added:
+    /// <see href="https://dragoant.github.io/Configuration/host/#call-it-a-second-time"/>
+    /// </remarks>
     /// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
     public static IHostApplicationBuilder AddConfigurationExpressions(
         this IHostApplicationBuilder builder,
@@ -26,7 +32,12 @@ public static class ExpressionHostExtensions
     }
 
     /// <summary>Replaces expressions in a local environment and checks all values at the start of the host; call it after the last source.</summary>
-    /// <remarks><see href="https://dragoant.github.io/Configuration/host/"/></remarks>
+    /// <remarks>
+    /// The callback runs in <c>Build</c>, in the order of the calls of <c>ConfigureAppConfiguration</c>, so a mistake in it is an error there.
+    /// A second call adds to the first: its functions and settings count for all values, and the sources in between are replaced too.
+    /// A setting that it does not name keeps its value, also a switch such as <see cref="ExpressionOptions.UseTextFormats"/>:
+    /// <see href="https://dragoant.github.io/Configuration/host/#call-it-a-second-time"/>
+    /// </remarks>
     /// <example><code>Host.CreateDefaultBuilder(args).AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
     public static IHostBuilder AddConfigurationExpressions(
         this IHostBuilder builder,
@@ -54,6 +65,6 @@ public static class ExpressionHostExtensions
                 options.ContentRoot ??= environment.ContentRootPath;
                 configure(options);
             },
-            options => new(options.IsLocal(name) ? ExpressionMode.Expand : ExpressionMode.Verify, name));
+            options => options.SettingsOf(name));
     }
 }

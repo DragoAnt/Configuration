@@ -56,7 +56,7 @@ internal sealed class VaultRequestBuilder(ExpressionContext context, Func<string
             ? context.Fail(
                 $"there is no Vault token; the file {TokenFile} was not read, because HOME is not set to an absolute path.",
                 $"correct HOME and log in with 'vault login', or set the variable {TokenVariable}.")
-            : context.Fail(
+            : context.Unavailable(
                 "there is no Vault token.",
                 $"log in with 'vault login', or set the variable {TokenVariable}."));
 

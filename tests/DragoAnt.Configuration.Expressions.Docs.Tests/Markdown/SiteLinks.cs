@@ -20,6 +20,12 @@ internal sealed partial class SiteLinks(IReadOnlyDictionary<string, MarkdownPage
         }
     }
 
+    /// <summary>True for a link to an existing section, and not only to a page.</summary>
+    public bool IsToSection(string link) =>
+        link.StartsWith(Site, StringComparison.Ordinal)
+        && link.Split('#') is [_, { Length: > 0 }]
+        && FindProblem(link) is null;
+
     private string? FindProblem(string link)
     {
         var parts = link[Site.Length..].Split('#', 2);

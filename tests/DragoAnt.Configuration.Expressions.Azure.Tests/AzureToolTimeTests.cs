@@ -27,7 +27,7 @@ public sealed class AzureToolTimeTests : IDisposable
         {
             vault.Use(azure);
             azure.Credential = null;
-            azure.CommandTimeout = TimeSpan.FromMinutes(1);
+            azure.FunctionTimeout = TimeSpan.FromMinutes(1);
         }).Should().Be("hunter2");
 
         vault.RequestsWithToken.Should().ContainSingle().Which.Token.Should().Be("contoso-token");

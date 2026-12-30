@@ -109,7 +109,7 @@ public sealed class ReplacedFailureTests
     {
         AddContoso(x =>
         {
-            x.CommandTimeout = Short;
+            x.FunctionTimeout = Short;
             x.AddFunc("next", _ => $"next {++_runs}").AddFunc("used", _ => "late").AddFunc("slow", ctx =>
             {
                 ctx.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
@@ -122,6 +122,7 @@ public sealed class ReplacedFailureTests
         _host.Evaluate("~{used ?? dev}").Should().Be("dev");
 
         _host.Time.Advance(Short / 2);
+        _host.SetLongLimit();
 
         _host.Evaluate("~{next ?? dev}").Should().Be("next 1");
         _host.Evaluate("~{used ?? dev}").Should().Be("dev");
@@ -151,24 +152,25 @@ public sealed class ReplacedFailureTests
     [Fact]
     public void A_replaced_failure_stays_when_the_providers_are_built_again()
     {
+        var limit = TimeSpan.FromSeconds(1);
         var manager = new ConfigurationManager();
         manager.AddInMemoryCollection([new("Db", "~{pwd ?? dev}"), new("Other", "~{pwd}")]);
         manager.AddExpressions(ExpressionMode.Expand, o => o.AddExtension<ContosoExtension>(x =>
         {
             x.FallbackOnFailure = true;
-            x.CommandTimeout = Short;
+            x.FunctionTimeout = limit;
             x.AddFunc("pwd", _ => ++_runs == 1 ? throw new InvalidDataException() : "real");
         }));
         manager["Db"].Should().Be("dev");
 
         ((IConfigurationBuilder)manager).Sources.Insert(0, new TestSource("New", "1"));
-        Thread.Sleep(Short * 2);
+        Thread.Sleep(limit + Short);
 
         manager["Other"].Should().Be("real");
         manager["Db"].Should().Be("dev");
     }
 
-    private void WaitForTheEndOfTheFailure() => _host.Time.Advance(_host.Options.CommandTimeout);
+    private void WaitForTheEndOfTheFailure() => _host.Time.Advance(_host.Options.FunctionTimeout);
 
     private void AddLocked(bool hasFallbackInCode) => AddContoso(x =>
     {

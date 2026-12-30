@@ -48,7 +48,7 @@ internal sealed class EnvironmentProxy : IWebProxy
         var address = text.Trim();
         return Uri.TryCreate(address.Contains("://", StringComparison.Ordinal) ? address : $"http://{address}", UriKind.Absolute, out var uri)
             ? uri
-            : throw Errors.FailedByAuthor(
+            : throw Errors.FunctionStopped(
                 $"the variable {variable} has no address of a proxy that can be read.",
                 "write it like http://proxy.contoso.com:8080, and a special character of the user or the password as its code, for example %23 for #.");
     }

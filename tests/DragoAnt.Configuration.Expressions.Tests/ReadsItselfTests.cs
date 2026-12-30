@@ -63,7 +63,7 @@ public sealed class ReadsItselfTests
         _host.Values["Main"] = "~{own ?? dev}";
         AddContoso(x =>
         {
-            x.CommandTimeout = Short;
+            x.FunctionTimeout = Short;
             x.AddFunc("own", _ => ++_runs > 1 ? "real" : Task.Factory.StartNew(
                 () => _host.EvaluateKey("Main"),
                 cancellation,
@@ -73,6 +73,7 @@ public sealed class ReadsItselfTests
 
         _host.FailKey("Main").Message.Should().Contain("reads itself");
 
+        _host.SetLongLimit();
         _host.EvaluateKey("Main").Should().Be("real");
     }
 
@@ -87,17 +88,21 @@ public sealed class ReadsItselfTests
         _host.Values["Slow"] = "~{slow}";
         AddContoso(x =>
         {
-            x.CommandTimeout = Short;
-            x.AddFunc("read", _ => _host.EvaluateKey("Slow")).AddFunc("slow", _ =>
+            x.FunctionTimeout = Short;
+            x.AddFunc("read", _ => _host.EvaluateKey("Slow")).AddFunc("slow", ctx =>
             {
+                if (Interlocked.Increment(ref _runs) > 1)
+                    return "done";
+
                 started.Set();
                 release.Wait(TimeSpan.FromSeconds(20), cancellation);
-                return "done";
+                ctx.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
+                return "late";
             });
         });
         _ = _host.Evaluator;
         var first = Task.Factory.StartNew(
-            () => _host.EvaluateKey("Slow"),
+            () => _host.FailKey("Slow").Message,
             cancellation,
             TaskCreationOptions.LongRunning,
             TaskScheduler.Default);
@@ -112,7 +117,9 @@ public sealed class ReadsItselfTests
             release.Set();
         }
 
-        (await first).Should().Be("done");
+        (await first).Should().Contain("took longer than 0.05 s");
+        _host.Time.Advance(Short);
+        _host.SetLongLimit();
         _host.EvaluateKey("Slow").Should().Be("done");
         _host.Evaluate(text).Should().Be("done");
     }

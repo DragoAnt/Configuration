@@ -83,6 +83,7 @@ app.Run();
 - A field that is not a text comes as JSON: `5432`, `true`.
 - A secret or a field that does not exist has no value, so `??` works. A field that is `null` has no value too.
 - A binary secret is an error.
+- A [fallback in code](functions.md#fallbacks) for `aws-secret` needs `AddFallbackAny`, because the function takes one or two arguments.
 
 ## aws-param
 
@@ -132,10 +133,14 @@ The variable `AWS_ENDPOINT_URL` of the AWS SDK works too.
 | failed with `DecryptionFailure` | ask for the right to use the key of the secret |
 | the secret is not a JSON object | write `~{aws-secret(name)}` without a field |
 | the secret is binary | store it as text |
-| took longer than 30 s | check the network and the login, or set a longer [`CommandTimeout`](functions.md#timeout) |
+| it has 3 arguments | write `~{aws-secret(name)}` or `~{aws-secret(name, field)}`; quote a name that has a comma |
+| AWS answered without a value | check the value in AWS, and `ServiceUrl` or `AWS_ENDPOINT_URL`: something else may answer there |
+| took longer than 30 s | check the network and the login, or set a longer [`FunctionTimeout`](functions.md#timeout) |
 | has no value | check the name and the region: a secret belongs to one region |
 
-An error shows only the code of AWS, never its message. `??` does not hide an error. A server error is tried one more time.
+A missing login has the id `function-stopped`, not [`store-unavailable`](errors.md#store-unavailable): the SDK gives the same error for a missing login, a wrong profile and a missing region.
+
+An error shows only the code of AWS, never its message. `??` hides an error only with [`FallbackOnFailure`](functions.md#fallbacks). A server error is tried one more time.
 
 ## Containers and CI
 
@@ -145,4 +150,4 @@ Without `Profile`, the AWS SDK finds a key in the variables or the role of the m
 
 - **Version of the SDK.** The package uses the 4.0 line of the AWS SDK for .NET, because 4.1 brings a warning into every build for .NET 9 and older. Your project can choose a newer version with its own `PackageReference`. A newer version was not tested.
 - An older version of a secret cannot be chosen.
-- A value is read once and stays until the application ends.
+- A value is read once and stays as long as the configuration lives, in an application until it ends.

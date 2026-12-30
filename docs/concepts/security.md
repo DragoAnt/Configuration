@@ -10,6 +10,8 @@ The library makes one promise: **a settings file on a developer machine needs no
 - A password in the history of git.
 - A settings file that somebody copies to another person or another machine.
 
+This is true only when no plain secret is left in the file. For `secrets.json` there is a [check that shows no value](../secrets-json.md#the-check): run it before a tool or an agent opens the file.
+
 ## What it does not protect from
 
 - **A program that runs as you.** It can read the keyring, call `op`, read the token file of Vault, or start your application. Some stores ask you first, others do not.

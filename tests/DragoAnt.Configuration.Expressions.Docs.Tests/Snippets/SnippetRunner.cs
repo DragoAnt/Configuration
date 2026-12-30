@@ -12,7 +12,8 @@ public sealed class SnippetRunner : IDisposable
     // The other test projects run at the same time, and their containers have time limits.
     private static readonly int ProgramsAtOnce = Math.Clamp(Environment.ProcessorCount / 4, 1, 4);
 
-    private static readonly string[] Variables = ["DOTNET_ENVIRONMENT", "ASPNETCORE_ENVIRONMENT", "DA_EXPRESSIONS_GIT_BRANCH"];
+    private static readonly string[] Variables =
+        ["DOTNET_ENVIRONMENT", "ASPNETCORE_ENVIRONMENT", "ConfigurationExpressions__GitBranch", "ConfigurationExpressions__Preset"];
 
     private static readonly string RuntimeConfig =
         Path.ChangeExtension(typeof(SnippetRunner).Assembly.Location, ".runtimeconfig.json");

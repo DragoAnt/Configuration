@@ -22,9 +22,11 @@ public sealed class TemplateParserTests
     [InlineData("~{f('')}", "<f|'[]||>")]
     [InlineData("~{co:1pass-x}", "<co:1pass-x|||>")]
     [InlineData("~{prefix:x}", "<prefix:x|||>")]
-    [InlineData("~{a_b}", "<a_b|||>")]
     [InlineData("~{a ?? dev | conn}", "<a||[dev]|conn>")]
     [InlineData("~{a??dev|conn}", "<a||[dev]|conn>")]
+    [InlineData("~{a | b | c}", "<a|||b,c>")]
+    [InlineData("~{a|b|c|b}", "<a|||b,c,b>")]
+    [InlineData("~{f(~{a | b | c}) ?? d | e  |  g }", "<f|<a|||b,c>|[d]|e,g>")]
     [InlineData("~{a ?? ''}", "<a||'[]|>")]
     [InlineData("~{f(x-~{b}/y) ?? ~{c}}", "<f|[x-]<b|||>[/y]|<c|||>|>")]
     [InlineData("~{f(~{a ?? b | conn})}", "<f|<a||[b]|conn>||>")]
@@ -89,6 +91,8 @@ public sealed class TemplateParserTests
 
     [Theory]
     [InlineData("~{f(a, 'q', ~{b}) ?? s | conn}", "~{f(a, ***, ~{b}) ?? *** | conn}")]
+    [InlineData("~{f(~{b|c|d}) ?? s|lower|conn}", "~{f(~{b | c | d}) ?? *** | lower | conn}")]
+    [InlineData("~{a|b|b|b|b|b|b|b|c}", "~{a | b | b | b | b | b | b | b | c}")]
     [InlineData("~{1pass(op://a/b) ?? x}", "~{1pass(op://a/b) ?? ***}")]
     [InlineData("~{ g:f ( x-~{b('q')}/y , ~{{z ) ?? ~{c} }", "~{g:f(x-~{b(***)}/y, ~{{z) ?? ***}")]
     [InlineData("~{a ?? ''}", "~{a ?? ***}")]
@@ -114,6 +118,11 @@ public sealed class TemplateParserTests
     [InlineData("~{secret | }", 11)]
     [InlineData("~{secret | a b}", 13)]
     [InlineData("~{secret | a ?? b}", 13)]
+    [InlineData("~{secret | a | }", 15)]
+    [InlineData("~{secret | a || b}", 14)]
+    [InlineData("~{secret | a | b c}", 17)]
+    [InlineData("~{secret | a | b", 0)]
+    [InlineData("~{secret|a|a|a|a|a|a|a|a|secret}", 25)]
     [InlineData("~{secret('x)}", 0)]
     [InlineData("~{secret('~{b}')}", 10)]
     [InlineData("~{secret('a'b)}", 12)]
@@ -140,6 +149,23 @@ public sealed class TemplateParserTests
         result.Template.Should().BeNull();
         result.Error!.Position.Should().Be(position);
         result.Error.Reason.Should().NotBeEmpty().And.NotContain("secret");
+    }
+
+    [Theory]
+    [InlineData("~{Secret}", 2)]
+    [InlineData("~{my_secret}", 2)]
+    [InlineData("~{-secret}", 2)]
+    [InlineData("~{Prefix($)}", 2)]
+    [InlineData("~{Co:secret}", 2)]
+    [InlineData("~{co:Secret}", 5)]
+    [InlineData("~{secret | Slug}", 11)]
+    [InlineData("~{secret | trim | a--b}", 18)]
+    [InlineData("~{secret | a-}", 11)]
+    public void A_name_that_no_function_or_format_can_have_is_an_error_with_the_rule(string text, int position)
+    {
+        var error = TemplateParser.Parse(text).Error;
+
+        error.Should().Be(new SyntaxError(position, Names.Rule));
     }
 
     [Fact]
@@ -215,7 +241,8 @@ public sealed class TemplateParserTests
     {
         LiteralPart literal => $"[{literal.Text}]",
         ExpressionPart e =>
-            $"<{e.Name}|{string.Join(",", e.Arguments.Select(Render))}|{(e.Fallback is null ? "" : Render(e.Fallback))}|{e.Format}>",
+            $"<{e.Name}|{string.Join(",", e.Arguments.Select(Render))}|{(e.Fallback is null ? "" : Render(e.Fallback))}"
+            + $"|{string.Join(",", e.Formats.Select(format => format.Name))}>",
     }));
 
     private static string Render(Argument argument) => (argument.IsQuoted ? "'" : "") + Render(argument.Value);

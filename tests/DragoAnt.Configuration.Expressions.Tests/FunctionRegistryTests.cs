@@ -1,3 +1,4 @@
+using DragoAnt.Configuration.Expressions.Parsing;
 using DragoAnt.Configuration.Expressions.Registration;
 
 namespace DragoAnt.Configuration.Expressions.Tests;
@@ -161,11 +162,34 @@ public sealed class FunctionRegistryTests
     }
 
     [Theory]
-    [InlineData("a b")]
-    [InlineData("a:b")]
-    [InlineData("")]
-    [InlineData("é")]
-    public void A_bad_name_is_rejected_everywhere(string name)
+    [InlineData("a", "a1", "1pass", "aws-secret", "a-b-3")]
+    public void Letters_digits_and_single_hyphens_are_a_good_name(params string[] names)
+    {
+        foreach (var name in names)
+        {
+            var options = new ExpressionOptions().AddFormat(name, value => value)
+                .WithSchema(name, x => x.AddFunc(name, _ => "1"));
+
+            Has(options, $"{name}:{name}").Should().BeTrue(name);
+        }
+    }
+
+    [Theory]
+    [InlineData("a b", "use 'a-b'")]
+    [InlineData("a:b", "use 'a-b'")]
+    [InlineData("short_name", "use 'short-name'")]
+    [InlineData("shortName", "use 'short-name'")]
+    [InlineData("Slug", "use 'slug'")]
+    [InlineData("JSON", "use 'json'")]
+    [InlineData("-a", "use 'a'")]
+    [InlineData("a-", "use 'a'")]
+    [InlineData("a--b", "use 'a-b'")]
+    [InlineData("Größe 2", "use 'gr-e-2'")]
+    [InlineData("Config", "such as 'short-name'")]
+    [InlineData("-", "such as 'short-name'")]
+    [InlineData("", "such as 'short-name'")]
+    [InlineData("é", "such as 'short-name'")]
+    public void A_bad_name_is_rejected_everywhere_with_a_good_one(string name, string fix)
     {
         var options = new ExpressionOptions();
         Action[] calls =
@@ -178,41 +202,32 @@ public sealed class FunctionRegistryTests
         ];
 
         foreach (var call in calls)
-            call.Should().Throw<ArgumentException>().Which.Message.Should().EndWith(Docs + "bad-name");
+        {
+            call.Should().Throw<ArgumentException>().Which.Message.Should()
+                .StartWith($"'{name}' is not a valid name. {Names.Rule} Fix: ").And.Contain(fix).And.EndWith(Docs + "bad-name");
+        }
+
         Has(options, "a").Should().BeFalse();
-    }
-
-    [Theory]
-    [InlineData("conn")]
-    [InlineData("json")]
-    [InlineData("url")]
-    public void A_built_in_format_cannot_be_added_again(string name)
-    {
-        var add = () => new ExpressionOptions().AddFormat(name, value => value);
-
-        add.Should().Throw<ExpressionException>().Which.Message.Should()
-            .Contain($"format '{name}' is used by the package and AddFormat in {Here}")
-            .And.EndWith(Docs + "name-conflict");
     }
 
     [Fact]
     public void An_added_format_is_found_and_cannot_be_added_again()
     {
-        var options = new ExpressionOptions().AddFormat("upper", value => value.ToUpperInvariant());
+        var options = new ExpressionOptions().AddFormat("shout", value => value.ToUpperInvariant());
 
-        var add = () => options.AddFormat("upper", value => value);
+        var add = () => options.AddFormat("shout", value => value);
 
         add.Should().Throw<ExpressionException>();
-        options.Registry.TryGetFormat("upper", out var format).Should().BeTrue();
+        options.Registry.TryGetFormat("shout", out var format).Should().BeTrue();
         format!("abc-50").Should().Be("ABC-50");
     }
 
     [Fact]
     public void A_format_keeps_its_name_inside_a_schema()
     {
-        var options = new ExpressionOptions().WithSchema("x", x => x.AddFormat("upper", value => value));
+        var options = new ExpressionOptions().WithSchema("x", x => x.AddFormat("shout", value => value));
 
-        options.Registry.TryGetFormat("upper", out _).Should().BeTrue();
+        options.Registry.TryGetFormat("shout", out _).Should().BeTrue();
     }
 
     [Fact]
@@ -222,13 +237,13 @@ public sealed class FunctionRegistryTests
 
         var add = () => options.WithSchema("x", x =>
         {
-            x.AddFunc("a", _ => "1").AddFormat("upper", value => value);
+            x.AddFunc("a", _ => "1").AddFormat("shout", value => value);
             throw new TimeoutException();
         });
 
         add.Should().Throw<TimeoutException>();
         Has(options, "x:a").Should().BeFalse();
-        options.Registry.TryGetFormat("upper", out _).Should().BeFalse();
+        options.Registry.TryGetFormat("shout", out _).Should().BeFalse();
         options.AddFunc("a", _ => "1");
         Has(options, "a").Should().BeTrue();
         Has(options, "x:a").Should().BeFalse();

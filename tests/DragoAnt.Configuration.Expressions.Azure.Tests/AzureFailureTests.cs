@@ -81,7 +81,8 @@ public sealed class AzureFailureTests
         using var vault = LoginFails(new CredentialUnavailableException("hunter2"));
 
         AzureReader.Fail($"azure-secret({vault.Name}, db)", vault.Use).Should()
-            .Contain("failed: no login was found.").And.Contain("Fix: run 'az login'").And.Contain("Credential of AzureExtension");
+            .Contain("failed: no login was found.").And.Contain("Fix: run 'az login'").And.Contain("Credential of AzureExtension").And
+            .EndWith("#store-unavailable");
     }
 
     [Fact]
@@ -90,7 +91,7 @@ public sealed class AzureFailureTests
         using var vault = LoginFails(new AuthenticationFailedException("hunter2", new InvalidOperationException("hunter2")));
 
         AzureReader.Fail($"azure-secret({vault.Name}, db)", vault.Use).Should()
-            .Contain("failed: the login was refused.").And.Contain("Fix: run 'az login'");
+            .Contain("failed: the login was refused.").And.Contain("Fix: run 'az login'").And.EndWith("#function-stopped");
     }
 
     [Fact]
@@ -124,7 +125,7 @@ public sealed class AzureFailureTests
         AzureReader.Fail($"azure-secret({vault.Name}, db)", azure =>
         {
             vault.Use(azure);
-            azure.CommandTimeout = TimeSpan.FromSeconds(1);
+            azure.FunctionTimeout = TimeSpan.FromSeconds(1);
         }).Should().Contain("took longer than 1 s");
     }
 

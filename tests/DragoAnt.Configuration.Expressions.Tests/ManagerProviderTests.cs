@@ -63,7 +63,7 @@ public sealed class ManagerProviderTests : ProviderTests
         var root = AddStand().Build();
         AddValue("Late", "~{stand}");
 
-        Add(_ => { }, ExpressionMode.Verify);
+        Add(_ => { }, ExpressionMode.Reject);
 
         Fail(root, "Db").Message.Should().Contain("is not allowed");
         Fail(root, "Late").Message.Should().Contain("is not allowed");

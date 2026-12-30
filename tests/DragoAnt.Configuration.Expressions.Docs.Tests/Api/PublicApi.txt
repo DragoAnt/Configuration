@@ -1,0 +1,163 @@
+class ExpressionContext in DragoAnt.Configuration.Expressions
+protected ExpressionContext.ExpressionContext(ExpressionContext context)
+public string? ExpressionContext.ContentRoot { get; }
+public CancellationToken ExpressionContext.CancellationToken { get; }
+public string ExpressionContext.RequireContentRoot()
+public string? ExpressionContext.ReadVariable(string name)
+public Exception ExpressionContext.NoValue()
+public Exception ExpressionContext.Fail(string problem, string fix)
+public Exception ExpressionContext.Unavailable(string problem, string fix)
+public string? ExpressionContext.RunCommand(string fileName, params string[] arguments)
+
+sealed class ExpressionException : InvalidOperationException in DragoAnt.Configuration.Expressions
+public string ExpressionException.Code { get; }
+public IReadOnlyList<ExpressionMistake> ExpressionException.Mistakes { get; }
+public IReadOnlyList<string> ExpressionException.Keys { get; }
+
+sealed class ExpressionMistake in DragoAnt.Configuration.Expressions
+public string ExpressionMistake.Code { get; }
+public string? ExpressionMistake.Key { get; }
+public string? ExpressionMistake.Source { get; }
+public string ExpressionMistake.Message { get; }
+
+enum ExpressionMode in DragoAnt.Configuration.Expressions
+ExpressionMode.Reject = 0
+ExpressionMode.Expand = 1
+
+sealed class ExpressionOptions in DragoAnt.Configuration.Expressions
+public ISet<string> ExpressionOptions.LocalEnvironments { get; }
+public string? ExpressionOptions.ContentRoot { get; set; }
+public TimeSpan ExpressionOptions.FunctionTimeout { get; set; }
+public ILoggerFactory? ExpressionOptions.LoggerFactory { get; set; }
+public bool ExpressionOptions.UseTextFormats { get; set; }
+public bool ExpressionOptions.UseEscapeFormats { get; set; }
+public bool ExpressionOptions.MustBeLast { get; set; }
+public bool ExpressionOptions.AllowUnusedVars { get; set; }
+public string ExpressionOptions.SectionName { get; set; }
+public ExpressionOptions ExpressionOptions.ExpandEverywhere()
+public ExpressionOptions ExpressionOptions.UsePresets()
+public ExpressionOptions ExpressionOptions.UsePresets(string key)
+public ExpressionOptions ExpressionOptions.AddFunc(string name, Func<ExpressionContext, string?> func)
+public ExpressionOptions ExpressionOptions.AddFunc(string name, Func<ExpressionContext, string, string?> func)
+public ExpressionOptions ExpressionOptions.AddFunc(string name, Func<ExpressionContext, string, string, string?> func)
+public ExpressionOptions ExpressionOptions.AddFunc(string name, Func<ExpressionContext, string, string, string, string?> func)
+public ExpressionOptions ExpressionOptions.AddFuncAny(string name, Func<ExpressionContext, IReadOnlyList<string>, string?> func)
+public ExpressionOptions ExpressionOptions.AddFallback(string name, Func<ExpressionContext, string?> fallback)
+public ExpressionOptions ExpressionOptions.AddFallback(string name, Func<ExpressionContext, string, string?> fallback)
+public ExpressionOptions ExpressionOptions.AddFallback(string name, Func<ExpressionContext, string, string, string?> fallback)
+public ExpressionOptions ExpressionOptions.AddFallback(string name, Func<ExpressionContext, string, string, string, string?> fallback)
+public ExpressionOptions ExpressionOptions.AddFallbackAny(string name, Func<ExpressionContext, IReadOnlyList<string>, string?> fallback)
+public ExpressionOptions ExpressionOptions.AddFormat(string name, Func<string, string> format)
+public ExpressionOptions ExpressionOptions.AddVar(string name, string description, string? defaultValue = null)
+public ExpressionOptions ExpressionOptions.AddExtension<T>(Action<T>? configure = null) where T : ExpressionExtension, new()
+public ExpressionOptions ExpressionOptions.WithSchema(string schema, Action<ExpressionOptions> register)
+public ExpressionOptions ExpressionOptions.Rename(string name, string newName, Action<ExpressionOptions> register)
+
+abstract class ExpressionExtension in DragoAnt.Configuration.Expressions
+protected ExpressionExtension.ExpressionExtension()
+public TimeSpan? ExpressionExtension.FunctionTimeout { get; set; }
+public bool ExpressionExtension.FallbackOnFailure { get; set; }
+protected virtual bool ExpressionExtension.ShowsResults { get; }
+protected virtual string? ExpressionExtension.SectionName { get; }
+protected internal abstract void ExpressionExtension.AddBuiltIns()
+
+abstract class ExpressionExtension<TContext> : ExpressionExtension in DragoAnt.Configuration.Expressions
+protected ExpressionExtension<TContext>.ExpressionExtension()
+protected abstract TContext ExpressionExtension<TContext>.CreateContext(ExpressionContext context)
+public ExpressionExtension<TContext> ExpressionExtension<TContext>.AddFunc(string name, Func<TContext, string?> func)
+public ExpressionExtension<TContext> ExpressionExtension<TContext>.AddFunc(string name, Func<TContext, string, string?> func)
+public ExpressionExtension<TContext> ExpressionExtension<TContext>.AddFunc(string name, Func<TContext, string, string, string?> func)
+public ExpressionExtension<TContext> ExpressionExtension<TContext>.AddFunc(string name, Func<TContext, string, string, string, string?> func)
+public ExpressionExtension<TContext> ExpressionExtension<TContext>.AddFuncAny(string name, Func<TContext, IReadOnlyList<string>, string?> func)
+public ExpressionExtension<TContext> ExpressionExtension<TContext>.AddFallback(string name, Func<TContext, string?> fallback)
+public ExpressionExtension<TContext> ExpressionExtension<TContext>.AddFallback(string name, Func<TContext, string, string?> fallback)
+public ExpressionExtension<TContext> ExpressionExtension<TContext>.AddFallback(string name, Func<TContext, string, string, string?> fallback)
+public ExpressionExtension<TContext> ExpressionExtension<TContext>.AddFallback(string name, Func<TContext, string, string, string, string?> fallback)
+public ExpressionExtension<TContext> ExpressionExtension<TContext>.AddFallbackAny(string name, Func<TContext, IReadOnlyList<string>, string?> fallback)
+public ExpressionExtension<TContext> ExpressionExtension<TContext>.AddFormat(string name, Func<string, string> format)
+public ExpressionExtension<TContext> ExpressionExtension<TContext>.AddVar(string name, string description, string? defaultValue = null)
+
+static class ExpressionConfigurationExtensions in Microsoft.Extensions.Configuration
+public static IConfigurationBuilder ExpressionConfigurationExtensions.AddExpressions(this IConfigurationBuilder builder, ExpressionMode mode, Action<ExpressionOptions> configure)
+public static IConfigurationBuilder ExpressionConfigurationExtensions.AddExpressions(this IConfigurationBuilder builder, Action<ExpressionOptions> configure)
+public static void ExpressionConfigurationExtensions.VerifyExpressions(this IConfiguration configuration)
+public static IReadOnlyList<ExpressionMistake> ExpressionConfigurationExtensions.FindExpressionMistakes(this IConfigurationRoot configuration, string? section = null)
+
+static class ExpressionHostExtensions in Microsoft.Extensions.Hosting
+public static IHostApplicationBuilder ExpressionHostExtensions.AddConfigurationExpressions(this IHostApplicationBuilder builder, Action<ExpressionOptions> configure)
+public static IHostBuilder ExpressionHostExtensions.AddConfigurationExpressions(this IHostBuilder builder, Action<ExpressionOptions> configure)
+
+sealed class DockerExtension : ExpressionExtension<ExpressionContext> in DragoAnt.Configuration.Expressions
+public DockerExtension.DockerExtension()
+static class DockerExtension.Names in DragoAnt.Configuration.Expressions
+public const string DockerExtension.Names.Docker = "docker"
+
+sealed class EnvironmentExtension : ExpressionExtension<ExpressionContext> in DragoAnt.Configuration.Expressions
+public EnvironmentExtension.EnvironmentExtension()
+static class EnvironmentExtension.Names in DragoAnt.Configuration.Expressions
+public const string EnvironmentExtension.Names.Env = "env"
+public const string EnvironmentExtension.Names.File = "file"
+public const string EnvironmentExtension.Names.User = "user"
+public const string EnvironmentExtension.Names.Machine = "machine"
+
+sealed class GitContext : ExpressionContext in DragoAnt.Configuration.Expressions
+public string? GitContext.Branch { get; }
+public string? GitContext.Ticket { get; }
+public string? GitContext.Worktree { get; }
+
+sealed class GitExtension : ExpressionExtension<GitContext> in DragoAnt.Configuration.Expressions
+public GitExtension.GitExtension()
+public TicketStyle GitExtension.TicketStyles { get; set; }
+public IReadOnlyCollection<string> GitExtension.TicketProjects { get; set; }
+public string? GitExtension.TicketPattern { get; set; }
+public bool GitExtension.TicketFromCommit { get; set; }
+static class GitExtension.Names in DragoAnt.Configuration.Expressions
+public const string GitExtension.Names.Branch = "branch"
+public const string GitExtension.Names.Ticket = "ticket"
+public const string GitExtension.Names.Worktree = "worktree"
+public const string GitExtension.Names.Port = "port"
+
+enum TicketStyle in DragoAnt.Configuration.Expressions
+TicketStyle.Key = 1
+TicketStyle.Number = 2
+TicketStyle.Scope = 4
+
+sealed class KeyringExtension : ExpressionExtension<ExpressionContext> in DragoAnt.Configuration.Expressions
+public KeyringExtension.KeyringExtension()
+static class KeyringExtension.Names in DragoAnt.Configuration.Expressions
+public const string KeyringExtension.Names.Keyring = "keyring"
+public const string KeyringExtension.Names.KeyringUser = "keyring-user"
+
+sealed class KubernetesExtension : ExpressionExtension<ExpressionContext> in DragoAnt.Configuration.Expressions
+public KubernetesExtension.KubernetesExtension()
+static class KubernetesExtension.Names in DragoAnt.Configuration.Expressions
+public const string KubernetesExtension.Names.Kube = "kube"
+
+sealed class OnePasswordExtension : ExpressionExtension<ExpressionContext> in DragoAnt.Configuration.Expressions
+public OnePasswordExtension.OnePasswordExtension()
+public string? OnePasswordExtension.Account { get; set; }
+static class OnePasswordExtension.Names in DragoAnt.Configuration.Expressions
+public const string OnePasswordExtension.Names.OnePass = "1pass"
+
+sealed class VaultExtension : ExpressionExtension<ExpressionContext> in DragoAnt.Configuration.Expressions
+public VaultExtension.VaultExtension()
+public string? VaultExtension.Address { get; set; }
+public string VaultExtension.Mount { get; set; }
+public string? VaultExtension.Namespace { get; set; }
+static class VaultExtension.Names in DragoAnt.Configuration.Expressions
+public const string VaultExtension.Names.Vault = "vault"
+
+sealed class AwsExtension : ExpressionExtension<ExpressionContext> in DragoAnt.Configuration.Expressions
+public AwsExtension.AwsExtension()
+public string? AwsExtension.Profile { get; set; }
+public string? AwsExtension.Region { get; set; }
+public string? AwsExtension.ServiceUrl { get; set; }
+static class AwsExtension.Names in DragoAnt.Configuration.Expressions
+public const string AwsExtension.Names.Secret = "aws-secret"
+public const string AwsExtension.Names.Param = "aws-param"
+
+sealed class AzureExtension : ExpressionExtension<ExpressionContext> in DragoAnt.Configuration.Expressions
+public AzureExtension.AzureExtension()
+public TokenCredential? AzureExtension.Credential { get; set; }
+static class AzureExtension.Names in DragoAnt.Configuration.Expressions
+public const string AzureExtension.Names.Secret = "azure-secret"

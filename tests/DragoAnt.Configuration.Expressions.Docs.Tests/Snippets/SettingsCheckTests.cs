@@ -6,7 +6,7 @@ public sealed class SettingsCheckTests
     public void Functions_of_all_packages_are_known() => FindProblems("""
         {
           // A comment and a comma at the end are allowed.
-          "A": "~{branch}~{env(X) ?? ~{user}}~{1pass(op://dev/retail/password) | conn}~{config(B)}",
+          "A": "~{branch}~{env(X) ?? ~{user}}~{1pass(op://dev/retail/password) | conn}~{config(B)}~{var(C)}",
           "B": "~{aws-secret(contoso/db, password)}~{azure-secret(contoso-dev, db-password)}~{{x}",
         }
         """).Should().BeEmpty();
@@ -21,6 +21,7 @@ public sealed class SettingsCheckTests
     [InlineData("~{env(~{stand})}", "no package has the function 'stand'")]
     [InlineData("~{env(X) ?? ~{stand}}", "no package has the function 'stand'")]
     [InlineData("~{branch | xml}", "the package has no format 'xml'")]
+    [InlineData("~{branch | lower | xml}", "the package has no format 'xml'")]
     [InlineData("~{vault(app/db)}", "the function 'vault' takes 2 arguments, not 1.")]
     [InlineData("~{branch", "the expression is wrong at position 0.")]
     public void A_wrong_expression_is_a_problem_at_its_line(string text, string problem) =>

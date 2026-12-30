@@ -1,0 +1,10 @@
+<Project>
+
+  <!-- MSBuild reads the nearest file with this name, so the build settings of the repository around it do not reach check-secrets.cs. -->
+  <PropertyGroup>
+    <ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets>
+    <ImportDirectoryPackagesProps>false</ImportDirectoryPackagesProps>
+    <RunAnalyzers>false</RunAnalyzers>
+  </PropertyGroup>
+
+</Project>

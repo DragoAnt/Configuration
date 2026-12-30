@@ -18,7 +18,8 @@ internal static class Fake
         pipe.Connect(ConnectLimit);
         using var reader = new StreamReader(pipe, leaveOpen: true);
         using var writer = new StreamWriter(pipe, leaveOpen: true) { AutoFlush = true };
-        writer.WriteLine(JsonSerializer.Serialize(arguments));
+        string[] call = [Environment.GetEnvironmentVariable("LC_ALL") ?? "", .. arguments];
+        writer.WriteLine(JsonSerializer.Serialize(call));
         if (reader.ReadLine() is not { } line)
             return 65;
 

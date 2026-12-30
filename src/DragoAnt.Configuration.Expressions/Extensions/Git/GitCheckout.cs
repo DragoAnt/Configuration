@@ -1,19 +1,48 @@
+using System.Text.RegularExpressions;
+using DragoAnt.Configuration.Expressions.Registration;
+
 namespace DragoAnt.Configuration.Expressions;
 
-/// <summary>The branch and the worktree of one extension instance, each read once.</summary>
+/// <summary>The branch, the last commit and the worktree of one extension instance, each read once.</summary>
 internal sealed class GitCheckout
 {
-    private const string BranchVariable = "DA_EXPRESSIONS_GIT_BRANCH";
-
     private readonly ReadOnce _branch = new();
     private readonly ReadOnce _worktree = new();
+    private readonly ReadOnce _subject = new();
 
-    public string? Branch(ExpressionContext context) => _branch.Get(() =>
-        Environment.GetEnvironmentVariable(BranchVariable) is { Length: > 0 } branch
+    // The setting can call functions, so it is read outside of the lock.
+    public string? Branch(ExpressionContext context) =>
+        context.ReadSetting(PackageSection.GitBranch) is { Length: > 0 } branch
             ? branch
-            : Read(context, root => GitHeadReader.ReadBranch(root, gitFolder => AskGit(context, gitFolder))));
+            : _branch.Get(() => Read(context, root => GitHeadReader.ReadBranch(root, gitFolder => AskGit(context, gitFolder))));
+
+    public string? Ticket(ExpressionContext context, TicketFinder tickets)
+    {
+        if (Branch(context) is not { } branch)
+            return null;
+
+        try
+        {
+            if (tickets.InBranch(branch) is { } ticket)
+                return ticket;
+            return tickets.ReadsCommit && Subject(context) is { } subject ? tickets.InSubject(subject) : null;
+        }
+        catch (RegexMatchTimeoutException error)
+        {
+            throw context.Fail(
+                $"the match of TicketPattern took longer than {Errors.Seconds(error.MatchTimeout)} s.",
+                "write a simpler pattern, without a repetition inside a repetition such as (a+)+.");
+        }
+    }
 
     public string? Worktree(ExpressionContext context) => _worktree.Get(() => Read(context, GitHeadReader.ReadWorktree));
+
+    private string? Subject(ExpressionContext context) => _subject.Get(() =>
+    {
+        // Without it the command would run in the folder of git itself.
+        context.RequireExistingContentRoot();
+        return context.RunCommand("git", "log", "-1", "--format=%s");
+    });
 
     private static string? Read(ExpressionContext context, Func<string, string?> read)
     {

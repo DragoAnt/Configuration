@@ -184,7 +184,7 @@ public sealed class AwsFunctionTests
         AwsReader.Fail("aws-secret(contoso)", x =>
         {
             x.ServiceUrl = aws.Url;
-            x.CommandTimeout = TimeSpan.FromSeconds(1);
+            x.FunctionTimeout = TimeSpan.FromSeconds(1);
         }).Should().Contain("took longer than 1 s");
     }
 

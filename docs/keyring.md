@@ -1,16 +1,16 @@
 # Keyring
 
-The keyring of your system has the password, and the settings file has only the name of the entry:
+One entry in the keyring of your system has the login and the password, and the settings file has only the name of the entry:
 
 ```jsonc
 {
   "ConnectionStrings": {
-    "Main": "Server=db;User ID=app;Password=~{keyring(contoso) | conn}"
+    "Main": "Server=db;User Id=~{keyring-user(my-db) | conn}; Password=~{keyring(my-db) | conn}"
   }
 }
 ```
 
-The argument is the name that you choose when you store the password. The user of the entry does not matter. For an entry of one user, see [Two arguments](#two-arguments).
+The argument is the name that you choose when you store the entry. `keyring-user` gives its [login](#the-login), and `keyring` its password. For an entry of one user, see [Two arguments](#two-arguments).
 
 | System | Keyring |
 | --- | --- |
@@ -44,18 +44,18 @@ macOS can ask if the application may read the entry. Allow it.
 With the command of the system. Each one asks for the password, so it does not stay in the history of the shell:
 
 ```powershell
-cmdkey /generic:contoso /user:app /pass
+cmdkey /generic:my-db /user:app /pass
 ```
 
 ```sh
 # macOS
-security add-generic-password -s contoso -a app -w
+security add-generic-password -s my-db -a app -w
 
 # Linux
-secret-tool store --label=contoso service contoso
+secret-tool store --label=my-db service my-db username app
 ```
 
-`cmdkey` and `security` want a user. Any text is right, `app` is only an example.
+`app` is the login. When you read only the password, any text is right there, and on Linux you can leave `username app` out.
 
 The tests of this library write entries with the interface of Windows, with `security` and with `secret-tool`. `cmdkey` and the Python tool were not tested.
 
@@ -73,7 +73,25 @@ app.MapGet("/", () => "ok");
 app.Run();
 ```
 
-An entry that does not exist has no value, so `??` works: `~{keyring(contoso) ?? dev}`. A locked keyring is an error, and `??` does not hide it.
+An entry that does not exist has no value, so `??` works: `~{keyring(my-db) ?? dev}`. A locked keyring is an error, and `??` hides it only with [`FallbackOnFailure`](functions.md#fallbacks).
+
+A fallback in code for `keyring` needs `AddFallbackAny`, because the function takes one or two arguments: `keyring.AddFallbackAny(KeyringExtension.Names.Keyring, (ctx, arguments) => "dev")`.
+
+## The login
+
+`~{keyring-user(my-db)}` gives the login of the entry `my-db`:
+
+| System | What it reads |
+| --- | --- |
+| Windows | the user name of the credential |
+| macOS | the account of the entry |
+| Linux | the attribute `username` of the entry |
+
+- **An entry that does not exist has no value**, the same as with `keyring`. So `??` works for both: `~{keyring-user(my-db) ?? app}`. Without `??` it is an [error](errors.md#no-value) with the command that stores the entry.
+- **An entry without a login is an [error](errors.md#no-login)**, and `??` hides it only with `FallbackOnFailure`. The error has the command that stores the login.
+- **Different logins for one name are an [error](errors.md#several-logins) on Linux.** An entry without a login next to one with a login counts too. macOS gives the first entry and does not say that there are more. On Windows a name has only one entry.
+- **The login is not a secret, but the library does not print it**, not in the log and not in an error.
+- **The password is not needed for it.** On macOS the library does not read it. On Linux, `secret-tool` always prints it next to the login, and the library does not keep or show this output.
 
 ## Two arguments
 
@@ -105,12 +123,20 @@ On Windows an entry is found by its name, `contoso`. When that entry has another
 | has no value | check the name, or the service and the user; upper and lower case can matter |
 | it has 3 arguments | write `~{keyring(name)}` or `~{keyring(service, user)}`; quote a name that has a comma |
 | the name is empty, the service or the user is empty | write the missing text |
+| has no value: the entry of the keyring does not exist | run the command in the error, or add a fallback with `??` |
+| the entry of the keyring has no login | run the command in the error, see [No login](errors.md#no-login) |
+| the keyring has entries with different logins (Linux) | keep one of them, see [Several logins](errors.md#several-logins) |
 | the keyring is locked (Linux) | unlock it with Passwords and Keys (seahorse), or log in to the desktop again |
-| the keyring did not give the entry (Linux) | run `secret-tool lookup service <name>` in a terminal, for two arguments with `username <user>` after it: it prints the reason, or the password |
+| the keyring did not give the entry (Linux) | run `secret-tool lookup service NAME` in a terminal, for two arguments with `username LOGIN` after it: it prints the reason, or the password |
 | the command 'secret-tool' is not found (Linux) | install the package from the table above |
+| no keyring service runs in this session (Linux) | run the application in a desktop session with a keyring, or use another function there, such as [`file` or `env`](environment.md) |
 | the keychain did not give the entry (macOS) | run `security unlock-keychain`, and allow the access |
 | Windows did not give the entry | look for it under Windows Credentials, Generic Credentials, as the user who runs the application |
-| the entry has no text that can be read (Windows) | store the password again as text |
+| the entry has no text that can be read (Windows), the entry is not text in UTF-8 (macOS) | store the password again as text |
+| this system has no keyring that can be read | use another function there, such as [`file` or `env`](environment.md) |
+| this logon session has no Windows credentials | run the application in the session of a user, not over a network logon |
+
+A missing `secret-tool`, a system without a keyring, a Linux session without a keyring service, as on a server, and a Windows session without credentials have the id `store-unavailable`, so a program can tell them from a locked keyring. See [Store unavailable](errors.md#store-unavailable).
 
 ## Containers and CI
 

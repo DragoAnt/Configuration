@@ -4,8 +4,8 @@ using System.Net.Sockets;
 
 namespace DragoAnt.Configuration.Expressions;
 
-/// <summary>Finds the port of the host that leads to a running container.</summary>
-/// <remarks><see href="https://dragoant.github.io/Configuration/docker/"/></remarks>
+/// <summary>Finds the port of this machine that leads to a running container, with the command <c>docker</c>.</summary>
+/// <remarks><see href="https://dragoant.github.io/Configuration/docker/#the-first-value"/></remarks>
 /// <example><code>o.AddExtension&lt;DockerExtension&gt;();</code></example>
 public sealed class DockerExtension : ExpressionExtension<ExpressionContext>
 {
@@ -13,7 +13,7 @@ public sealed class DockerExtension : ExpressionExtension<ExpressionContext>
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
     /// <inheritdoc/>
-    protected internal override void AddBuiltInFunctions() => AddFunc(Names.Docker, Read);
+    protected internal override void AddBuiltIns() => AddFunc(Names.Docker, Read);
 
     internal static string? FindPort(string? output) => output?
         .Split('\n', StringSplitOptions.TrimEntries)
@@ -37,7 +37,11 @@ public sealed class DockerExtension : ExpressionExtension<ExpressionContext>
                 "use the TCP port inside the container, like 5432.");
         }
 
-        return FindPort(context.RunCommand("docker", "port", container, $"{number}/tcp")) ?? throw context.Fail(
+        var output = context.WithTool(
+            "docker",
+            "install Docker, then restart the terminal and the IDE, see https://dragoant.github.io/Configuration/docker/.",
+            () => context.RunCommand("docker", "port", container, $"{number}/tcp"));
+        return FindPort(output) ?? throw context.Fail(
             "docker shows no IPv4 host port for this container and port.",
             "start Docker and the container, and publish the port; 'docker ps' shows the running containers and their ports.");
     }
@@ -48,13 +52,16 @@ public sealed class DockerExtension : ExpressionExtension<ExpressionContext>
         && char.IsAsciiLetterOrDigit(text[0])
         && text.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '.' or '-');
 
-    /// <summary>The names of the functions.</summary>
-    /// <remarks><see href="https://dragoant.github.io/Configuration/docker/"/></remarks>
+    /// <summary>The names of the functions of this extension, for a fallback or a test.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/docker/#the-first-value"/></remarks>
     /// <example><code>docker.AddFallback(DockerExtension.Names.Docker, (ctx, container, port) => port);</code></example>
     public static class Names
     {
         /// <summary>The host port of a TCP port of a container, written as <c>~{docker(container, port)}</c>.</summary>
-        /// <remarks><see href="https://dragoant.github.io/Configuration/docker/"/></remarks>
+        /// <remarks>
+        /// A stopped or missing container is an error and not "no value", so <c>??</c> hides it only with <c>FallbackOnFailure</c>:
+        /// <see href="https://dragoant.github.io/Configuration/docker/#errors"/>
+        /// </remarks>
         /// <example><code>"Main": "Host=localhost;Port=~{docker(contoso-db, 5432)}"</code></example>
         public const string Docker = "docker";
     }

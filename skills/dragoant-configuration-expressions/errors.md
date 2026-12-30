@@ -6,7 +6,14 @@ Every error ends with `Fix:` and `Docs:`. The last part of the `Docs:` link is a
 Main: ~{stand} has no value. Source: MemoryConfigurationProvider. Fix: set the value where the function reads it, or add a fallback with ??. Docs: https://dragoant.github.io/Configuration/errors/#no-value
 ```
 
-An error in a value starts with the key and names the source. `ExpressionException.Keys` has the keys. At the start of a host all errors come in one exception, one line for each.
+An error in a value starts with the key and names the source. At the start of a host all errors come in one exception, one line for each, and in one entry of the log with the level `Critical` and the id 6.
+
+In code, do not parse the text:
+
+- `ExpressionException.Code` is the heading here, such as `no-value`. With several mistakes it is the one of the first.
+- `ExpressionException.Mistakes` has `Code`, `Key`, `Source` and `Message` of each mistake, and `Keys` has the keys.
+- The entry of the log has the properties `Count`, `Code1`, `Key1`, `Source1`, `Docs1`, then `Code2` and so on.
+- `bad-name`, `bad-timeout`, `section-name` and `preset-key` can be an `ArgumentException`, with the same id in `error.Data["Code"]`.
 
 An error never shows a result, a quoted argument, a fallback, or the message of an exception from a function: it shows `***` or only the type. For a text that is wrong or unknown it shows only the position, counted from 0, because that text can be a part of a password. Open the file at the key to see it.
 
@@ -14,15 +21,14 @@ An error never shows a result, a quoted argument, a fallback, or the message of 
 
 ### syntax
 
-The text after `~{` is not a valid expression. **Fix:** correct it at the position. Quote an argument that has `,` `(` `)` `{` `}` `'` `|` or `??`. When the text is not an expression, write `~{{`.
+The text after `~{` is not a valid expression. **Fix:** correct it at the position. A name has only `a` to `z`, digits and single `-` between them: `~{Stand}` and `~{my_stand}` are wrong. One expression has at most 8 formats. Quote an argument that has `,` `(` `)` `{` `}` `'` `|` or `??`. When the text is not an expression, write `~{{`.
 
 ### unknown-function
 
-No function has this name. **Fix:** add the extension or `o.AddFunc`, or correct the name. Letter case counts. Inside `WithSchema("co", ...)` the name is `co:name`.
-
+No function has this name. **Fix:** add the extension or `o.AddFunc`, or correct the name. Inside `WithSchema("co", ...)` the name is `co:name`.
 ### unknown-format
 
-No format has this name. **Fix:** use `conn`, `json` or `url`, or add it with `o.AddFormat`.
+No format has the name at this position. **Fix:** use one that the error lists, or add it with `o.AddFormat`. When the error says `is switched off`, the code has `o.UseTextFormats = false` or `o.UseEscapeFormats = false`: use another format or add your own with this name. Ask before you remove the switch.
 
 ### argument-count
 
@@ -30,7 +36,23 @@ The function takes another number of arguments. **Fix:** change them. An argumen
 
 ### no-value
 
-The function ran and there is nothing: a missing variable, file or entry, or no branch. **Fix:** add the value where the function reads it, or write `??` with a fallback. A missing value inside an argument needs its own `??` there.
+The function ran and there is nothing: a missing variable, file or entry, or no branch. **Fix:** add the value where the function reads it, or write `??` with a fallback. A missing value inside an argument needs its own `??` there. For `~{keyring-user(name)}` the error has the command that stores the entry: give it to the user, because it asks for the password. For `~{branch}` and `~{ticket}` it names the key `ConfigurationExpressions:GitBranch` and the reason, such as a detached `HEAD`. For `~{preset}` it names the key that chooses the preset.
+
+### key-not-set
+
+`config` or `var` reads a key that no source has, often because of a typo. It is never a secret that is missing in a store. **Fix:** correct the name, or add the key that the error names: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`. A name in quotes or from another expression is not shown. `??` replaces it.
+
+### unused-variable
+
+A variable in `ConfigurationExpressions:Vars` is set, but no expression in any source or preset uses it, and no code declares it. **Fix:** when the error says `Did you mean`, correct the name in the file after `Source:`. When code reads the variable, also with `ctx.ReadVariable`, declare it with `o.AddVar(name, description)`: the check sees such a read only when the function runs, and a plain value over the expression stops that. When nothing uses it, remove the line. Ask before you set `o.AllowUnusedVars = true`: it is for applications that share one `secrets.json`.
+
+### unknown-setting
+
+A key directly in the section `ConfigurationExpressions` has a name that the package does not know, such as `Var`. **Fix:** write `Vars`, `Presets`, `Preset` or `GitBranch`, or move the setting out of the section. `o.AllowUnusedVars` does not allow it.
+
+### empty-variable-name
+
+`~{var('')}` has no name, or the expression inside of `var` gave an empty text. `??` does not replace it. **Fix:** write the name of a key in the section `ConfigurationExpressions:Vars`.
 
 ### not-local
 
@@ -42,7 +64,7 @@ Two keys read each other with `config(...)`. The error shows the path, `A -> B -
 
 ### config-chain
 
-More than 100 keys read each other in a row with `config(...)`. The error shows the first key and the key where it stopped, and `??` does not replace it. **Fix:** write the value into a key that is nearer to the start, or let the keys read one common key.
+Keys read each other in a row with `config(...)` or `var(...)`, and more than 32 expressions are inside of each other. The error shows the first key and the key where it stopped, and `??` does not replace it. **Fix:** write the value into a key that is nearer to the start, or let the keys read one common key.
 
 ### computed-key
 
@@ -54,17 +76,29 @@ More than 100 keys read each other in a row with `config(...)`. The error shows 
 
 The function or its fallback threw an exception. Only the type is shown. **Fix:** debug the function. In your own function, use `ctx.Fail(problem, fix)` for a text that can be shown.
 
-### failed-by-author
+### function-stopped
 
 An extension says what is wrong and how to correct it. **Fix:** do what the text after `Fix:` says. The errors of each store are in `stores.md`. When the fix is a command that prints a secret, ask the user to run it.
 
+### store-unavailable
+
+This machine cannot use the store at all: a tool such as `op`, `docker`, `kubectl` or `secret-tool` is not installed, the system has no keyring, no keyring service runs on Linux, there is no Vault token, or nobody is logged in to Azure. `??` does not replace it, unless the extension has `FallbackOnFailure = true`. **Fix:** do what the text after `Fix:` says, then restart the terminal and the IDE. A login is for the user. Your own function throws it with `ctx.Unavailable(problem, fix)`.
+
+### no-login
+
+The entry of `~{keyring-user(name)}` exists, but it has no login. `??` does not replace it, unless the extension has `FallbackOnFailure = true`. **Fix:** give the user the command in the error, and write the name of the entry for `NAME`. The user writes the login for `LOGIN`. It asks for the password, so the user runs it, not you. When the command first removes the old entry, tell the user to have the password ready.
+
+### several-logins
+
+On Linux several entries have the same service and different logins, or one of them has no login. **Fix:** the user removes the entries that are not used. Or write the login as plain text and read its password with `~{keyring(service, user)}`.
+
 ### format-failed
 
-A format of your own threw an exception. **Fix:** debug the format.
+The format that the error names cannot use the value: `slug` found no ASCII letter or digit, `unbase64` got no correct base64 of a UTF-8 text, `base64` got half of a character, or a format of your own threw an exception. `??` does not help, because formats run after it. **Fix:** correct the value where the function reads it, or debug your own format.
 
 ### timeout
 
-The function took longer than `CommandTimeout`, 30 seconds by default, often because a store waits for the user. Then the other functions of the same extension are not called until the same time is over. **Fix:** unlock the store. When it is only slow, set `CommandTimeout` on the extension or on the options.
+The function took longer than `FunctionTimeout`, 30 seconds by default, often because a store waits for the user. Then the other functions of the same extension are not called until the same time is over. **Fix:** unlock the store. When it is only slow, set `FunctionTimeout` on the extension or on the options. A value that comes after the time is not used. A function that asks a person can have `Timeout.InfiniteTimeSpan`.
 
 ### reads-itself
 
@@ -80,25 +114,55 @@ On Linux or macOS with a runtime older than .NET 7 nobody can tell who may execu
 
 ### content-root
 
-A relative path, the git repository or a started command needs the folder of the project, and it is not set or does not exist. **Fix:** set `o.ContentRoot` to an absolute path, or add the expressions on the host builder, which knows it.
+A relative path, the git repository or a started command needs the folder of the project, and it is not set, is not an absolute path or does not exist. **Fix:** set `o.ContentRoot` or the content root of the host to an absolute path, or add the expressions on the host builder, which knows it.
+
+## In a preset
+
+### presets-off
+
+A source has `ConfigurationExpressions:Preset` or `ConfigurationExpressions:Presets`, but the code does not call `o.UsePresets()`, or `UsePresets(key)` takes the name from another key. A value with `~{preset}` but no `o.UsePresets()` has this error too. **Fix:** call `o.UsePresets()` where the application adds the expressions, or write the name into the key that the error names. Remove the key when nobody needs presets.
+
+### unknown-preset
+
+The key that chooses the preset, `ConfigurationExpressions:Preset` or the one in `UsePresets(key)`, has a name that is not in `ConfigurationExpressions:Presets`. The error lists the names, but does not show the wrong one. **Fix:** use one of them, or leave the value empty for no preset.
+
+### several-presets
+
+Only one preset can be chosen. The value that chooses has a comma, the key that chooses has keys below it, such as a list, or the name of a preset has a comma. **Fix:** write one name, and give each preset a name without a comma. Put the values that two presets need outside of the presets.
+
+### preset-key
+
+The value that chooses the preset reads the preset, or the preset changes it. **Fix:** write a plain name. When the call of `UsePresets` throws this, use a key that is not empty and not inside `ConfigurationExpressions:Presets`, or call it without a key.
+
+### preset-list
+
+A preset has a list that is shorter than the one below it, or an empty value over a section. .NET would keep the rest. **Fix:** write a list that is as long, or keep the list only in presets. Remove the empty value.
+
+### preset-text
+
+`config(...)` reads an expression inside `ConfigurationExpressions:Presets`, where it is only text. **Fix:** read the key without this section and the name.
 
 ## In the order of the sources
 
 ### later-source
 
-A source that was added after the expressions has a value with an expression. It would not be replaced. **Fix:** add the source before `AddConfigurationExpressions`, or call it again after the source: `builder.AddConfigurationExpressions(_ => { })`. In a test, use a plain value.
+A source that was added after the expressions has a value with an expression. It would not be replaced. **Fix:** add the source before `AddConfigurationExpressions`, or call `AddExpressions(_ => { })` on the configuration builder after the source. In a test, use a plain value. A value of the chosen preset in such a source has this error too: write the key without `ConfigurationExpressions:Presets` and the name.
 
 ### later-override
 
-`config(...)` reads a key, and a later source has another value for it. With `ConfigurationBuilder` and `Host.CreateDefaultBuilder` the expression cannot see that value. **Fix:** add the source before the call, or call it again after the source.
+`config(...)`, `var(...)` or `~{branch}` with `ConfigurationExpressions:GitBranch` reads a key, and a later source has another value for it. With `ConfigurationBuilder` and `Host.CreateDefaultBuilder` the expression cannot see that value. **Fix:** add the source before the call, or call `AddExpressions(_ => { })` on the configuration builder after the source.
 
-### source-added-later
+### source-inserted
 
-A source was inserted before the expressions after the call of `AddExpressions`. **Fix:** add it before the call, or call `AddExpressions` again after it.
+A source was inserted before the expressions after the call of `AddExpressions`. **Fix:** add it before the call, or call `AddExpressions(_ => { })` after it.
+
+### must-be-last
+
+The code has `o.MustBeLast = true`, and a source was added after the expressions, maybe with plain values only. The error names each one. **Fix:** move the call to the end, after the last source, or call `AddExpressions(_ => { })` on the configuration builder there. Do not remove the option without being asked. For a test that adds values last, see `testing.md`.
 
 ### expressions-missing
 
-`VerifyExpressions()` was called on a configuration without expressions. **Fix:** call `AddExpressions` or `AddConfigurationExpressions` first.
+`VerifyExpressions()`, or `AddExpressions(_ => { })` without a mode, was called on a configuration without expressions. **Fix:** call `AddExpressions` with a mode or `AddConfigurationExpressions` first.
 
 ### not-the-root
 
@@ -110,7 +174,7 @@ These errors come from the call that adds the functions. That call then changes 
 
 ### name-conflict
 
-A name is already used. The error lists every conflict and who has each name. **Fix:** put the second registration inside `o.WithSchema("co", x => ...)` or `o.Rename("name", "new-name", x => ...)`. Give a format another name. Keep one fallback for each function. When the same company method is called twice, delete one call.
+A name is already used. The error lists every conflict and who has each name. **Fix:** put the second registration inside `o.WithSchema("co", x => ...)` or `o.Rename("name", "new-name", x => ...)`. A schema does not change a format, but `Rename` does. For a standard format such as `slug` the error names the switch of its group, `o.UseTextFormats = false` or `o.UseEscapeFormats = false`: prefer another name for your format. Keep one fallback for each function. When the same company method is called twice, delete one call. For a variable keep one `o.AddVar`: a schema and `Rename` do not change its name.
 
 ### reserved-name
 
@@ -118,7 +182,7 @@ A name is already used. The error lists every conflict and who has each name. **
 
 ### bad-name
 
-A name has another character than ASCII letters, digits, `-` and `_`, or it is empty. **Fix:** change the name. Do not write a schema into the name, use `WithSchema`.
+A name of a function, a format or a schema has something else than the letters `a` to `z`, digits and single `-` between them. **Fix:** take the name that the error suggests, `short-name` for `short_name`, and change it in the values too. Do not write a schema into the name, use `WithSchema`. The name in `o.AddVar` is a configuration key, so `Db:Host` is allowed, but not an empty name or `Db::Host`.
 
 ### schema-in-schema
 
@@ -126,7 +190,7 @@ A name has another character than ASCII letters, digits, `-` and `_`, or it is e
 
 ### rename
 
-`Rename` does not find the old name among the functions that are added inside of it. The error lists the names. **Fix:** use one of them. An extension adds its built-in functions only the first time it is added.
+`Rename` does not find the old name among the functions and formats that are added inside of it. The error lists the names. **Fix:** use one of them. An extension adds its built-in functions only the first time it is added.
 
 ### fallback-unknown
 
@@ -140,10 +204,18 @@ The function comes from an extension and its fallback from the options, or the o
 
 A fallback and its function take a different number of arguments. **Fix:** give both the same number, or use `AddFallbackAny`.
 
-### command-timeout
+### bad-timeout
 
-`CommandTimeout` is zero, negative or longer than 24 days. **Fix:** set a time like `TimeSpan.FromSeconds(30)`.
+`FunctionTimeout` is zero, negative or longer than 24 days and 20 hours. **Fix:** set a time like `TimeSpan.FromSeconds(30)`, or `Timeout.InfiniteTimeSpan` for a function that waits for a person.
+
+### ticket-settings
+
+`TicketPattern` of the Git extension has no group `ticket` or is not a regular expression, or `TicketProjects` has a text that is not the name of a project. **Fix:** write a pattern like `task_(?<ticket>[0-9]+)`, and a project like `ABC`, without `-`.
+
+### section-name
+
+Two extensions choose different names for the section of the package, or a `SectionName` is empty or has an empty part, such as `a::b`. **Fix:** set `o.SectionName` in the application, which wins over the extensions. Ask which name to take, because the settings files must have the same one.
 
 ### extension-not-added
 
-Functions are added to an extension object outside of its registration. **Fix:** add them in `AddBuiltInFunctions` or in the callback of `AddExtension`.
+Functions or formats are added to an extension object outside of its registration. **Fix:** add them in `AddBuiltIns` or in the callback of `AddExtension`.

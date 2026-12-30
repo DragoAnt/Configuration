@@ -12,25 +12,25 @@ public sealed class CommandTimeoutTests
     private int _runs;
 
     public static TheoryData<TimeSpan> WrongTimes =>
-        [TimeSpan.Zero, TimeSpan.FromTicks(-1), Timeout.InfiniteTimeSpan, Longest + TimeSpan.FromMilliseconds(1), TimeSpan.MaxValue];
+        [TimeSpan.Zero, TimeSpan.FromTicks(-1), TimeSpan.FromMilliseconds(-2), Longest + TimeSpan.FromMilliseconds(1), TimeSpan.MaxValue];
 
     [Fact]
     public void The_time_of_an_extension_replaces_the_one_of_the_options()
     {
         AddSlow();
 
-        _host.Fail("~{slow}").Message.Should().Contain("took longer than 0.05 s").And.Contain("CommandTimeout");
+        _host.Fail("~{slow}").Message.Should().Contain("took longer than 0.05 s").And.Contain("FunctionTimeout");
         _host.Fail("~{next}").Message.Should().Contain("was not called").And.Contain("took longer than 0.05 s");
     }
 
     [Fact]
     public void Other_functions_keep_the_time_of_the_options()
     {
-        _host.Options.CommandTimeout = Short;
+        _host.Options.FunctionTimeout = Short;
         _host.Options
             .AddExtension<ContosoExtension>(x =>
             {
-                x.CommandTimeout = TimeSpan.FromMinutes(1);
+                x.FunctionTimeout = TimeSpan.FromMinutes(1);
                 x.AddFunc("long", ctx => Wait(ctx, TimeSpan.FromMilliseconds(300)));
             })
             .AddFunc("other", ctx => Wait(ctx, TimeSpan.FromSeconds(10)));
@@ -42,7 +42,7 @@ public sealed class CommandTimeoutTests
     [Fact]
     public void A_callback_that_throws_at_the_timeout_does_not_hide_the_timeout()
     {
-        _host.Options.CommandTimeout = Short;
+        _host.Options.FunctionTimeout = Short;
         _host.Options.AddFunc("db", ctx =>
         {
             using var stop = ctx.CancellationToken.Register(() => throw new InvalidDataException("hunter2"));
@@ -64,6 +64,7 @@ public sealed class CommandTimeoutTests
         _runs.Should().Be(1);
 
         _host.Time.Advance(TimeSpan.FromTicks(1));
+        _host.SetLongLimit();
         _host.Evaluate("~{next} ~{slow}").Should().Be("next late");
     }
 
@@ -73,7 +74,7 @@ public sealed class CommandTimeoutTests
         var limit = TimeSpan.FromMinutes(5);
         _host.Options.AddExtension<ContosoExtension>(x =>
         {
-            x.CommandTimeout = limit;
+            x.FunctionTimeout = limit;
             x.AddFunc("once", _ => ++_runs == 1 ? throw new InvalidDataException() : "late");
         });
         _host.Fail("~{once}");
@@ -93,7 +94,7 @@ public sealed class CommandTimeoutTests
         using var release = new ManualResetEventSlim();
         _host.Options.AddExtension<ContosoExtension>(x =>
         {
-            x.CommandTimeout = Short;
+            x.FunctionTimeout = Short;
             x.AddFunc("busy", _ =>
             {
                 started.Set();
@@ -102,32 +103,32 @@ public sealed class CommandTimeoutTests
             });
         });
         _ = _host.Evaluator;
-        var first = Read(() => _host.Evaluate("~{busy}"));
+        var first = Read(() => _host.Fail("~{busy}").Message);
         started.Wait(cancellation);
 
         try
         {
             var second = await Read(() => _host.Fail("~{busy}").Message).WaitAsync(TimeSpan.FromSeconds(15), cancellation);
             second.Should().Contain("reads itself").And
-                .Contain("a parallel call of the same function takes longer than 0.05 s").And.Contain("CommandTimeout");
+                .Contain("a parallel call of the same function takes longer than 0.05 s").And.Contain("FunctionTimeout");
         }
         finally
         {
             release.Set();
         }
 
-        (await first).Should().Be("done");
+        (await first).Should().Contain("took longer than 0.05 s");
 
         Task<string> Read(Func<string> read) =>
             Task.Factory.StartNew(read, cancellation, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     [Fact]
-    public async Task A_parallel_call_gets_the_result_of_a_call_that_ends_just_after_its_time()
+    public async Task A_parallel_call_gets_the_timeout_of_a_call_that_ends_just_after_its_time()
     {
         var cancellation = TestContext.Current.CancellationToken;
         using var started = new ManualResetEventSlim();
-        _host.Options.CommandTimeout = Short;
+        _host.Options.FunctionTimeout = Short;
         _host.Options.AddFunc("late", _ =>
         {
             started.Set();
@@ -136,15 +137,15 @@ public sealed class CommandTimeoutTests
         });
         _ = _host.Evaluator;
         var first = Task.Factory.StartNew(
-            () => _host.Evaluate("~{late}"),
+            () => _host.Fail("~{late}").Message,
             cancellation,
             TaskCreationOptions.LongRunning,
             TaskScheduler.Default);
         started.Wait(cancellation);
 
-        _host.Evaluate("~{late}").Should().Be("done");
+        _host.Fail("~{late}").Message.Should().Contain("took longer than 0.05 s");
 
-        (await first).Should().Be("done");
+        (await first).Should().Contain("took longer than 0.05 s");
     }
 
     [Fact]
@@ -179,7 +180,7 @@ public sealed class CommandTimeoutTests
     [Fact]
     public void The_longest_time_can_be_used()
     {
-        _host.Options.CommandTimeout = Longest;
+        _host.Options.FunctionTimeout = Longest;
         _host.Options.AddFunc("stand", _ => "abc-50").AddFunc("none", _ => null).AddFallback("none", _ => "code");
 
         _host.Evaluate("~{stand} ~{none}").Should().Be("abc-50 code");
@@ -191,11 +192,11 @@ public sealed class CommandTimeoutTests
         AddSlow();
         _host.Fail("~{slow}").Message.Should().Contain("0.05 s");
 
-        _host.Options.AddExtension<ContosoExtension>(x => x.CommandTimeout = TimeSpan.FromMilliseconds(70));
+        _host.Options.AddExtension<ContosoExtension>(x => x.FunctionTimeout = TimeSpan.FromMilliseconds(70));
         FailAgain("0.07 s");
 
-        _host.Options.CommandTimeout = TimeSpan.FromMilliseconds(90);
-        _host.Options.AddExtension<ContosoExtension>(x => x.CommandTimeout = null);
+        _host.Options.FunctionTimeout = TimeSpan.FromMilliseconds(90);
+        _host.Options.AddExtension<ContosoExtension>(x => x.FunctionTimeout = null);
         FailAgain("0.09 s");
 
         void FailAgain(string expected)
@@ -214,32 +215,33 @@ public sealed class CommandTimeoutTests
         builder.AddExpressions(ExpressionMode.Expand, o => o.AddExtension<ContosoExtension>(x =>
         {
             extension = x;
-            x.CommandTimeout = Short;
+            x.FunctionTimeout = Short;
         }));
 
         var add = () => builder.AddExpressions(ExpressionMode.Expand, o => o
-            .AddExtension<ContosoExtension>(x => x.CommandTimeout = TimeSpan.FromMinutes(1))
+            .AddExtension<ContosoExtension>(x => x.FunctionTimeout = TimeSpan.FromMinutes(1))
             .AddFunc("a", _ => ""));
 
         add.Should().Throw<ExpressionException>();
-        extension!.CommandTimeout.Should().Be(Short);
+        extension!.FunctionTimeout.Should().Be(Short);
     }
 
     [Theory]
     [MemberData(nameof(WrongTimes))]
     public void A_time_that_cannot_be_waited_for_is_an_error(TimeSpan time)
     {
-        var extension = new ContosoExtension { CommandTimeout = Short };
-        var options = new ExpressionOptions { CommandTimeout = Short };
+        var extension = new ContosoExtension { FunctionTimeout = Short };
+        var options = new ExpressionOptions { FunctionTimeout = Short };
 
-        foreach (var set in new Action[] { () => extension.CommandTimeout = time, () => options.CommandTimeout = time })
+        foreach (var set in new Action[] { () => extension.FunctionTimeout = time, () => options.FunctionTimeout = time })
         {
             set.Should().Throw<ArgumentOutOfRangeException>().Which.Message.Should()
-                .Contain("CommandTimeout must be more than zero and at most 24 days.").And.Contain("Fix: ").And.EndWith("#command-timeout");
+                .Contain("FunctionTimeout must be more than zero and at most 24 days and 20 hours, or Timeout.InfiniteTimeSpan.").And
+                .Contain("Fix: ").And.EndWith("#bad-timeout");
         }
 
-        extension.CommandTimeout.Should().Be(Short);
-        options.CommandTimeout.Should().Be(Short);
+        extension.FunctionTimeout.Should().Be(Short);
+        options.FunctionTimeout.Should().Be(Short);
     }
 
     private static string Wait(ExpressionContext context, TimeSpan time)
@@ -251,10 +253,10 @@ public sealed class CommandTimeoutTests
 
     private void AddSlow()
     {
-        _host.Options.CommandTimeout = TimeSpan.FromSeconds(2);
+        _host.Options.FunctionTimeout = TimeSpan.FromSeconds(2);
         _host.Options.AddExtension<ContosoExtension>(x =>
         {
-            x.CommandTimeout = Short;
+            x.FunctionTimeout = Short;
             x.AddFunc("slow", ctx => ++_runs > 1 ? "late" : Wait(ctx, TimeSpan.FromSeconds(10)))
                 .AddFunc("next", _ => "next");
         });

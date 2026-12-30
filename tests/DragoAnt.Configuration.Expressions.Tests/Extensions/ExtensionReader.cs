@@ -27,7 +27,7 @@ internal sealed class ExtensionReader<T> : IDisposable
             .AddExpressions(ExpressionMode.Expand, o =>
             {
                 o.LoggerFactory = _factory;
-                o.CommandTimeout = RealCommand.Timeout;
+                o.FunctionTimeout = RealCommand.Timeout;
                 o.AddExtension(configure);
             })
             .Build();
@@ -43,9 +43,19 @@ internal sealed class ExtensionReader<T> : IDisposable
 
     public string Fail(string text, Action<T>? configure = null)
     {
-        var read = () => Read(text, configure);
-        var error = read.Should().Throw<ExpressionException>().Which;
-        error.ToString().Should().NotContain(Secret);
+        ExpressionException? error = null;
+        string? value = null;
+        try
+        {
+            value = Read(text, configure);
+        }
+        catch (ExpressionException exception)
+        {
+            error = exception;
+        }
+
+        error.Should().NotBeNull("the value was '{0}'", value);
+        error!.ToString().Should().NotContain(Secret);
         error.Message.Should().StartWith($"{Key}: ").And.Contain("Fix: ").And.Contain("Docs: ");
         return error.Message;
     }

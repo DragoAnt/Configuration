@@ -38,18 +38,21 @@ nav:
   - Home: README.md
   - Quickstart: quickstart.md
   - Use it:
-      - Functions: functions.md
-      - Special characters: formats.md
-      - Syntax: syntax.md
-      - Environments and modes: environments.md
       - With a host: host.md
       - Without a host: builder.md
-      - Logging: logging.md
+      - Environments and modes: environments.md
+      - Functions: functions.md
+      - Formats: formats.md
+      - Syntax: syntax.md
+      - Variables: variables.md
+      - Presets: presets.md
+      - Local settings in secrets.json: secrets-json.md
       - Containers and CI: containers.md
       - Testing: testing.md
+      - Logging: logging.md
       - Your own extension: extensions.md
   - Extensions:
-      - Environment: environment.md
+      - Environment variables and files: environment.md
       - Git: git.md
       - 1Password: 1password.md
       - Keyring: keyring.md
@@ -62,4 +65,6 @@ nav:
       - How it works: concepts/how-it-works.md
       - Security: concepts/security.md
       - Comparison: concepts/compare.md
+  - Reference: reference.md
   - Errors: errors.md
+  - Changelog: https://github.com/DragoAnt/Configuration/blob/main/CHANGELOG.md

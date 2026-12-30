@@ -55,7 +55,7 @@ public sealed class BuilderProviderTests : ProviderTests
         second["Db"].Should().Be("f2");
 
         second["Db"] = "x";
-        Add(_ => { }, ExpressionMode.Verify);
+        Add(_ => { }, ExpressionMode.Reject);
         first["Db"].Should().Be("f1");
         Fail(Builder.Build(), "Db").Message.Should().Contain("is not allowed");
     }

@@ -61,6 +61,7 @@ public sealed class ApplicationTests
 
 - Override every key that has an expression with a store. A key that you forget runs its function at the start.
 - The override must be plain. An expression in a later source is the error `later-source`.
+- When the application has `o.MustBeLast = true`, the source of the test is the error `must-be-last`, also with plain values. Leave the option off in the environment of the tests, or call `AddExpressions(_ => { })` on the configuration builder after the values of the test: it keeps the mode and the settings of the application.
 - With `Host.CreateDefaultBuilder` or a plain `ConfigurationBuilder`, a key that `config(...)` reads cannot be overridden later: it is the error `later-override` at the check. Override the key that has the expression instead.
 
 ## Test your own function
@@ -83,7 +84,32 @@ Console.WriteLine(Read("~{ticket(main) ?? dev}"));
 
 - Build a new configuration for each test: a result is kept as long as the configuration lives. Two configurations share nothing.
 - Test no value and the failure too. Catch `ExpressionException` and compare `Keys` or a part of `Message`.
-- For a function that uses the branch, do not set `DA_EXPRESSIONS_GIT_BRANCH` in tests that run in parallel: it belongs to the whole process. Put the logic into a method that takes the branch as text, and test that method.
+- For a function that uses the branch, add the key `ConfigurationExpressions:GitBranch` to the values of the test. It needs no repository, and each test can have its own branch, also in parallel. Do not use the environment variable for this: it belongs to the whole process.
+
+## Skip a live test without a login
+
+A live test checks only its own section and skips when every mistake there has the code `no-value` or `store-unavailable`:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("Orders:Password", "~{password(orders)}"), new("Retail:Password", "~{password(retail)}")])
+    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("password", (ctx, name) => name == "orders" ? "test" : null))
+    .Build();
+
+foreach (var section in new[] { "Orders", "Retail" })
+{
+    var mistakes = configuration.FindExpressionMistakes(section);
+    var skips = mistakes.Count > 0 && mistakes.All(mistake => mistake.Code is "no-value" or "store-unavailable");
+    Console.WriteLine($"{section}: {(skips ? "skip" : "run")}");
+    // Orders: run
+    // Retail: skip
+}
+```
+
+Do not skip on another code: `key-not-set` is a typo, and `function-stopped` is a locked store or a refused login. An own function around a command-line tool gives `command-not-found` without the tool: catch this code in the function and throw `ctx.Unavailable(problem, fix)`.
 
 ## Check the settings files
 
@@ -124,4 +150,4 @@ catch (ExpressionException error)
 
 Do not add the real extension next to a fake with the same name: that is the error `name-conflict`.
 
-To check that no expression reaches production, load the files of production and use `ExpressionMode.Verify`: then every expression that no later value overrides is an error.
+To check that no expression reaches production, load the files of production and use `ExpressionMode.Reject`: then every expression that no later value overrides is an error.

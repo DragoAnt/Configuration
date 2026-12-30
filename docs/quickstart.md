@@ -98,10 +98,71 @@ You need the 1Password app and its command-line tool `op`. [1Password](1password
 
 4. Run the application and approve the request of 1Password.
 
-`| conn` makes the password safe for a connection string. Without it, a password with `;` breaks the string. [Special characters](formats.md) shows more.
+`| conn` makes the password safe for a connection string. Without it, a password with `;` breaks the string. [Formats](formats.md) shows more.
+
+## Write a value once
+
+Two connection strings often have the same server, database and password. Put these values into the section `ConfigurationExpressions:Vars` of `appsettings.Development.json`, and use them with `~{var(...)}`:
+
+```jsonc
+// appsettings.Development.json
+{
+  "ConfigurationExpressions": {
+    "Vars": {
+      "Server": "db.contoso.example",
+      "Database": "retail-~{branch}",
+      "Password": "~{keyring(contoso)}"
+    }
+  },
+  "ConnectionStrings": {
+    "Main": "Server=~{var(Server)};Database=~{var(Database) | conn};User ID=app;Password=~{var(Password) | conn}",
+    "Reports": "Server=~{var(Server)};Database=~{var(Database) | conn};User ID=app;Password=~{var(Password) | conn};ApplicationIntent=ReadOnly"
+  }
+}
+```
+
+The password comes from the [keyring](keyring.md) of the system. Store it there first, or the application does not start. The command asks for the password. On Windows:
+
+```powershell
+cmdkey /generic:contoso /user:app /pass
+```
+
+[Store a value](keyring.md#store-a-value) has the commands for macOS and Linux. `Program.cs` needs the extension too:
+
+<!-- no-run: needs a web host, a git repository and an entry in the keyring -->
+```csharp
+using DragoAnt.Configuration.Expressions;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.AddConfigurationExpressions(o => o
+    .AddExtension<GitExtension>()
+    .AddExtension<KeyringExtension>());
+
+var app = builder.Build();
+app.MapGet("/", (IConfiguration configuration) => configuration["ConfigurationExpressions:Vars:Database"]);
+app.Run();
+```
+
+To use another server on one machine only, write it into the user secrets file of the project:
+
+```sh
+dotnet user-secrets init
+dotnet user-secrets set "ConfigurationExpressions:Vars:Server" localhost
+```
+
+The file `secrets.json` then has this line:
+
+```jsonc
+{
+  "ConfigurationExpressions:Vars:Server": "localhost"
+}
+```
+
+Both connection strings now use `localhost`. [Variables](variables.md) has the rules.
 
 ## Next steps
 
+- [Local settings in secrets.json](secrets-json.md): keep the settings of your own machine out of the project, in a file that an agent may read.
 - [Functions](functions.md): add your own function, for example a test environment from the branch name.
 - [Containers and CI](containers.md): run the same application in a container.
 - [How it works](concepts/how-it-works.md): who answers when a value is read.

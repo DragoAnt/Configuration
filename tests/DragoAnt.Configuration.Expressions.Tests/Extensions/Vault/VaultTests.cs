@@ -23,7 +23,7 @@ public sealed class VaultTests : IDisposable
         await using var endless = await FakeVault.StartWithoutEnd(Answer.PadRight(limit + 1));
 
         Reader(server.Address).Read("~{vault(app, password)}").Should().Be(Secret);
-        Reader(endless.Address, vault => vault.CommandTimeout = TimeSpan.FromSeconds(15))
+        Reader(endless.Address, vault => vault.FunctionTimeout = TimeSpan.FromSeconds(15))
             .Fail("~{vault(app, password)}").Should().Contain("larger than 4 MB");
     }
 
@@ -117,7 +117,7 @@ public sealed class VaultTests : IDisposable
         await using var server = await FakeVault.Start(status, """{"errors":["hunter2"]}""");
 
         Reader(server.Address).Fail("~{vault(app, password)}").Should()
-            .Contain($"the status {status}").And.EndWith("#failed-by-author");
+            .Contain($"the status {status}").And.EndWith("#function-stopped");
     }
 
     [Fact]
@@ -152,11 +152,22 @@ public sealed class VaultTests : IDisposable
         await using var server = await FakeVault.StartWithoutEnd("""{"data":"hunter2""");
         var time = Stopwatch.StartNew();
 
-        Reader(server.Address, vault => vault.CommandTimeout = TimeSpan.FromMilliseconds(500))
+        Reader(server.Address, vault => vault.FunctionTimeout = TimeSpan.FromMilliseconds(500))
             .Fail("~{vault(app, password)}").Should().Contain("took longer than 0.5 s");
 
         // The server holds the connection open for a minute.
         time.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public void An_answer_that_the_timeout_cuts_is_not_read_as_complete()
+    {
+        using var source = new CancellationTokenSource();
+        using var stream = new CutStream(source);
+
+        var read = () => VaultClient.ReadBody(new(null, source.Token), stream);
+
+        read.Should().Throw<OperationCanceledException>();
     }
 
     [Theory]
@@ -233,7 +244,7 @@ public sealed class VaultTests : IDisposable
             await File.WriteAllTextAsync(TokenFile, file, TestContext.Current.CancellationToken);
 
         Reader(server.Address).Fail("~{vault(app, password)}").Should()
-            .Contain("vault login").And.Contain("VAULT_TOKEN").And.NotContain("HOME");
+            .Contain("vault login").And.Contain("VAULT_TOKEN").And.NotContain("HOME").And.EndWith("#store-unavailable");
 
         server.Requests.Should().BeEmpty();
     }
@@ -264,7 +275,8 @@ public sealed class VaultTests : IDisposable
         _variables["HOME"] = home;
 
         Reader(server.Address).Fail("~{vault(app, password)}").Should()
-            .Contain("there is no Vault token").And.Contain("HOME is not set to an absolute path").And.NotContain(home);
+            .Contain("there is no Vault token").And.Contain("HOME is not set to an absolute path").And.NotContain(home).And
+            .EndWith("#function-stopped", "a login can exist in the real home folder");
 
         server.Requests.Should().BeEmpty();
     }
@@ -332,4 +344,14 @@ public sealed class VaultTests : IDisposable
         vault.ReadVariable = _variables.GetValueOrDefault;
         configure?.Invoke(vault);
     });
+
+    /// <summary>Ends like the stream of an answer that the timeout disposed: with 0 bytes and without an error.</summary>
+    private sealed class CutStream(CancellationTokenSource source) : MemoryStream
+    {
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            source.Cancel();
+            return 0;
+        }
+    }
 }

@@ -52,6 +52,25 @@ switch (args)
         WriteOnce(string.Concat(Enumerable.Repeat(part, int.Parse(count, CultureInfo.InvariantCulture))));
         return 0;
 
+    case ["late", var code, var readyFile]:
+        Process.Start(Environment.ProcessPath!, ["after", $"{Environment.ProcessId}", readyFile]).Dispose();
+        while (!File.Exists(readyFile))
+            Thread.Sleep(10);
+        return int.Parse(code, CultureInfo.InvariantCulture);
+
+    case ["after", var parentId, var readyFile]:
+        // Ready before the parent ends, so that the output comes soon after it.
+        var lateBytes = new byte[17 * 1024 * 1024];
+        using (var late = Console.OpenStandardOutput())
+        using (var parent = Process.GetProcessById(int.Parse(parentId, CultureInfo.InvariantCulture)))
+        {
+            WriteProcessId(readyFile);
+            parent.WaitForExit();
+            late.Write(lateBytes);
+        }
+
+        return 0;
+
     case ["bytes", var output, var error, var count]:
         using (var stream = Console.OpenStandardError())
             stream.Write(Convert.FromHexString(error));
@@ -81,7 +100,7 @@ switch (args)
                 stream.Write(megabyte);
         }
 
-        Thread.Sleep(TimeSpan.FromMinutes(1));
+        SleepForLong();
         return 0;
 
     case ["pour", var processIdFile]:
@@ -105,9 +124,12 @@ switch (args)
 static int Sleep(string processIdFile)
 {
     WriteProcessId(processIdFile);
-    Thread.Sleep(TimeSpan.FromMinutes(1));
+    SleepForLong();
     return 0;
 }
+
+// Much longer than any wait of the tests, so an end always means that somebody stopped it.
+static void SleepForLong() => Thread.Sleep(TimeSpan.FromMinutes(10));
 
 static void WriteProcessId(string file) =>
     File.WriteAllText(file, Environment.ProcessId.ToString(CultureInfo.InvariantCulture));

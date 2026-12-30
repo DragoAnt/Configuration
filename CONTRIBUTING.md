@@ -28,10 +28,11 @@ The engine is in `src/DragoAnt.Configuration.Expressions`.
 | to see how a value is replaced | `Evaluation/TemplateEvaluator.cs` |
 | to see how a function is called, with its time limit and its fallback | `Evaluation/FunctionCaller.cs` |
 | to see how long a result is kept | `Evaluation/ResultCache.cs` |
-| to change or add an error | `Errors.cs`, and its section in `docs/errors.md` |
-| to change the registration of names, or a built-in format | `Registration/FunctionRegistry.cs` |
+| to change or add an error | `Errors.cs`, or `Errors.Registration.cs` for a mistake in a call, and its section in `docs/errors.md` and in `errors.md` of the skill |
+| to change the registration of names | `Registration/FunctionRegistry.cs` |
+| to change a standard format | `Registration/TextFormatsExtension.cs`, `Registration/EscapeFormatsExtension.cs`, `FormatTests.cs`, and the table in `docs/formats.md` |
 | to see how the provider answers a read | `Provider/ExpressionConfigurationProvider.cs` |
-| to change the check at the start of the host | `Hosting/ExpressionVerifier.cs` |
+| to change the check at the start of the host | `Hosting/ExpressionVerifier.cs`, and `Hosting/NameCheck.cs` for the names of the variables, `Hosting/ForeignKeys.cs` for the environment variables that are never replaced |
 | to change an extension | `Extensions/<Name>/`, with its tests in the same folder of the test project |
 | to add something that .NET Standard does not have | `Compatibility/`, the only folder with code for one target |
 | to change AWS or Azure | `src/DragoAnt.Configuration.Expressions.Aws`, `src/DragoAnt.Configuration.Expressions.Azure` |
@@ -40,7 +41,9 @@ The engine is in `src/DragoAnt.Configuration.Expressions`.
 ## Rules
 
 - **Secrets.** An error or a log entry never shows a result, the message of an exception, a fallback, a quoted argument or the text of an unknown function. Add a test for it.
-- **Errors.** Every error text ends with `Fix:` and `Docs:`. The link needs a section in `docs/errors.md`.
+- **Errors.** Every error text ends with `Fix:` and `Docs:`. The link needs a section in `docs/errors.md`, and its last part is the `Code` of the exception. Do not change a code: programs and agents read it.
+- **The codes and the public API change only on purpose.** Two tests in `PublicApiTests.cs` compare them with a list, and a difference is shown as `+` for a new line and `-` for a missing one. For a code, change the list `Codes` in this file. For a type or a member, change the lines in `PublicApi.txt` next to it. Name each change in the changelog, and put a removed or changed line under Breaking.
 - **Doc comments.** Every public member has one sentence, one example and a link to its section on the site.
+- **Standard formats.** A new one can take a name that a user already has. So it comes only with a minor version, and the changelog names it.
 - **Dependencies.** An extension that needs a new package gets its own package. The engine gets no new dependency.
 - **Examples.** A `csharp` block in the documentation is a complete program, and the `// ` lines after `Console.WriteLine` are its output. Use invented names, such as contoso and Robin Poe.

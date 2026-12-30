@@ -7,6 +7,7 @@ internal static class TemplateParser
     private const char DefaultPrefix = '~';
     private const string DirectivePrefixes = "!#$%&*+-./;<=>@^_~";
     private const int MaxDepth = 16;
+    private const int MaxFormats = 8;
 
     public static bool NeedsParsing(string text) => text.Contains("~{", StringComparison.Ordinal);
 
@@ -139,31 +140,51 @@ internal static class TemplateParser
                     return null;
             }
 
-            string? format = null;
-            if (Skip('|'))
-            {
-                SkipSpaces();
-                format = ReadWord();
-                if (format.Length == 0)
-                    return Unexpected<ExpressionPart>(start, "A format name is expected.");
-                SkipSpaces();
-            }
+            if (ReadFormats(start) is not { } formats)
+                return null;
 
             if (!Skip('}'))
                 return Unexpected<ExpressionPart>(start, "'}' is expected.");
 
             _depth--;
-            return new(name, arguments, fallback, format, start, _index - start);
+            return new(name, arguments, fallback, formats, start, _index - start);
+        }
+
+        private List<FormatName>? ReadFormats(int start)
+        {
+            List<FormatName> formats = [];
+            while (Skip('|'))
+            {
+                SkipSpaces();
+                var position = _index;
+                if (ReadValidWord(start, "A format name is expected.") is not { } name)
+                    return null;
+                if (formats.Count == MaxFormats)
+                    return Fail<List<FormatName>>(position, $"An expression can have at most {MaxFormats} formats.");
+                formats.Add(new(name, position));
+                SkipSpaces();
+            }
+
+            return formats;
         }
 
         private string? ReadName(int start)
         {
             var from = _index;
-            if (ReadWord().Length == 0)
-                return Unexpected<string>(start, "A name is expected.");
-            if (Skip(':') && ReadWord().Length == 0)
-                return Unexpected<string>(start, "A name is expected after ':'.");
+            if (ReadValidWord(start, "A name is expected.") is null)
+                return null;
+            if (Skip(':') && ReadValidWord(start, "A name is expected after ':'.") is null)
+                return null;
             return text[from.._index];
+        }
+
+        private string? ReadValidWord(int start, string missing)
+        {
+            var from = _index;
+            var word = ReadWord();
+            if (word.Length == 0)
+                return Unexpected<string>(start, missing);
+            return Names.IsValid(word) ? word : Fail<string>(from, Names.Rule);
         }
 
         private List<Argument>? ReadArguments(int start)

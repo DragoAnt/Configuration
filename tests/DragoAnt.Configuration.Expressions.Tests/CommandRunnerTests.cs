@@ -116,6 +116,17 @@ public sealed class CommandRunnerTests : IDisposable
             .Contain($"'{Probe.File}' wrote more than 16 MB").And.Contain("Fix: ");
     }
 
+    // The output arrives after the end of the command, as the last bytes in a pipe can.
+    [Theory]
+    [InlineData("0")]
+    [InlineData("3")]
+    public void Too_much_output_is_the_same_error_for_every_exit_code(string exitCode)
+    {
+        var run = () => Context().RunCommand(Probe.File, "late", exitCode, Path.Combine(_temp.Path, "ready.txt"));
+
+        run.Should().Throw<ExpressionException>().Which.Message.Should().Contain("wrote more than 16 MB");
+    }
+
     [Theory]
     [InlineData("output")]
     [InlineData("error")]
@@ -124,9 +135,9 @@ public sealed class CommandRunnerTests : IDisposable
         var cancellation = TestContext.Current.CancellationToken;
         var file = Path.Combine(_temp.Path, "id.txt");
         using var source = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        source.CancelAfter(TimeSpan.FromSeconds(15));
+        source.CancelAfter(TimeSpan.FromMinutes(5));
 
-        // The command sleeps for 60 s after 17 MB.
+        // The command sleeps for ten minutes after 17 MB.
         var run = () => CommandRunner.RunWithExitCode(new(null, source.Token), Probe.File, ["fill", stream, "17", file]);
 
         run.Should().Throw<ExpressionException>().Which.Message.Should().Contain("wrote more than 16 MB");
@@ -168,6 +179,17 @@ public sealed class CommandRunnerTests : IDisposable
             .Contain($"the command '{name}' cannot be started").And.Contain($"'{file}'").And.Contain("Fix: ");
     }
 
+    // Windows allows 32,767 characters for all arguments, Linux 128 KB for one.
+    [Fact]
+    public void A_command_line_that_is_too_long_is_an_error_that_says_so()
+    {
+        var run = () => Context().RunCommand(Probe.File, "print", new string('x', 2 * 1024 * 1024));
+
+        run.Should().Throw<ExpressionException>().Which.Message.Should()
+            .Contain($"the arguments for the command '{Probe.File}' are too long").And.Contain("Fix: ").And
+            .NotContain("cannot be started").And.NotContain("xxx");
+    }
+
     [Fact]
     public void The_application_folder_is_not_searched()
     {
@@ -194,7 +216,7 @@ public sealed class CommandRunnerTests : IDisposable
         Probe.IsRunning(id).Should().BeTrue();
         await source.CancelAsync();
 
-        var wait = () => run.WaitAsync(TimeSpan.FromSeconds(5), cancellation);
+        var wait = () => run.WaitAsync(TimeSpan.FromMinutes(2), cancellation);
         await wait.Should().ThrowAsync<OperationCanceledException>();
         await Probe.WaitForEnd(id, cancellation);
     }
@@ -218,7 +240,7 @@ public sealed class CommandRunnerTests : IDisposable
         var file = Path.Combine(_temp.Path, "id.txt");
         var watch = Stopwatch.StartNew();
 
-        // Without a time limit: it could kill the probe before the child wrote its id. The child sleeps for 60 s.
+        // Without a time limit: it could kill the probe before the child wrote its id. The child sleeps for ten minutes.
         var output = Context().RunCommand(Probe.File, "leave", file);
 
         var elapsed = watch.Elapsed;
@@ -226,7 +248,7 @@ public sealed class CommandRunnerTests : IDisposable
         try
         {
             output.Should().Be("output");
-            elapsed.Should().BeLessThan(TimeSpan.FromSeconds(50));
+            elapsed.Should().BeLessThan(TimeSpan.FromMinutes(5));
             Probe.IsRunning(id).Should().BeTrue();
         }
         finally
@@ -326,7 +348,7 @@ public sealed class CommandRunnerTests : IDisposable
         var run = () => Context(".").RunCommand(Probe.File, "folder");
 
         run.Should().Throw<ExpressionException>().Which.Message.Should()
-            .Contain("the content root is not an absolute path").And.Contain("o.ContentRoot");
+            .Contain("the content root is not an absolute path").And.Contain("o.ContentRoot").And.EndWith("#content-root");
     }
 
     [Fact]

@@ -22,7 +22,7 @@ public sealed class BusyThreadPoolTests : IDisposable
     private readonly TempFolder _temp = new();
     private readonly EvaluatorHost _host = new();
 
-    public BusyThreadPoolTests() => _host.Options.CommandTimeout = Limit;
+    public BusyThreadPoolTests() => _host.Options.FunctionTimeout = Limit;
 
     public void Dispose() => _temp.Dispose();
 
@@ -71,7 +71,7 @@ public sealed class BusyThreadPoolTests : IDisposable
     [Fact]
     public void A_command_that_ends_gives_its_output()
     {
-        _host.Options.CommandTimeout = NearTheLimit;
+        _host.Options.FunctionTimeout = NearTheLimit;
         _host.Options.AddFunc("print", ctx => ctx.RunCommand(Probe.File, "print", "abc-50"));
 
         using var pool = new BusyThreadPool();

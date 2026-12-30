@@ -23,7 +23,7 @@ internal sealed class LocalValues<T> : IDisposable
             {
                 o.ContentRoot = contentRoot;
                 o.LoggerFactory = _factory;
-                o.CommandTimeout = RealCommand.Timeout;
+                o.FunctionTimeout = RealCommand.Timeout;
                 o.AddExtension(configure);
             })
             .Build();

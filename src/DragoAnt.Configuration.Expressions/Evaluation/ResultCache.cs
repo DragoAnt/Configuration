@@ -42,6 +42,9 @@ internal sealed class ResultCache(TimeProvider? time = null, TimeSpan? extraWait
     // The call itself can end at the limit, so a thread that waits for it gives up later.
     private TimeSpan WaitFor(TimeSpan limit, bool hasFallback)
     {
+        if (limit == Timeout.InfiniteTimeSpan)
+            return limit;
+
         var wait = (hasFallback ? limit + limit : limit) + _extraWait;
         return wait < LongestWait ? wait : LongestWait;
     }
@@ -58,7 +61,8 @@ internal sealed class ResultCache(TimeProvider? time = null, TimeSpan? extraWait
             : new("was skipped after a timeout of its extension", place => Errors.SkippedAfterTimeout(place, timeout.Limit)));
         time = _time.GetElapsedTime(start);
 
-        var period = new Period(_time.GetTimestamp(), limit);
+        // Without a limit a failure would stay for ever.
+        var period = new Period(_time.GetTimestamp(), limit == Timeout.InfiniteTimeSpan ? ExpressionOptions.DefaultTimeout : limit);
         if (result.BlocksExtension)
             _timeouts[extensionKey] = period;
 

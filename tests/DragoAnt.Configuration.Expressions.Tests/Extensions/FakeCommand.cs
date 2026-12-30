@@ -11,6 +11,7 @@ internal sealed record Reply(int ExitCode, string Output = "", string Error = ""
 internal sealed class FakeCommand : IDisposable
 {
     private readonly ConcurrentQueue<string[]> _calls = new();
+    private readonly ConcurrentQueue<string> _locales = new();
     private readonly CancellationTokenSource _end = new();
     private readonly Func<string[], Reply?> _answer;
     private readonly Task _listener;
@@ -41,6 +42,9 @@ internal sealed class FakeCommand : IDisposable
     public string PipeName { get; } = Guid.NewGuid().ToString("N");
 
     public IReadOnlyList<string[]> Calls => [.. _calls];
+
+    /// <summary>The variable LC_ALL of each call, or an empty text.</summary>
+    public IReadOnlyList<string> Locales => [.. _locales];
 
     public void Dispose()
     {
@@ -86,7 +90,9 @@ internal sealed class FakeCommand : IDisposable
         if (reader.ReadLine() is not { } line)
             return;
 
-        var arguments = JsonSerializer.Deserialize<string[]>(line)!;
+        var call = JsonSerializer.Deserialize<string[]>(line)!;
+        string[] arguments = [.. call.Skip(1)];
+        _locales.Enqueue(call[0]);
         _calls.Enqueue(arguments);
         if (GetReply(arguments) is not { } reply)
         {

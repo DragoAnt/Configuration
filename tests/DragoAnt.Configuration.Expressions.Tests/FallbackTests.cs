@@ -55,11 +55,18 @@ public sealed class FallbackTests
     [Fact]
     public void A_timeout_is_a_failure()
     {
+        CancellationToken old = default;
         AddContoso(fallbackOnFailure: true, x =>
         {
-            x.CommandTimeout = Short;
-            x.AddFunc("slow", WaitForTheLimit).AddFunc("slow2", WaitForTheLimit).AddFunc("next", _ => $"{++_runs}");
-            x.AddFallback("slow", ctx => ctx.CancellationToken.IsCancellationRequested ? "old token" : "code");
+            // The fallbacks have the same limit, and they must end in time on a busy machine.
+            x.FunctionTimeout = TimeSpan.FromSeconds(1);
+            x.AddFunc("slow", ctx =>
+            {
+                old = ctx.CancellationToken;
+                return WaitForTheLimit(ctx);
+            });
+            x.AddFunc("slow2", WaitForTheLimit).AddFunc("next", _ => $"{++_runs}");
+            x.AddFallback("slow", ctx => ctx.CancellationToken == old ? "old token" : "code");
             x.AddFallback("next", _ => "code of next");
         });
 
@@ -132,7 +139,7 @@ public sealed class FallbackTests
     [Fact]
     public void A_fallback_in_code_has_a_time_limit()
     {
-        _host.Options.CommandTimeout = Short;
+        _host.Options.FunctionTimeout = Short;
         _host.Options.AddFunc("none", _ => null).AddFallback("none", WaitForTheLimit);
 
         _host.Fail("~{none ?? text}").Message.Should().Contain("took longer than 0.05 s in its fallback");
@@ -147,7 +154,7 @@ public sealed class FallbackTests
         _host.Fail("~{none}");
         _host.Fail("~{none}");
 
-        _host.Time.Advance(_host.Options.CommandTimeout);
+        _host.Time.Advance(_host.Options.FunctionTimeout);
 
         _host.Evaluate("~{none}").Should().Be("code");
     }
@@ -318,7 +325,7 @@ public sealed class FallbackTests
     [Fact]
     public void Verify_runs_no_fallback()
     {
-        _host.Settings = new(ExpressionMode.Verify, "Production");
+        _host.Settings = new(ExpressionMode.Reject, "Production");
         _host.Options.AddFunc("stand", _ => $"{++_runs}").AddFallback("stand", _ => $"{++_fallbackRuns}");
 
         _host.Fail("~{stand}").Message.Should().Contain("is not allowed");
@@ -339,7 +346,7 @@ public sealed class FallbackTests
 
     private static string WaitForTheLimit(ExpressionContext context)
     {
-        context.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
+        context.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromMinutes(2));
         context.CancellationToken.ThrowIfCancellationRequested();
         return "done";
     }

@@ -18,8 +18,8 @@ An expression starts with `~{` and ends with `}`. A value can have several, with
 
 ```text
 expression = "~{" [schema ":"] name [ "(" [argument *("," argument)] ")" ]
-             [ "??" argument ] [ "|" format ] "}"
-name, schema, format = ASCII letters, digits, "-", "_"
+             [ "??" argument ] *( "|" format ) "}"
+name, schema, format = letters a-z, digits and single "-" between them
 argument = bare text, which can contain expressions
          | 'quoted text', with '' for a quote
 bare text = not empty, without , ( ) { } ' | and ??
@@ -28,7 +28,9 @@ bare text = not empty, without , ( ) { } ' | and ??
 - Expressions work in values, not in keys.
 - Spaces between the parts are ignored: `~{ branch }` is `~{branch}`. Spaces inside bare text stay: `~{keyring(contoso, Robin Poe)}`.
 - `~{f}` and `~{f()}` are the same: no arguments. An empty text is `''`.
-- Every text that starts with `~{` must be a correct expression, or it is an [error](errors.md#syntax). You never get the raw text instead, with one exception: [a source that is added later](builder.md#sources-that-come-later).
+- Up to 8 [formats](formats.md) run from left to right: `~{ticket | lower | conn}`.
+- `~{{` is not an expression but [the text `~{`](#write-the-text-itself), and `~{prefix(...)}` at the start of a value [changes the prefix](#another-prefix-for-one-value).
+- Every other text that starts with `~{` must be a correct expression, or it is an [error](errors.md#syntax). You get the raw text in two cases only: from [a source that is added later](builder.md#sources-that-come-later), and when you read a key inside the section with the [presets](presets.md).
 
 The part before `:` in `~{co:stand}` is a [schema](functions.md#schemas). The code gives it to the functions of a package:
 
@@ -63,7 +65,7 @@ Console.WriteLine(configuration["Text"]);
 // [a, b (c) it's]
 ```
 
-Quoted text is literal, so an expression inside quotes is an error. An error and the log show a quoted argument as `***`.
+Quoted text is literal, so an expression inside quotes is an error. Only `~{{` is still the text `~{` there. An error and the log show a quoted argument as `***`.
 
 ## Nesting
 
@@ -106,9 +108,9 @@ using Microsoft.Extensions.Configuration;
 var configuration = new ConfigurationBuilder()
     .AddInMemoryCollection(
     [
-        new("Vars:Domain", "~{stand}.contoso.example"),
-        new("Api", "https://api.~{config(Vars:Domain)}"),
-        new("Port", "~{config(Vars:Port) ?? 5000}"),
+        new("Shop:Domain", "~{stand}.contoso.example"),
+        new("Api", "https://api.~{config(Shop:Domain)}"),
+        new("Port", "~{config(Shop:Port) ?? 5000}"),
     ])
     .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => "abc-50"))
     .Build();
@@ -120,9 +122,25 @@ Console.WriteLine(configuration["Port"]);
 ```
 
 - Two keys that read each other are an [error](errors.md#cycle) that shows the path.
-- A key can read a key that reads the next one. Such a chain has at most 100 keys, or it is an [error](errors.md#config-chain).
+- A key can read a key that reads the next one. Such a chain has at most 32 expressions inside of each other, or it is an [error](errors.md#config-chain).
 - `??` helps for a missing key, not for a key with a wrong value.
 - A source that is added after the expressions can also have a value for the key. Read [Without a host](builder.md#sources-that-come-later) before you use this.
+
+## Variables
+
+`~{var(Domain)}` reads a value that many settings need. [Variables](variables.md) has its own page.
+
+### Declare a variable
+
+See [Declare a variable](variables.md#declare-a-variable).
+
+### Check of the names
+
+See [Check of the names](variables.md#check-of-the-names).
+
+### The section of the package
+
+See [The section of the package](variables.md#the-section-of-the-package).
 
 ## Write the text itself
 

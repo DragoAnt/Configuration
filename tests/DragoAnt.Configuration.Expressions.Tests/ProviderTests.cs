@@ -263,7 +263,7 @@ public abstract class ProviderTests : IDisposable
 
         root["Db"].Should().Be("f1.~{contoso}");
 
-        ProviderOf(root).ReferencedKeys.Should().Equal("Vars:Domain");
+        ProviderOf(root).Evaluator.ReferencedKeysOf(null).Should().Equal("Vars:Domain");
     }
 
     [Fact]
@@ -283,7 +283,7 @@ public abstract class ProviderTests : IDisposable
     public void Verify_runs_no_function_and_removes_escapes()
     {
         AddJson("""{"Db":"~{stand}","E":"a~{{b","P":"x"}""");
-        Add(o => o.AddFunc("stand", _ => $"{++_runs}"), ExpressionMode.Verify);
+        Add(o => o.AddFunc("stand", _ => $"{++_runs}"), ExpressionMode.Reject);
         var root = Builder.Build();
 
         Fail(root, "Db").Message.Should().Contain("is not allowed").And.Contain("ExpressionMode.Expand");
@@ -294,7 +294,7 @@ public abstract class ProviderTests : IDisposable
 
     [Theory]
     [InlineData(ExpressionMode.Expand, "Expand")]
-    [InlineData(ExpressionMode.Verify, "Verify")]
+    [InlineData(ExpressionMode.Reject, "Reject")]
     public void The_provider_shows_its_mode(ExpressionMode mode, string expected)
     {
         var provider = ProviderOf(Add(_ => { }, mode).Build());
@@ -338,12 +338,12 @@ public abstract class ProviderTests : IDisposable
         AddStand();
         var sources = Builder.Sources.ToList();
 
-        Add(o => o.AddFunc("next", _ => "n"), ExpressionMode.Verify);
+        Add(o => o.AddFunc("next", _ => "n"), ExpressionMode.Reject);
 
         Builder.Sources.Should().Equal(sources);
         var root = Builder.Build();
         source.Loads.Should().Be(1);
-        ProviderOf(root).Mode.Should().Be("Verify");
+        ProviderOf(root).Mode.Should().Be("Reject");
         Fail(root, "Db").Message.Should().Contain("is not allowed");
     }
 
@@ -360,12 +360,13 @@ public abstract class ProviderTests : IDisposable
             {
                 o.ContentRoot = "root";
                 o.LoggerFactory = NullLoggerFactory.Instance;
-                o.CommandTimeout = TimeSpan.FromSeconds(1);
+                o.FunctionTimeout = TimeSpan.FromSeconds(1);
+                o.UseTextFormats = o.UseEscapeFormats = false;
                 o.LocalEnvironments.Clear();
                 o.LocalEnvironments.Add("Local");
                 o.ExpandEverywhere().AddFunc("next", _ => "n").AddFormat("f", value => value).AddFunc("stand", _ => "2");
             },
-            ExpressionMode.Verify);
+            ExpressionMode.Reject);
 
         add.Should().Throw<ExpressionException>().Which.Message.Should().Contain("'stand'");
         Builder.Sources.Should().Equal(sources);
@@ -373,9 +374,10 @@ public abstract class ProviderTests : IDisposable
         var options = Builder.Sources.OfType<ExpressionConfigurationSource>().Should().ContainSingle().Which.Options;
         options.ContentRoot.Should().BeNull();
         options.LoggerFactory.Should().BeNull();
-        options.CommandTimeout.Should().Be(TimeSpan.FromSeconds(30));
+        options.FunctionTimeout.Should().Be(TimeSpan.FromSeconds(30));
         options.LocalEnvironments.Should().Equal("Development");
         options.ExpandsEverywhere.Should().BeFalse();
+        (options.UseTextFormats && options.UseEscapeFormats).Should().BeTrue();
         options.Registry.TryGet("next", out _).Should().BeFalse();
         options.Registry.TryGetFormat("f", out _).Should().BeFalse();
     }

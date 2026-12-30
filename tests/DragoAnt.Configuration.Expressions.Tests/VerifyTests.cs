@@ -77,16 +77,17 @@ public sealed class VerifyTests
     }
 
     [Fact]
-    public void Only_the_top_section_of_the_presets_is_left_out()
+    public void Only_the_presets_of_the_package_are_left_out()
     {
         var root = Add(
             new ConfigurationBuilder(),
-            ("Presets:A", "~{none}"),
-            ("PRESETS:B:C", "~{none}"),
-            ("A:Presets", "~{none}"),
-            ("Presets2", "~{none}")).Build();
+            ("ConfigurationExpressions:Presets:A", "~{none}"),
+            ("CONFIGURATIONEXPRESSIONS:PRESETS:B:C", "~{none}"),
+            ("ConfigurationExpressions:Vars:A", "~{none}"),
+            ("A:ConfigurationExpressions:Presets", "~{none}"),
+            ("Presets:A", "~{var(A) ?? ~{none}}")).AddExpressions(o => o.UsePresets()).Build();
 
-        Fail(root).Keys.Should().Equal("A:Presets", "Presets2");
+        Fail(root).Keys.Should().Equal("A:ConfigurationExpressions:Presets", "ConfigurationExpressions:Vars:A");
     }
 
     [Fact]
@@ -134,8 +135,8 @@ public sealed class VerifyTests
         var error = Fail(builder.Build());
 
         error.Keys.Should().Equal("A");
-        error.Message.Should().StartWith("A: ").And.Contain("also has a value").And.EndWith("#later-override").And
-            .NotContain("hunter2").And.NotContain(Environment.NewLine);
+        error.Message.Should().StartWith("A: ~{config(~{first})} ").And.Contain("also has a value").And.EndWith("#later-override").And
+            .NotContain("hunter2").And.NotContain("second").And.NotContain(Environment.NewLine);
     }
 
     [Fact]

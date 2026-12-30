@@ -20,7 +20,7 @@ internal sealed class AzureStore(AzureExtension settings)
     private readonly Dictionary<Uri, SecretClient> _clients = [];
     private TokenCredential? _login;
 
-    // CommandTimeout ends a call, and it can be 24 days; the short limits of the SDK would end a slow tool as a refused login.
+    // FunctionTimeout ends a call, and it can be 24 days or without a limit; the short limits of the SDK would end a slow tool as a refused login.
     private static readonly TimeSpan ToolLimit = TimeSpan.FromDays(24);
 
     public static TokenCredential[] DefaultLogins() =>
@@ -85,7 +85,7 @@ internal sealed class AzureStore(AzureExtension settings)
     private static Exception Describe(ExpressionContext ctx, Exception error) => error switch
     {
         AggregateException { InnerExceptions: [.., var last] } => Describe(ctx, last),
-        CredentialUnavailableException => ctx.Fail("no login was found.", LoginFix),
+        CredentialUnavailableException => ctx.Unavailable("no login was found.", LoginFix),
         AuthenticationFailedException => ctx.Fail("the login was refused.", LoginFix),
         RequestFailedException { Status: 0 } => ctx.Fail(
             "the vault cannot be reached.",

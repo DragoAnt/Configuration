@@ -88,7 +88,7 @@ public sealed class OnePasswordExtensionTests : IDisposable
         _reply = new(1, Secret, $"[ERROR] {Secret}");
 
         _reader.Fail(text).Should().Contain("failed: 1Password did not give the value.")
-            .And.Contain("""Fix: run op read "<reference>" in a terminal""");
+            .And.Contain("""Fix: run op read "REFERENCE" in a terminal""");
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class OnePasswordExtensionTests : IDisposable
         _reply = new(1);
 
         _reader.Fail($"~{{1pass({Reference})}}", op => op.Account = Secret).Should()
-            .Contain("""run op read "<reference>" --account <account> in a terminal""");
+            .Contain("""run op read "REFERENCE" --account ACCOUNT in a terminal""");
     }
 
     [Fact]
@@ -150,8 +150,8 @@ public sealed class OnePasswordExtensionTests : IDisposable
     {
         _reply = null;
 
-        _reader.Fail($"~{{1pass({Reference}) ?? hunter2}}", op => op.CommandTimeout = TimeSpan.FromMilliseconds(500)).Should()
-            .Contain("took longer than 0.5 s").And.Contain("CommandTimeout");
+        _reader.Fail($"~{{1pass({Reference}) ?? hunter2}}", op => op.FunctionTimeout = TimeSpan.FromMilliseconds(500)).Should()
+            .Contain("took longer than 0.5 s").And.Contain("FunctionTimeout");
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class OnePasswordExtensionTests : IDisposable
 
         new ConfigurationBuilder().AddExpressions(
             ExpressionMode.Expand,
-            o => o.AddExtension<OnePasswordExtension>(op => time = op.CommandTimeout ?? o.CommandTimeout));
+            o => o.AddExtension<OnePasswordExtension>(op => time = op.FunctionTimeout ?? o.FunctionTimeout));
 
         time.Should().Be(TimeSpan.FromSeconds(30));
     }

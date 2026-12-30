@@ -69,8 +69,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddConfigurationExpressions(o => o
     .AddExtension<OnePasswordExtension>(op =>
     {
-        op.Account = "contoso.1password.com";          // only when you have several accounts
-        op.CommandTimeout = TimeSpan.FromSeconds(60);  // the default is 30 seconds
+        op.Account = "contoso.1password.com";           // only when you have several accounts
+        op.FunctionTimeout = TimeSpan.FromSeconds(60);  // the default is 30 seconds
     }));
 
 var app = builder.Build();
@@ -79,6 +79,11 @@ app.Run();
 ```
 
 Start the application and approve the request. The start waits for you until the timeout.
+
+| Setting | What it is | Default |
+| --- | --- | --- |
+| `Account` | the address or the ID of the account, when you have several | none: `op` chooses |
+| `FunctionTimeout` | the [time](functions.md#timeout) that you have to approve | 30 seconds |
 
 | Question | Answer |
 | --- | --- |
@@ -118,16 +123,16 @@ var app = builder.Build();
 app.Run();
 ```
 
-The log has a warning each time. The fallback [stays until the application ends](functions.md#fallbacks), also when you unlock 1Password later.
+The log has one warning for each key and expression. The fallback [stays as long as the configuration lives](functions.md#fallbacks), also when you unlock 1Password later.
 
 ## Errors
 
 | You see | Do |
 | --- | --- |
-| the command 'op' is not found | install it; restart the terminal and the IDE |
+| the command 'op' is not found | install it; restart the terminal and the IDE; the id is [`store-unavailable`](errors.md#store-unavailable) |
 | the reference does not start with op:// | copy the reference again, with **Copy Secret Reference** |
-| 1Password did not give the value | run `op read "<reference>"` in a terminal: it prints the reason |
-| took longer than 30 s | unlock 1Password, look for its window behind the IDE, or set a longer `CommandTimeout` |
+| 1Password did not give the value | run `op read "REFERENCE"` in a terminal, with the text in the brackets of the expression: it prints the reason |
+| took longer than 30 s | unlock 1Password, look for its window behind the IDE, or set a longer `FunctionTimeout` |
 | `LostConnectionToApp`, `connectionreset` or "No accounts configured" in the terminal | restart the 1Password app; on Windows keep it in the notification area |
 
 After an error, the next read tries again when the timeout is over. An application that failed at the start must be started again.

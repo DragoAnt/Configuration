@@ -40,7 +40,35 @@ Console.WriteLine(await client.GetStringAsync("/"));
 
 - The start of the application checks all values. So put a plain value over **every** key with an expression that the test machine cannot replace.
 - An expression in this late source is an [error](errors.md#later-source). Use plain values only.
+- A function does not run when a plain value is over its expression, so the check does not see the [variables](variables.md) that it reads. Declare each of them in the application with [`o.AddVar`](variables.md#declare-a-variable), or the start fails with [`unused-variable`](errors.md#unused-variable).
 - Another way is a test environment: `builder.UseEnvironment("Test")`. The environment is then not local, and an expression that no test value covers stops the start. This finds a forgotten key on every machine.
+
+## An application with MustBeLast
+
+A test adds its values last on purpose. With [`o.MustBeLast = true`](builder.md#must-be-last) in the application this is an [error](errors.md#must-be-last). There are two ways out:
+
+- Leave the option off where the tests run, for example `o.MustBeLast = !builder.Environment.IsEnvironment("Test")`.
+- Call `AddExpressions(_ => { })` after the values of the test. Then the expressions are last again, and the mode, the settings and the functions of the first call stay:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+using var configuration = new ConfigurationManager();
+configuration.AddInMemoryCollection([new("Password", "~{password}")]);
+configuration.AddExpressions(ExpressionMode.Expand, o =>
+{
+    o.MustBeLast = true;
+    o.AddFunc("password", _ => "real");
+});
+
+configuration.AddInMemoryCollection([new("Password", "test")]);
+configuration.AddExpressions(_ => { });
+
+configuration.VerifyExpressions();
+Console.WriteLine(configuration["Password"]);
+// test
+```
 
 ## A failed start can show the wrong exception
 
@@ -51,6 +79,18 @@ To find the real error:
 1. Look in the log of the test. On .NET 10 and .NET 11 the host logs the failed start with the `ExpressionException`.
 2. Run the test again.
 3. Or start the application itself, with `dotnet run`, and read the message in the console.
+
+## Keep local settings out of the tests
+
+A test project gets a copy of the settings files of the application, and an application that runs in a test is often in the environment `Development` too. Then the test needs the logins of your machine, and a build server has none. When a file is only for the start on your machine, do not copy it. Write this into the project file of the application:
+
+```xml
+<ItemGroup>
+  <Content Update="appsettings.Development.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+</ItemGroup>
+```
+
+`dotnet run` reads the file from the folder of the project, so it still works there.
 
 ## Test your own functions
 
@@ -78,8 +118,81 @@ public static class ContosoExpressions
 ```
 
 - Two configurations share no result, so tests do not change each other.
-- A test for the Git extension needs a folder with a repository as `o.ContentRoot`. [Add functions to an extension](extensions.md#add-functions-to-an-extension) shows one.
+- A test of a function that uses `~{branch}` or `~{ticket}` needs no repository: put the key `ConfigurationExpressions:GitBranch` into the values of the test.
+- Only `~{worktree}` and `~{port(...)}` need a folder with a repository as `o.ContentRoot`. [Add functions to an extension](extensions.md#add-functions-to-an-extension) shows how to make one.
+
+## Skip a live test without a login
+
+A live test runs against a real account. On a machine without the login it should skip and not fail. Check only its section, so the stores of the other accounts are not asked:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection(
+    [
+        new("Orders:Password", "~{password(orders)}"),
+        new("Retail:Password", "~{config(Retail:Pasword)}"),
+    ])
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .AddFunc("password", (ctx, name) => throw ctx.Unavailable("nobody is logged in.", "run 'contoso login'.")))
+    .Build();
+
+Console.WriteLine(Decide("Orders"));
+// skip
+Console.WriteLine(Decide("Retail"));
+// fail
+
+string Decide(string section)
+{
+    var mistakes = configuration.FindExpressionMistakes(section);
+    if (mistakes.Count == 0)
+        return "run";
+    return mistakes.All(mistake => mistake.Code is "no-value" or "store-unavailable") ? "skip" : "fail";
+}
+```
+
+- With xUnit v3, skip with `Assert.Skip(mistakes[0].Message)`. The message never has a secret.
+- Every other id is a real mistake, such as [`key-not-set`](errors.md#key-not-set) for a typo or [`function-stopped`](errors.md#function-stopped) for a locked store. So the test fails and nobody misses it.
+- Your own function around a command-line tool gives `command-not-found` when the tool is not installed. To skip then too, turn it into `store-unavailable`, see [Unavailable](functions.md#unavailable).
+- AWS cannot tell a missing login from a wrong profile, so there it is `function-stopped`.
 
 ## Check the settings files in CI
 
-`VerifyExpressions()` finds a wrong name or a missing value before the application starts. It runs the functions, so give functions with fixed values in place of the stores.
+`VerifyExpressions()` finds a wrong name or a missing value before the application starts. It runs the functions, so give functions with fixed values in place of the stores:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+// Only for this example: a test reads the real file of the project.
+File.WriteAllText("appsettings.json", """
+    {
+      "Main": "Server=db;Password=~{1pass(op://dev/retail/password) | conn}",
+      "Cache": "~{env(CACHE)}",
+      "Mail": "~{evn(MAIL)}"
+    }
+    """);
+
+var configuration = new ConfigurationBuilder()
+    .SetBasePath(Directory.GetCurrentDirectory())
+    .AddJsonFile("appsettings.json")
+    .AddExpressions(ExpressionMode.Expand, o => o
+        .AddFunc(OnePasswordExtension.Names.OnePass, (ctx, reference) => "fake")
+        .AddFunc(EnvironmentExtension.Names.Env, (ctx, name) => "fake"))
+    .Build();
+
+try
+{
+    configuration.VerifyExpressions();
+    Console.WriteLine("all correct");
+}
+catch (ExpressionException error)
+{
+    Console.WriteLine(string.Join(", ", error.Keys));
+    // Mail
+}
+```
+
+Do not add the real extension next to a function with the same name: that is a [name conflict](errors.md#name-conflict).

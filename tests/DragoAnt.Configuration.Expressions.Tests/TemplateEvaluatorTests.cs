@@ -111,7 +111,7 @@ public sealed class TemplateEvaluatorTests
     [InlineData("ab~{x9 ?? c}", 2)]
     [InlineData("~{f(~{x9})}", 4)]
     [InlineData("~{none ?? ~{x9}}", 10)]
-    [InlineData("a~{f(b) | x9}", 1)]
+    [InlineData("a~{f(b) | x9}", 10)]
     [InlineData("~{x9", 0)]
     [InlineData("a~{f('x9)}", 1)]
     public void Unknown_or_wrong_text_shows_only_its_position(string text, int position)
@@ -126,7 +126,7 @@ public sealed class TemplateEvaluatorTests
     [Theory]
     [InlineData("~{stand ?? ~{tikcet}}", "position 11")]
     [InlineData("~{stand}~{tikcet}", "position 8")]
-    [InlineData("~{stand ?? ~{stand | tikcet}}", "position 11")]
+    [InlineData("~{stand ?? ~{stand | tikcet}}", "position 21")]
     [InlineData("~{stand ?? ~{none ?? ~{f(~{tikcet})}}}", "position 25")]
     [InlineData("~{stand ?? ~{join(a)}}", "takes 2")]
     [InlineData("~{f(~{stand}) ?? ~{join(tikcet, ~{none(a)})}}", "takes 0")]
@@ -142,7 +142,6 @@ public sealed class TemplateEvaluatorTests
     }
 
     [Theory]
-    [InlineData("var")]
     [InlineData("arg")]
     [InlineData("preset")]
     public void Reserved_names_without_a_function_are_unknown(string name) =>
@@ -152,6 +151,7 @@ public sealed class TemplateEvaluatorTests
     [InlineData("~{join(a)}", "~{join(a)}", 2)]
     [InlineData("~{none(a, b)}", "~{none(a, b)}", 0)]
     [InlineData("~{config}", "~{config}", 1)]
+    [InlineData("~{var()}", "~{var}", 1)]
     [InlineData("~{join(~{x9})}", "position 0", 2)]
     public void A_wrong_number_of_arguments_is_an_error(string text, string shown, int expected) =>
         _host.Fail(text).Message.Should().Contain(shown).And.Contain($"takes {expected}").And.NotContain("x9");
@@ -160,7 +160,7 @@ public sealed class TemplateEvaluatorTests
     [InlineData("~{none ?? a;b | conn}", "\"a;b\"")]
     [InlineData("~{f(a;b) | conn}", "\"<a;b>\"")]
     [InlineData("~{f(~{none ?? a/b | url})}", "<a%2Fb>")]
-    public void The_format_runs_last(string text, string expected) => _host.Evaluate(text).Should().Be(expected);
+    public void A_format_runs_after_the_fallback(string text, string expected) => _host.Evaluate(text).Should().Be(expected);
 
     [Fact]
     public void An_exception_of_a_format_shows_only_its_type()
@@ -181,7 +181,8 @@ public sealed class TemplateEvaluatorTests
         _host.Evaluate("https://~{config(vars:domain)}/").Should().Be("https://<x>.contoso/");
         _host.Evaluate("~{config(~{none ?? Vars:Domain})}").Should().Be("<x>.contoso");
         _host.Evaluate("~{config(Missing) ?? y}").Should().Be("y");
-        _host.Fail("~{config(Missing)}").Message.Should().StartWith("Main: ~{config(Missing)} has no value");
+        _host.Fail("~{config(Missing)}").Message.Should().StartWith("Main: ~{config(Missing)} has no value").And
+            .Contain("Fix: add Missing ");
     }
 
     [Fact]
@@ -200,11 +201,13 @@ public sealed class TemplateEvaluatorTests
     {
         _host.Values["A"] = "~{config(B)}";
         _host.Values["B"] = "1";
-        _host.Evaluator.ReferencedKeys.Should().BeEmpty();
+        _host.Evaluator.ReferencedKeysOf(null).Should().BeEmpty();
 
         _host.Evaluate("~{config(A)}~{config(a)}~{config(C) ?? x}");
 
-        _host.Evaluator.ReferencedKeys.Should().BeEquivalentTo("A", "B", "C");
+        _host.Evaluator.ReferencedKeysOf(null).Should().BeEquivalentTo("A", "B", "C");
+        _host.Evaluator.ReferencedKeysOf(key => key == "Main").Should().HaveCount(3, "the read of Main started all of them");
+        _host.Evaluator.ReferencedKeysOf(key => key == "A").Should().BeEmpty();
     }
 
     [Fact]
@@ -303,26 +306,21 @@ public sealed class TemplateEvaluatorTests
     }
 
     [Fact]
-    public void A_chain_of_config_can_have_100_keys()
+    public void A_long_chain_of_config_is_an_error_that_no_fallback_hides()
     {
-        AddChain(100);
-
-        _host.EvaluateKey("K1").Should().Be("end");
-    }
-
-    [Fact]
-    public void A_longer_chain_of_config_is_an_error_that_no_fallback_hides()
-    {
-        AddChain(101);
+        for (var i = 1; i <= 33; i++)
+            _host.Values[$"K{i}"] = $"~{{config(K{i + 1}) ?? x}}";
+        _host.Values["K34"] = "end";
         _host.Options.AddFunc("read", _ => _host.EvaluateKey("K1")).AddFallback("read", _ => "x");
 
         foreach (var error in new[] { _host.FailKey("K1"), _host.Fail("~{read ?? y}") })
         {
             error.Keys.Should().ContainSingle();
-            error.Message.Should().Contain("more than 100 keys").And.Contain("Fix: ").And.EndWith("#config-chain");
+            error.Message.Should().Contain("more than 32 expressions").And.Contain("Fix: ").And.EndWith("#config-chain");
         }
 
-        _host.FailKey("K1").Message.Should().StartWith("K100: ").And.Contain("starts at 'K1'");
+        _host.FailKey("K1").Message.Should().StartWith("K33: ").And.Contain("starts at 'K1'");
+        _host.EvaluateKey("K2").Should().Be("end");
     }
 
     [Fact]
@@ -330,11 +328,11 @@ public sealed class TemplateEvaluatorTests
     {
         var runs = 0;
         _host.Options.AddFunc("count", _ => $"{++runs}");
-        _host.Settings = new(ExpressionMode.Verify, "Production");
+        _host.Settings = new(ExpressionMode.Reject, "Staging");
 
         var message = _host.Fail("a~{count ?? hunter2}~{f(x)}").Message;
 
-        message.Should().StartWith("Main: ~{count ?? ***} ").And.Contain("'Production'").And.Contain("Development").And
+        message.Should().StartWith("Main: ~{count ?? ***} ").And.Contain("'Staging'").And.Contain("Development").And
             .Contain("LocalEnvironments").And.Contain("ExpandEverywhere").And.Contain("test.json").And
             .Contain("Fix: ").And.Contain("Docs: ").And.NotContain("hunter2");
         runs.Should().Be(0);
@@ -346,7 +344,7 @@ public sealed class TemplateEvaluatorTests
     [InlineData("ab~{f(a) | x9}")]
     public void Verify_shows_only_the_position_of_unknown_text(string text)
     {
-        _host.Settings = new(ExpressionMode.Verify, "Production");
+        _host.Settings = new(ExpressionMode.Reject, "Production");
 
         _host.Fail(text).Message.Should().Contain("position 2").And.Contain("'Production'").And.NotContain("x9");
     }
@@ -354,7 +352,7 @@ public sealed class TemplateEvaluatorTests
     [Fact]
     public void Verify_without_an_environment_names_the_mode()
     {
-        _host.Settings = new(ExpressionMode.Verify, null);
+        _host.Settings = new(ExpressionMode.Reject, null);
 
         _host.Fail("~{f(x)}").Message.Should().Contain("ExpressionMode.Expand").And.NotContain("''");
     }
@@ -364,15 +362,8 @@ public sealed class TemplateEvaluatorTests
     [InlineData("~{prefix($)}a${{b~{c}", "a${b~{c}")]
     public void Verify_removes_escapes_and_directives(string text, string expected)
     {
-        _host.Settings = new(ExpressionMode.Verify, "Production");
+        _host.Settings = new(ExpressionMode.Reject, "Production");
 
         _host.Evaluate(text).Should().Be(expected);
-    }
-
-    private void AddChain(int keys)
-    {
-        for (var i = 1; i < keys; i++)
-            _host.Values[$"K{i}"] = $"~{{config(K{i + 1}) ?? x}}";
-        _host.Values[$"K{keys}"] = "end";
     }
 }

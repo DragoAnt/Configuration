@@ -17,7 +17,7 @@ Console.WriteLine(configuration["Database"]);
 // retail-abc-50
 ```
 
-`ExpressionMode.Expand` replaces expressions. `ExpressionMode.Verify` runs nothing, and an expression is an error. On a host builder, `AddConfigurationExpressions` chooses the mode from the environment.
+`ExpressionMode.Expand` replaces expressions. `ExpressionMode.Reject` runs nothing, and an expression is an error. On a host builder, `AddConfigurationExpressions` chooses the mode from the environment.
 
 ## A database for each branch
 
@@ -25,21 +25,23 @@ Console.WriteLine(configuration["Database"]);
 using DragoAnt.Configuration.Expressions;
 using Microsoft.Extensions.Configuration;
 
-// Only for this example: without the variable the branch comes from the git repository.
-Environment.SetEnvironmentVariable("DA_EXPRESSIONS_GIT_BRANCH", "feature/abc-50");
-
 var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Main", "Server=db;Database=retail-~{stand}")])
+    .AddInMemoryCollection(
+    [
+        new("Main", "Server=db;Database=retail-~{stand}"),
+        // Only for this example: without this key the branch comes from the git repository.
+        new("ConfigurationExpressions:GitBranch", "feature/abc-50"),
+    ])
     .AddExpressions(ExpressionMode.Expand, o => o
         .AddExtension<GitExtension>(git => git
-            .AddFunc("stand", ctx => ctx.Branch.Split('/')[^1])))
+            .AddFunc("stand", ctx => ctx.Branch?.Split('/')[^1])))
     .Build();
 
 Console.WriteLine(configuration["Main"]);
 // Server=db;Database=retail-abc-50
 ```
 
-- `ctx.Branch` ends the function without a value when there is no branch, for example on a detached `HEAD`. Then `??` counts: `~{stand ?? dev}`.
+- `ctx.Branch` is `null` when there is no branch, for example on a detached `HEAD`. The function here then returns `null`, which is no value, so `??` counts: `~{stand ?? dev}`.
 - Without a host, set `o.ContentRoot` to the folder of the project. On a host builder it is already set.
 
 In `launchSettings.json` one profile is enough for all branches. The variables of a profile are a configuration source:
@@ -82,7 +84,9 @@ Console.WriteLine(configuration["Json"]);
 // {"pwd":"a;b@c\"d"}
 ```
 
-Your own format: `o.AddFormat("upper", value => value.ToUpperInvariant())`, then `~{password | upper}`. It runs last, also on the fallback.
+Your own format: `o.AddFormat("xml", value => SecurityElement.Escape(value)!)`, then `~{password | trim | xml}`. Formats run from left to right, also on the fallback. In an extension, call `AddFormat` next to `AddFunc`: the format then works for all values.
+
+A standard name such as `trim` can be used again only when its group is off: `o.UseTextFormats = false` removes `lower`, `upper`, `slug`, `trim`, `base64` and `unbase64`, and `o.UseEscapeFormats = false` removes `conn`, `json` and `url`. Without the second group nothing protects the text around a password.
 
 ## Environment variables and files
 
@@ -127,9 +131,9 @@ using Microsoft.Extensions.Configuration;
 var configuration = new ConfigurationBuilder()
     .AddInMemoryCollection(
     [
-        new("Vars:Domain", "~{stand}.contoso.com"),
-        new("Api", "https://api.~{config(Vars:Domain)}"),
-        new("Shop", "https://shop.~{config(Vars:Domain)}"),
+        new("ConfigurationExpressions:Vars:Domain", "~{stand}.contoso.com"),
+        new("Api", "https://api.~{var(Domain)}"), // the short form of the next line
+        new("Shop", "https://shop.~{config(ConfigurationExpressions:Vars:Domain)}"),
     ])
     .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", ctx => "abc-50"))
     .Build();
@@ -217,6 +221,8 @@ catch (ExpressionException error)
 - `AddFunc` takes 0 to 3 text arguments, `AddFuncAny` takes any number. The number is checked before a function runs.
 - A function is synchronous. It can run on several threads. Pass `ctx.CancellationToken` to everything that can wait.
 - `ctx.RunCommand("git", "config", "user.name")` returns the output, or `null` when the exit code is not 0. A command that is not found or cannot be started, an output that is not UTF-8 and an output of more than 16 MB are errors, and a `.cmd` or `.bat` file is not started.
+- `ctx.Unavailable(problem, fix)` is the same as `ctx.Fail` for a store that this machine cannot use at all, such as a tool that is not installed. Its code is `store-unavailable`.
+- A function that asks a person needs `FunctionTimeout = Timeout.InfiniteTimeSpan`. With a limit, an answer that comes later is not used.
 - `ctx.Fail(problem, fix)` shows both texts, so they must not have a secret. The message of any other exception is never shown, only its type.
 
 ## A package for the company
@@ -268,11 +274,11 @@ public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
 
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
-    protected override void AddBuiltInFunctions() => AddFunc("contoso-host", (ctx, name) => $"{name}.{Domain}");
+    protected override void AddBuiltIns() => AddFunc("contoso-host", (ctx, name) => $"{name}.{Domain}");
 }
 ```
 
-Read a setting inside the function, as here: `AddBuiltInFunctions` runs before the callback of `AddExtension`.
+Read a setting inside the function, as here: `AddBuiltIns` runs before the callback of `AddExtension`.
 
 ## Two functions with one name
 

@@ -10,10 +10,14 @@ internal sealed class RecordingLoggerProvider : ILoggerProvider
     public const string ExpressionsCategory = "DragoAnt.Configuration.Expressions";
 
     private readonly ConcurrentQueue<LogEntry> _entries = new();
+    private readonly ConcurrentDictionary<int, IReadOnlyDictionary<string, object?>> _properties = new();
 
     public IReadOnlyList<LogEntry> Entries => [.. _entries.Where(entry => entry.Category == ExpressionsCategory)];
 
     public Action<string> OnEntry { get; set; } = _ => { };
+
+    /// <summary>The structured values of the last entry of the package with this id.</summary>
+    public IReadOnlyDictionary<string, object?> PropertiesOf(int id) => _properties[id];
 
     public ILogger CreateLogger(string categoryName) => new Logger(this, categoryName);
 
@@ -40,8 +44,12 @@ internal sealed class RecordingLoggerProvider : ILoggerProvider
         {
             var text = formatter(state, exception);
             owner._entries.Enqueue(new(category, logLevel, eventId.Id, text));
-            if (category == ExpressionsCategory)
-                owner.OnEntry(text);
+            if (category != ExpressionsCategory)
+                return;
+
+            if (state is IEnumerable<KeyValuePair<string, object?>> properties)
+                owner._properties[eventId.Id] = properties.ToDictionary(property => property.Key, property => property.Value);
+            owner.OnEntry(text);
         }
     }
 }
