@@ -10,5 +10,8 @@ internal interface IRawValues
 {
     string? Preset { get; }
 
+    /// <summary>True when the reader needs every key, also one that only a kept result has read.</summary>
+    bool RemembersReads { get; }
+
     RawValue ReadFinal(string key);
 }

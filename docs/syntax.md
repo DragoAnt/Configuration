@@ -107,9 +107,9 @@ using Microsoft.Extensions.Configuration;
 var configuration = new ConfigurationBuilder()
     .AddInMemoryCollection(
     [
-        new("Vars:Domain", "~{stand}.contoso.example"),
-        new("Api", "https://api.~{config(Vars:Domain)}"),
-        new("Port", "~{config(Vars:Port) ?? 5000}"),
+        new("Shop:Domain", "~{stand}.contoso.example"),
+        new("Api", "https://api.~{config(Shop:Domain)}"),
+        new("Port", "~{config(Shop:Port) ?? 5000}"),
     ])
     .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => "abc-50"))
     .Build();
@@ -127,7 +127,7 @@ Console.WriteLine(configuration["Port"]);
 
 ## Variables
 
-`~{var(Domain)}` is the short form of `~{config(Vars:Domain)}`. Put a value that many settings need into the section `Vars`:
+`~{var(Domain)}` is the short form of `~{config(ConfigurationExpressions:Vars:Domain)}`. Put a value that many settings need into the section `ConfigurationExpressions:Vars`:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
@@ -136,8 +136,8 @@ using Microsoft.Extensions.Configuration;
 var configuration = new ConfigurationBuilder()
     .AddInMemoryCollection(
     [
-        new("Vars:Domain", "~{stand}.contoso.example"),
-        new("Vars:Db:Host", "db.~{var(Domain)}"),
+        new("ConfigurationExpressions:Vars:Domain", "~{stand}.contoso.example"),
+        new("ConfigurationExpressions:Vars:Db:Host", "db.~{var(Domain)}"),
         new("Api", "https://api.~{var(Domain)}"),
         new("Main", "Server=~{var(Db:Host)};Database=~{var(Db:Name) ?? retail}"),
     ])
@@ -151,10 +151,46 @@ Console.WriteLine(configuration["Main"]);
 ```
 
 - All rules of `config` count for `var` too.
-- The section is always `Vars`. An empty name is an [error](errors.md#empty-variable-name).
+- An empty name is an [error](errors.md#empty-variable-name).
 - A variable is a normal key. The start of the host checks it, also when nobody uses it.
 
 [Write a value once](quickstart.md#write-a-value-once) shows it with a password and a change for one machine.
+
+## The section of the package
+
+Everything that the package reads for itself is in one section, `ConfigurationExpressions`:
+
+| Key | What it is |
+| --- | --- |
+| `ConfigurationExpressions:Vars` | the [variables](#variables) |
+| `ConfigurationExpressions:Presets` | the [presets](presets.md), by name |
+| `ConfigurationExpressions:Preset` | the name of the chosen preset, with `o.UsePresets()` |
+| `ConfigurationExpressions:GitBranch` | the [branch](containers.md#give-the-branch), where there is no repository |
+
+As an environment variable, write `__` for `:`, for example `ConfigurationExpressions__GitBranch`.
+
+An application can give the section another name. It is set only in the code, because it decides where the configuration is read:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection(
+    [
+        new("ContosoExpressions:Vars:Domain", "contoso.example"),
+        new("Api", "https://api.~{var(Domain)}"),
+    ])
+    .AddExpressions(ExpressionMode.Expand, o => o.SectionName = "ContosoExpressions")
+    .Build();
+
+Console.WriteLine(configuration["Api"]);
+// https://api.contoso.example
+```
+
+- All keys of the table move together. The old section is then a section of your application like any other.
+- A name with `:` is a section inside of another one, such as `Contoso:Expressions`. An empty name, or one with an empty part, is an [error](errors.md#section-name).
+- An [extension](extensions.md#choose-the-section) can choose the name for its applications.
 
 ## Write the text itself
 

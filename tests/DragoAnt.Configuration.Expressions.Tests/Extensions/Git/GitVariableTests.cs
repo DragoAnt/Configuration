@@ -1,63 +1,175 @@
+using Microsoft.Extensions.Configuration;
+
 namespace DragoAnt.Configuration.Expressions.Tests;
 
-/// <summary>The variable belongs to the whole process, so these tests run alone.</summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class GitVariableGroup
-{
-    public const string Name = "git variable";
-}
-
-[Collection(GitVariableGroup.Name)]
+/// <summary>The branch from the configuration, for a container and for CI.</summary>
 public sealed class GitVariableTests : IDisposable
 {
-    private const string Variable = "DA_EXPRESSIONS_GIT_BRANCH";
+    private const string Key = "ConfigurationExpressions:GitBranch";
 
     private readonly TestRepository _git = new();
 
     public void Dispose() => _git.Dispose();
 
     [Fact]
-    public void The_variable_wins_over_the_head()
-    {
-        using var variable = new ProcessVariable(Variable, "feature/abc-50");
-        using var values = new LocalValues<GitExtension>(_git.Init());
-
-        values.Read("~{branch}").Should().Be("feature/abc-50");
-    }
+    public void The_setting_wins_over_the_head() =>
+        Build(_git.Init(), null, (Key, "feature/abc-50"), ("Db", "~{branch}"))["Db"].Should().Be("feature/abc-50");
 
     [Fact]
-    public void The_variable_needs_no_repository_and_no_content_root()
-    {
-        using var variable = new ProcessVariable(Variable, "feature/abc-50");
-        using var values = new LocalValues<GitExtension>(null);
-
-        values.Read("~{branch}").Should().Be("feature/abc-50");
-    }
+    public void The_setting_needs_no_repository_and_no_content_root() =>
+        Build(null, null, (Key, "feature/abc-50"), ("Db", "~{branch}"))["Db"].Should().Be("feature/abc-50");
 
     [Fact]
-    public void The_variable_gives_the_ticket_too()
+    public void The_setting_gives_the_ticket_and_the_context_too()
     {
-        using var variable = new ProcessVariable(Variable, "feature/ABC-50");
-        using var values = new LocalValues<GitExtension>(null);
+        var root = Build(
+            null,
+            o => o.AddExtension<GitExtension>(git => git.AddFunc("stand", ctx => ctx.Branch.ToUpperInvariant())),
+            (Key, "feature/ABC-50"),
+            ("Id", "~{ticket}"),
+            ("Stand", "~{stand}"));
 
-        values.Read("~{ticket}").Should().Be("ABC-50");
+        root["Id"].Should().Be("ABC-50");
+        root["Stand"].Should().Be("FEATURE/ABC-50");
     }
 
     [Fact]
     public void The_last_commit_needs_a_content_root()
     {
-        using var variable = new ProcessVariable(Variable, "main");
-        using var values = new LocalValues<GitExtension>(null, git => git.TicketFromCommit = true);
+        var root = Build(
+            null,
+            o => o.AddExtension<GitExtension>(git => git.TicketFromCommit = true),
+            (Key, "main"),
+            ("Db", "~{ticket ?? dev}"));
 
-        values.Fail("~{ticket ?? dev}").Should().Contain("the content root is not set");
+        Fail(root).Message.Should().Contain("the content root is not set");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    public void An_empty_setting_is_ignored(string? branch) =>
+        Build(_git.Init(), null, (Key, branch), ("Db", "~{branch}"))["Db"].Should().Be("main");
+
+    [Fact]
+    public void The_old_variable_is_not_read()
+    {
+        using var variable = new ProcessVariable("DA_EXPRESSIONS_GIT_BRANCH", "wrong");
+
+        Build(_git.Init(), null, ("Db", "~{branch}"))["Db"].Should().Be("main");
     }
 
     [Fact]
-    public void An_empty_variable_is_ignored()
+    public void An_environment_variable_gives_the_branch_in_the_chosen_section()
     {
-        using var variable = new ProcessVariable(Variable, "");
-        using var values = new LocalValues<GitExtension>(_git.Init());
+        var section = $"Contoso{Guid.NewGuid():N}";
+        using var variable = new ProcessVariable($"{section}__GitBranch", "feature/abc-50");
 
-        values.Read("~{branch}").Should().Be("main");
+        var root = new ConfigurationBuilder()
+            .AddInMemoryCollection([new(Key, "wrong"), new("Db", "~{branch}")])
+            .AddEnvironmentVariables()
+            .AddExpressions(ExpressionMode.Expand, o => o.AddExtension<GitExtension>().SectionName = section)
+            .Build();
+
+        root["Db"].Should().Be("feature/abc-50");
     }
+
+    [Fact]
+    public void The_setting_can_have_an_expression() =>
+        Build(
+            null,
+            null,
+            (Key, "feature/~{var(id)}"),
+            ("ConfigurationExpressions:Vars:id", "abc-50"),
+            ("Db", "~{branch}"))["Db"].Should().Be("feature/abc-50");
+
+    [Theory]
+    [InlineData("~{branch}")]
+    [InlineData("~{branch ?? main}")]
+    [InlineData("~{ticket}")]
+    [InlineData("~{config(Db)}")]
+    public void A_setting_that_reads_the_branch_is_an_error_and_no_endless_loop(string text)
+    {
+        var root = Build(_git.Init(), null, (Key, text), ("Db", "~{branch ?? x}"));
+
+        Fail(root).Message.Should().Contain(Key);
+        var verify = root.VerifyExpressions;
+        verify.Should().Throw<ExpressionException>().Which.Message.Should().Contain(Key);
+    }
+
+    [Fact]
+    public void A_wrong_setting_is_an_error_of_its_own_key()
+    {
+        var root = Build(null, null, (Key, "~{env"), ("Db", "~{branch ?? x}"));
+
+        Fail(root).Keys.Should().Equal(Key);
+    }
+
+    [Fact]
+    public void A_setting_in_a_later_source_is_an_error()
+    {
+        var builder = Add(_git.Init(), null, (Key, "a"), ("Db", "~{branch}"));
+        builder.AddInMemoryCollection([new(Key, "b")]);
+        var root = builder.Build();
+
+        root["Db"].Should().Be("a");
+
+        var verify = root.VerifyExpressions;
+        var error = verify.Should().Throw<ExpressionException>().Which;
+        error.Keys.Should().Equal(Key);
+        error.Message.Should().EndWith("#later-override");
+    }
+
+    [Fact]
+    public void A_preset_can_change_the_setting() =>
+        Build(
+            null,
+            o => o.UsePresets(),
+            (Key, "main"),
+            ("ConfigurationExpressions:Preset", "stage"),
+            ($"ConfigurationExpressions:Presets:stage:{Key}", "stage-1"),
+            ("Db", "~{branch}"))["Db"].Should().Be("stage-1");
+
+    [Theory]
+    [InlineData("~{branch}", Key)]
+    [InlineData("~{branch}", "ConfigurationExpressions:Vars:name")]
+    [InlineData("~{ticket ?? stage}", Key)]
+    public void A_preset_that_the_branch_chooses_cannot_change_the_branch_at_any_read(string choice, string changed)
+    {
+        var root = Build(
+            null,
+            o => o.UsePresets(),
+            (Key, "~{var(name)}"),
+            ("ConfigurationExpressions:Vars:name", "stage"),
+            ("ConfigurationExpressions:Preset", choice),
+            ($"ConfigurationExpressions:Presets:stage:{changed}", "other"),
+            ("Db", "x"));
+
+        Fail(root).Message.Should().EndWith("#preset-key");
+        Fail(root).Message.Should().EndWith("#preset-key", "the branch is now kept, and the mistake is still there");
+    }
+
+    private static ExpressionException Fail(IConfiguration root)
+    {
+        var read = () => root["Db"];
+        return read.Should().Throw<ExpressionException>().Which;
+    }
+
+    private static IConfigurationRoot Build(
+        string? contentRoot,
+        Action<ExpressionOptions>? configure,
+        params (string Key, string? Value)[] values) => Add(contentRoot, configure, values).Build();
+
+    private static IConfigurationBuilder Add(
+        string? contentRoot,
+        Action<ExpressionOptions>? configure,
+        params (string Key, string? Value)[] values) => new ConfigurationBuilder()
+        .AddInMemoryCollection(values.Select(value => new KeyValuePair<string, string?>(value.Key, value.Value)))
+        .AddExpressions(ExpressionMode.Expand, o =>
+        {
+            o.ContentRoot = contentRoot;
+            o.CommandTimeout = RealCommand.Timeout;
+            o.AddExtension<GitExtension>();
+            configure?.Invoke(o);
+        });
 }

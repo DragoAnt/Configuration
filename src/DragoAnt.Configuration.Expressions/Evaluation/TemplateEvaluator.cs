@@ -137,8 +137,10 @@ internal sealed class TemplateEvaluator(
     private void CheckVariableName(string name, ExpressionPart part, Origin origin)
     {
         if (part.Name == Names.Var && name.Length == 0)
-            throw Errors.EmptyVariableName(PlaceOf(part, origin));
+            throw Errors.EmptyVariableName(PlaceOf(part, origin), options.Section.Vars);
     }
+
+    private string KeyOf(string name, string argument) => name == Names.Var ? $"{options.Section.Vars}:{argument}" : argument;
 
     private bool IsBuiltIn(string name) =>
         Names.ReadsKey(name) || (name == Names.Preset && options.PresetKey is not null);
@@ -164,11 +166,16 @@ internal sealed class TemplateEvaluator(
             TimeSpan? time = null;
             var result = function is null
                 ? new(part.Name == Names.Preset ? origin.Values.Preset : ReadConfig(arguments[0], part, origin))
-                : _caller.Call(function, arguments, hasText: part.Fallback is not null, out time);
+                : _caller.Call(function, arguments, hasText: part.Fallback is not null, name => ReadSetting(name, origin), out time);
             if (time is { } callTime)
                 log.CountCall(callTime);
 
             var value = Format(result.Value ?? ReplaceFallback(part, result, origin), part, origin);
+            if (origin.Values.RemembersReads)
+            {
+                foreach (var name in result.Settings)
+                    ReadSetting(name, origin);
+            }
 
             Log(part, function, result, time, origin);
             return value;
@@ -189,7 +196,7 @@ internal sealed class TemplateEvaluator(
             throw failure.Error(place);
 
         throw Names.ReadsKey(part.Name) && !HidesArguments(part)
-            ? Errors.KeyNotSet(place, Names.KeyOf(part.Name, Replace(part.Arguments[0].Value, origin)))
+            ? Errors.KeyNotSet(place, KeyOf(part.Name, Replace(part.Arguments[0].Value, origin)))
             : Errors.NoValue(place);
     }
 
@@ -220,7 +227,7 @@ internal sealed class TemplateEvaluator(
     private string? ReadConfig(string argument, ExpressionPart part, Origin origin)
     {
         CheckVariableName(argument, part, origin);
-        var key = Names.KeyOf(part.Name, argument);
+        var key = KeyOf(part.Name, argument);
         if (!part.Arguments[0].Value.HasExpressions)
         {
             _referencedKeys.TryAdd(key, true);
@@ -241,6 +248,14 @@ internal sealed class TemplateEvaluator(
 
         // Not inside the catch block: there a throw keeps the stack of all levels below it.
         throw Errors.ComputedKeyFailed(PlaceOf(part, origin), isMistake);
+    }
+
+    /// <summary>Reads a setting for a function as config() reads a key, so a loop is found in the same way.</summary>
+    private string? ReadSetting(string name, Origin origin)
+    {
+        var key = options.Section.KeyOf(name);
+        _referencedKeys.TryAdd(key, true);
+        return ReadKey(key, origin, null);
     }
 
     private IEnumerable<string> KeysInReading() =>

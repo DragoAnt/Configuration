@@ -5,16 +5,19 @@ namespace DragoAnt.Configuration.Expressions.Tests;
 /// <summary>Keeps git away from the repository and the settings of the developer, for this process and what it starts.</summary>
 internal static class GitIsolation
 {
+    /// <summary>A variable of git, or a setting of the package.</summary>
+    internal static bool IsOfDeveloper(string name) =>
+        name.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith("ConfigurationExpressions__", StringComparison.OrdinalIgnoreCase);
+
     [ModuleInitializer]
     internal static void Start()
     {
         foreach (var name in Environment.GetEnvironmentVariables().Keys.Cast<string>())
         {
-            if (name.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase))
+            if (IsOfDeveloper(name))
                 Environment.SetEnvironmentVariable(name, null);
         }
-
-        Environment.SetEnvironmentVariable("DA_EXPRESSIONS_GIT_BRANCH", null);
 
         var settings = Path.GetTempFileName();
         AppDomain.CurrentDomain.ProcessExit += (_, _) => File.Delete(settings);

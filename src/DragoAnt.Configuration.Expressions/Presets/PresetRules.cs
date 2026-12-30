@@ -10,16 +10,20 @@ internal sealed record PresetProblem(string Key, Func<ExpressionException> Error
 /// <summary>Finds a list over a longer list and an empty value over a section.</summary>
 internal sealed class PresetRules
 {
+    private readonly PresetSection _section;
     private readonly string _preset;
     private readonly IReadOnlyList<IConfigurationProvider> _providers;
     private readonly List<PresetProblem> _problems = [];
 
-    private PresetRules(string preset, IReadOnlyList<IConfigurationProvider> providers) =>
-        (_preset, _providers) = (preset, providers);
+    private PresetRules(PresetSection section, string preset, IReadOnlyList<IConfigurationProvider> providers) =>
+        (_section, _preset, _providers) = (section, preset, providers);
 
-    public static IReadOnlyList<PresetProblem> FindProblems(string preset, IReadOnlyList<IConfigurationProvider> providers)
+    public static IReadOnlyList<PresetProblem> FindProblems(
+        PresetSection section,
+        string preset,
+        IReadOnlyList<IConfigurationProvider> providers)
     {
-        var rules = new PresetRules(preset, providers);
+        var rules = new PresetRules(section, preset, providers);
         for (var index = 0; index < providers.Count; index++)
             rules.CheckChildren(index, null);
         return rules._problems;
@@ -27,10 +31,10 @@ internal sealed class PresetRules
 
     private void CheckChildren(int index, string? parent)
     {
-        foreach (var child in PresetSection.Children(_providers[index], PresetSection.KeyOf(_preset, parent)))
+        foreach (var child in PresetSection.Children(_providers[index], _section.KeyOf(_preset, parent)))
         {
             var key = parent is null ? child : ConfigurationPath.Combine(parent, child);
-            if (!PresetSection.Contains(key))
+            if (!_section.Contains(key))
                 Check(index, key);
         }
     }
@@ -38,7 +42,7 @@ internal sealed class PresetRules
     private void Check(int index, string key)
     {
         var provider = _providers[index];
-        var presetKey = PresetSection.KeyOf(_preset, key);
+        var presetKey = _section.KeyOf(_preset, key);
         var children = PresetSection.Children(provider, presetKey);
         if (children.Count == 0)
         {
@@ -58,7 +62,7 @@ internal sealed class PresetRules
         foreach (var provider in _providers.Take(index))
         {
             children.UnionWith(PresetSection.Children(provider, key));
-            children.UnionWith(PresetSection.Children(provider, PresetSection.KeyOf(_preset, key)));
+            children.UnionWith(PresetSection.Children(provider, _section.KeyOf(_preset, key)));
         }
 
         return children;

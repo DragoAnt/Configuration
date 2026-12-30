@@ -102,14 +102,16 @@ You need the 1Password app and its command-line tool `op`. [1Password](1password
 
 ## Write a value once
 
-Two connection strings often have the same server, database and password. Put these values into the section `Vars`, and use them with `~{var(...)}`:
+Two connection strings often have the same server, database and password. Put these values into the section `ConfigurationExpressions:Vars`, and use them with `~{var(...)}`:
 
 ```jsonc
 {
-  "Vars": {
-    "Server": "db.contoso.example",
-    "Database": "retail-~{branch}",
-    "Password": "~{keyring(contoso)}"
+  "ConfigurationExpressions": {
+    "Vars": {
+      "Server": "db.contoso.example",
+      "Database": "retail-~{branch}",
+      "Password": "~{keyring(contoso)}"
+    }
   },
   "ConnectionStrings": {
     "Main": "Server=~{var(Server)};Database=~{var(Database) | conn};User ID=app;Password=~{var(Password) | conn}",
@@ -130,7 +132,7 @@ builder.AddConfigurationExpressions(o => o
     .AddExtension<KeyringExtension>());
 
 var app = builder.Build();
-app.MapGet("/", (IConfiguration configuration) => configuration["Vars:Database"]);
+app.MapGet("/", (IConfiguration configuration) => configuration["ConfigurationExpressions:Vars:Database"]);
 app.Run();
 ```
 
@@ -138,7 +140,7 @@ To use another server on one machine only, run `dotnet user-secrets init` once a
 
 ```jsonc
 {
-  "Vars:Server": "localhost"
+  "ConfigurationExpressions:Vars:Server": "localhost"
 }
 ```
 

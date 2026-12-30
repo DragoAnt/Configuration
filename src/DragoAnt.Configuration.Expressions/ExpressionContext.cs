@@ -8,17 +8,20 @@ namespace DragoAnt.Configuration.Expressions;
 /// <example><code>o.AddFunc("stand", ctx => ctx.RunCommand("contoso", "stand"));</code></example>
 public class ExpressionContext
 {
-    internal ExpressionContext(string? contentRoot, CancellationToken cancellationToken)
+    private readonly Func<string, string?>? _readSetting;
+
+    internal ExpressionContext(string? contentRoot, CancellationToken cancellationToken, Func<string, string?>? readSetting = null)
     {
         ContentRoot = contentRoot;
         CancellationToken = cancellationToken;
+        _readSetting = readSetting;
     }
 
     /// <summary>Copies a context into the context of an extension, with the same content root and the same token.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/extensions/#context"/></remarks>
     /// <example><code>public sealed class ContosoContext(ExpressionContext context) : ExpressionContext(context);</code></example>
     protected ExpressionContext(ExpressionContext context)
-        : this(context.ContentRoot, context.CancellationToken)
+        : this(context.ContentRoot, context.CancellationToken, context._readSetting)
     {
     }
 
@@ -46,6 +49,9 @@ public class ExpressionContext
     /// <example><code>var path = Path.Combine(ctx.RequireContentRoot(), "contoso.txt");</code></example>
     public string RequireContentRoot() =>
         string.IsNullOrEmpty(ContentRoot) ? throw Errors.ContentRootNotSet() : ContentRoot;
+
+    /// <summary>Reads a setting in the section of the package, with its expressions replaced.</summary>
+    internal string? ReadSetting(string name) => _readSetting?.Invoke(name);
 
     internal string RequireExistingContentRoot()
     {

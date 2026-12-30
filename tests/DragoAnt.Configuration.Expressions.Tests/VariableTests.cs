@@ -15,8 +15,8 @@ public sealed class VariableTests
     {
         var root = Add(
             builder,
-            ("Vars:Domain", "contoso.example"),
-            ("Vars:Db:Host", "db1"),
+            ("ConfigurationExpressions:Vars:Domain", "contoso.example"),
+            ("ConfigurationExpressions:Vars:Db:Host", "db1"),
             ("Api", "https://api.~{var(Domain)}"),
             ("Shop", "https://shop.~{var(domain)}/~{var(Db:Host)}"),
             ("Mail", "robin@~{ var( Domain ) }")).Build();
@@ -32,7 +32,7 @@ public sealed class VariableTests
     {
         var root = Add(
             builder,
-            ("Vars:Pwd", "~{keyring(contoso)}"),
+            ("ConfigurationExpressions:Vars:Pwd", "~{keyring(contoso)}"),
             ("Orders", "Password=~{var(Pwd) | conn}"),
             ("Retail", "Database=retail;Password=~{var(Pwd) | conn}")).Build();
 
@@ -47,13 +47,13 @@ public sealed class VariableTests
     {
         builder.AddInMemoryCollection(
         [
-            new("Vars:Server", "db1"),
-            new("Vars:Address", "~{var(Server)}:5432"),
+            new("ConfigurationExpressions:Vars:Server", "db1"),
+            new("ConfigurationExpressions:Vars:Address", "~{var(Server)}:5432"),
             new("Orders", "Server=~{var(Server)}"),
             new("Retail", "Server=~{var(Address)}"),
         ]);
 
-        var root = Add(builder, ("Vars:Server", "localhost")).Build();
+        var root = Add(builder, ("ConfigurationExpressions:Vars:Server", "localhost")).Build();
 
         root["Orders"].Should().Be("Server=localhost");
         root["Retail"].Should().Be("Server=localhost:5432");
@@ -65,8 +65,8 @@ public sealed class VariableTests
         var error = _host.Fail("https://~{var(Domain)}");
 
         error.Keys.Should().Equal("Main");
-        error.Message.Should().StartWith("Main: ~{var(Domain)} has no value").And.Contain("Vars:Domain").And
-            .Contain("Fix: add Vars:Domain").And.Contain("test.json").And.EndWith("#no-value");
+        error.Message.Should().StartWith("Main: ~{var(Domain)} has no value").And.Contain("ConfigurationExpressions:Vars:Domain").And
+            .Contain("Fix: add ConfigurationExpressions:Vars:Domain").And.Contain("test.json").And.EndWith("#no-value");
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class VariableTests
     public void An_empty_name_is_an_error_that_no_fallback_hides(string text, string shown)
     {
         AddFunctions(_host.Options);
-        _host.Values["Vars:"] = "x";
+        _host.Values["ConfigurationExpressions:Vars:"] = "x";
 
         _host.Fail(text).Message.Should().StartWith($"Main: {shown} has an empty name").And
             .Contain("Fix: ").And.EndWith("#empty-variable-name");
@@ -100,19 +100,20 @@ public sealed class VariableTests
     [Fact]
     public void A_cycle_of_variables_is_an_error_with_the_path()
     {
-        _host.Values["Vars:A"] = "~{var(B)}";
-        _host.Values["Vars:B"] = "~{config(Vars:A) ?? x}";
+        _host.Values["ConfigurationExpressions:Vars:A"] = "~{var(B)}";
+        _host.Values["ConfigurationExpressions:Vars:B"] = "~{config(ConfigurationExpressions:Vars:A) ?? x}";
 
-        _host.Fail("~{var(A)}").Message.Should().Contain("cycle: Vars:A -> Vars:B -> Vars:A.").And.EndWith("#cycle");
+        _host.Fail("~{var(A)}").Message.Should().Contain(
+            "cycle: ConfigurationExpressions:Vars:A -> ConfigurationExpressions:Vars:B -> ConfigurationExpressions:Vars:A.").And.EndWith("#cycle");
     }
 
     [Fact]
     public void A_function_that_reads_its_own_variable_is_an_error()
     {
-        _host.Options.AddFunc("own", _ => _host.EvaluateKey("Vars:A"));
-        _host.Values["Vars:A"] = "~{own}";
+        _host.Options.AddFunc("own", _ => _host.EvaluateKey("ConfigurationExpressions:Vars:A"));
+        _host.Values["ConfigurationExpressions:Vars:A"] = "~{own}";
 
-        _host.Fail("~{var(A)}").Message.Should().StartWith("Vars:A: ~{own} reads itself");
+        _host.Fail("~{var(A)}").Message.Should().StartWith("ConfigurationExpressions:Vars:A: ~{own} reads itself");
     }
 
     [Fact]
@@ -120,7 +121,7 @@ public sealed class VariableTests
     {
         AddFunctions(_host.Options);
         _host.Options.AddFunc("secret", _ => "hunter2");
-        _host.Values["Vars:hunter2"] = "~{none}";
+        _host.Values["ConfigurationExpressions:Vars:hunter2"] = "~{none}";
 
         var error = _host.Fail("~{var(~{secret})}");
 
@@ -133,27 +134,27 @@ public sealed class VariableTests
     {
         var root = Add(
             new ConfigurationBuilder(),
-            ("Vars:Pwd", "~{none}"),
+            ("ConfigurationExpressions:Vars:Pwd", "~{none}"),
             ("Orders", "~{var(Pwd)}"),
             ("Retail", "~{var(Pwd)}"),
             ("Shop", "~{var(Missing)}")).Build();
 
         var error = FailCheck(root);
 
-        error.Keys.Should().Equal("Vars:Pwd", "Shop");
-        error.Message.Should().Contain("Vars:Pwd: ~{none} has no value").And.Contain("Shop: ~{var(Missing)} has no value");
+        error.Keys.Should().Equal("ConfigurationExpressions:Vars:Pwd", "Shop");
+        error.Message.Should().Contain("ConfigurationExpressions:Vars:Pwd: ~{none} has no value").And.Contain("Shop: ~{var(Missing)} has no value");
     }
 
     [Fact]
     public void The_check_shows_a_variable_that_a_source_after_the_expressions_changes()
     {
-        var builder = Add(new ConfigurationBuilder(), ("Vars:Server", "db1"), ("Orders", "~{var(Server)}"));
-        builder.AddInMemoryCollection([new("Vars:Server", "localhost")]);
+        var builder = Add(new ConfigurationBuilder(), ("ConfigurationExpressions:Vars:Server", "db1"), ("Orders", "~{var(Server)}"));
+        builder.AddInMemoryCollection([new("ConfigurationExpressions:Vars:Server", "localhost")]);
 
         var error = FailCheck(builder.Build());
 
-        error.Keys.Should().Equal("Vars:Server");
-        error.Message.Should().StartWith("Vars:Server: ").And.Contain("var()").And.EndWith("#later-override");
+        error.Keys.Should().Equal("ConfigurationExpressions:Vars:Server");
+        error.Message.Should().StartWith("ConfigurationExpressions:Vars:Server: ").And.Contain("var()").And.EndWith("#later-override");
     }
 
     [Fact]
@@ -170,7 +171,7 @@ public sealed class VariableTests
         using var logs = new RecordingLoggerProvider();
         using var factory = logs.CreateFactory();
         _host.Options.LoggerFactory = factory;
-        _host.Values["Vars:Pwd"] = "hunter2";
+        _host.Values["ConfigurationExpressions:Vars:Pwd"] = "hunter2";
 
         _host.Evaluate("~{var(Pwd)}");
 

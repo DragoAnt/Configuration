@@ -68,6 +68,36 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
     }
 
     [Fact]
+    public async Task The_section_of_the_package_is_checked_like_any_other()
+    {
+        var result = await check.RunOnText("""
+            {
+              "ConfigurationExpressions": {
+                "Preset": "stage",
+                "GitBranch": "feature/abc-50",
+                "Vars": { "Server": "localhost", "Password": "~{keyring(contoso)}", "Pwd": "abc" },
+                "Presets": { "stage": { "ConfigurationExpressions": { "Vars": { "Server": "db", "Token": "abc" } } } }
+              },
+              "Main": "Server=~{var(Server)};Password=~{var(Password) | conn}",
+              "Reports": "Server=~{config(ConfigurationExpressions:Vars:Server)};Database=retail"
+            }
+            """);
+
+        ShouldBe(
+            result,
+            1,
+            ("ConfigurationExpressions:Preset", Plain),
+            ("ConfigurationExpressions:GitBranch", Plain),
+            ("ConfigurationExpressions:Vars:Server", Plain),
+            ("ConfigurationExpressions:Vars:Password", Expression),
+            ("ConfigurationExpressions:Vars:Pwd", Secret),
+            ("ConfigurationExpressions:Presets:stage:ConfigurationExpressions:Vars:Server", Plain),
+            ("ConfigurationExpressions:Presets:stage:ConfigurationExpressions:Vars:Token", Secret),
+            ("Main", Expression),
+            ("Reports", Expression));
+    }
+
+    [Fact]
     public async Task A_value_that_can_be_a_secret_is_found()
     {
         var values = new Dictionary<string, string>
@@ -169,7 +199,8 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
             0,
             ("ConnectionStrings:Main", Expression),
             ("Payments:Url", Plain),
-            ("Queue", Expression));
+            ("Queue", Expression),
+            ("ConfigurationExpressions:Vars:Server", Plain));
     }
 
     [Fact]

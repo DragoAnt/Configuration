@@ -111,7 +111,8 @@ internal static class Errors
     public static ExpressionException LaterOverride(string key, string source) => InValue(
         key,
         source,
-        "an expression reads this key with config() or var(), but a source added after the expressions also has a value for it.",
+        "an expression reads this key, for example with config() or var(), "
+        + "but a source added after the expressions also has a value for it.",
         "add the source before the call of AddConfigurationExpressions, or call it again after the source.",
         "later-override");
 
@@ -133,13 +134,23 @@ internal static class Errors
         source,
         "the chosen preset has values in a source that is added after the expressions, so they are not used.",
         "add the source before the call of AddConfigurationExpressions, or call it again after the source; "
-        + "a later source can have the same keys outside of Presets.",
+        + "a later source can have the same keys outside of the presets.",
         "later-source");
 
-    public static ArgumentException BadPresetKey(string key) => new(Text(
+    public static ArgumentException BadPresetKey(string key, string presets) => new(Text(
         $"'{key}' cannot be the key that chooses the preset.",
-        """use a key outside of the section Presets, such as o.UsePresets("Preset").""",
+        $"use a key outside of the section {presets}, or call o.UsePresets() without a key.",
         "preset-key"));
+
+    public static ArgumentException BadSectionName(string name) => new(Text(
+        $"'{name}' cannot be the section of the package, because it is empty or has an empty part.",
+        "use a name such as ContosoExpressions, or Contoso:Expressions for a section inside of another one.",
+        "section-name"));
+
+    public static ExpressionException SectionConflict(IReadOnlyList<string> names) => new(Text(
+        $"The extensions choose different sections for the package: {string.Join(", ", names)}.",
+        "set o.SectionName in the application; it wins over the extensions.",
+        "section-name"));
 
     public static ExpressionException PresetReadsItself(string key, string source) => InValue(
         key,
@@ -175,8 +186,8 @@ internal static class Errors
     public static ExpressionException PresetText(string key, string source) => InValue(
         key,
         source,
-        "config() reads an expression inside of Presets, where it is only text.",
-        "read the key without the section Presets and the name; it has the value of the chosen preset.",
+        "config() reads an expression inside of a preset, where it is only text.",
+        "read the key without the section of the presets and the name; it has the value of the chosen preset.",
         "preset-text");
 
     public static ExpressionException ComputedKeyFailed(ErrorPlace place, bool isMistake) => InExpression(
@@ -301,10 +312,10 @@ internal static class Errors
         $"add {key} to a configuration source, or add a fallback with ??.",
         "no-value");
 
-    public static ExpressionException EmptyVariableName(ErrorPlace place) => InExpression(
+    public static ExpressionException EmptyVariableName(ErrorPlace place, string section) => InExpression(
         place,
         "has an empty name.",
-        "write the name of a key in the section Vars: ~{var(Domain)} reads Vars:Domain.",
+        $"write the name of a key in the section {section}: ~{{var(Domain)}} reads {section}:Domain.",
         "empty-variable-name");
 
     public static ExpressionException FunctionFailed(ErrorPlace place, string part, string exceptionType) => InExpression(

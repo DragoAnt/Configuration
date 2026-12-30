@@ -2,16 +2,16 @@ using Microsoft.Extensions.Configuration;
 
 namespace DragoAnt.Configuration.Expressions.Presets;
 
-/// <summary>The top section that has all presets, by name.</summary>
-internal static class PresetSection
+/// <summary>The section that has all presets, by name.</summary>
+internal sealed class PresetSection(string path)
 {
-    public const string Name = "Presets";
+    public string Path => path;
 
-    public static bool Contains(string key) =>
-        key.StartsWith(Name, StringComparison.OrdinalIgnoreCase)
-        && (key.Length == Name.Length || key[Name.Length] == ':');
+    public bool Contains(string key) =>
+        key.StartsWith(path, StringComparison.OrdinalIgnoreCase)
+        && (key.Length == path.Length || key[path.Length] == ':');
 
-    public static string KeyOf(string preset, string? key) => key is null ? $"{Name}:{preset}" : $"{Name}:{preset}:{key}";
+    public string KeyOf(string preset, string? key) => key is null ? $"{path}:{preset}" : $"{path}:{preset}:{key}";
 
     public static HashSet<string> Children(IConfigurationProvider provider, string key) =>
         new(provider.GetChildKeys([], key), StringComparer.OrdinalIgnoreCase);

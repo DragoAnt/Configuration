@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using DragoAnt.Configuration.Expressions.Registration;
 
 namespace DragoAnt.Configuration.Expressions.Evaluation;
@@ -8,29 +9,56 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
     private const string InFallback = " in its fallback";
 
     /// <summary>Calls the function and its fallback in code; the time is null when nothing was called.</summary>
-    public Result Call(FunctionEntry function, string[] arguments, bool hasText, out TimeSpan? time)
+    public Result Call(
+        FunctionEntry function,
+        string[] arguments,
+        bool hasText,
+        Func<string, string?> readSetting,
+        out TimeSpan? time)
     {
         time = null;
         if (hasText && replaced.Find(function, arguments) is { } earlier)
             return earlier;
 
         var limit = function.Extension?.CommandTimeout ?? options.CommandTimeout;
-        var result = cache.Get(function, arguments, limit, skipped => Run(function, arguments, limit, skipped), out time);
+        var result = cache.Get(function, arguments, limit, skipped => Run(function, arguments, limit, skipped, readSetting), out time);
         if (hasText && result.IsReplacedByText)
             replaced.Add(function, arguments, result);
         return result;
     }
 
-    private Result Run(FunctionEntry function, string[] arguments, TimeSpan limit, Failure? skipped)
+    private Result Run(
+        FunctionEntry function,
+        string[] arguments,
+        TimeSpan limit,
+        Failure? skipped,
+        Func<string, string?> readSetting)
     {
-        var (value, failure) = skipped is null ? Invoke(function.Invoke, arguments, limit, InFunction) : (null, skipped);
+        var settings = new ConcurrentQueue<string>();
+        return RunWithFallback(function, arguments, limit, skipped, token => new(options.ContentRoot, token, name =>
+        {
+            settings.Enqueue(name);
+            return readSetting(name);
+        })) with { Settings = settings };
+    }
+
+    private static Result RunWithFallback(
+        FunctionEntry function,
+        string[] arguments,
+        TimeSpan limit,
+        Failure? skipped,
+        Func<CancellationToken, ExpressionContext> createContext)
+    {
+        var (value, failure) = skipped is null
+            ? Invoke(function.Invoke, arguments, limit, InFunction, createContext)
+            : (null, skipped);
         if (value is not null || failure is { IsMistake: true })
             return new(value, failure);
 
         var blocksExtension = failure is { IsTimeout: true };
         if (function.Fallback is { } fallback)
         {
-            var (replacement, fallbackFailure) = Invoke(fallback.Invoke, arguments, limit, InFallback);
+            var (replacement, fallbackFailure) = Invoke(fallback.Invoke, arguments, limit, InFallback, createContext);
             if (replacement is not null)
                 return new(replacement, failure) { IsFallback = true, BlocksExtension = blocksExtension };
             failure = fallbackFailure ?? failure;
@@ -43,18 +71,19 @@ internal sealed class FunctionCaller(ExpressionOptions options, ResultCache cach
         };
     }
 
-    private (string? Value, Failure? Failure) Invoke(
+    private static (string? Value, Failure? Failure) Invoke(
         Func<ExpressionContext, IReadOnlyList<string>, string?> invoke,
         string[] arguments,
         TimeSpan limit,
-        string part)
+        string part,
+        Func<CancellationToken, ExpressionContext> createContext)
     {
         var token = CancellationToken.None;
         try
         {
             using var deadline = new Deadline(limit);
             token = deadline.Token;
-            return (invoke(new(options.ContentRoot, token), arguments), null);
+            return (invoke(createContext(token), arguments), null);
         }
         catch (Exception error) when (Unwrap(error) is NoValueException)
         {

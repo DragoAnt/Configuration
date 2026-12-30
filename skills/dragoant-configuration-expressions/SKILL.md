@@ -116,9 +116,9 @@ For exit code 1:
 | a port for each worktree | `~{port(5000)}` | `GitExtension` |
 | the host port of a container | `~{docker(container, port)}` | `DockerExtension` |
 | the namespace or context of kubectl | `~{kube(namespace)}`, `~{kube(context)}` | `KubernetesExtension` |
-| the same text in several settings: put it into `Vars` | `~{var(Domain)}` reads `Vars:Domain` | nothing, it is built in |
+| the same text in several settings: put it into `ConfigurationExpressions:Vars` | `~{var(Domain)}` reads `ConfigurationExpressions:Vars:Domain` | nothing, it is built in |
 | the value of another key | `~{config(Section:Key)}` | nothing, it is built in |
-| the name of the chosen preset | `~{preset}` | `o.UsePresets("Preset")` |
+| the name of the chosen preset | `~{preset}` | `o.UsePresets()` |
 | anything else | your own name | `o.AddFunc("name", ctx => ...)` |
 
 For a secret, take the store that the team already uses. Ask when you do not know it. Do not choose one yourself.
@@ -141,19 +141,29 @@ Up to 8 formats run from left to right, after `??`: `~{ticket | lower | conn}`. 
 
 ## Several environments, one word
 
-`o.UsePresets("Preset")` lays the section `Presets:<name>` over the other values. The key `Preset`, for example a variable in the launch profile, has the name:
+`o.UsePresets()` lays the section `ConfigurationExpressions:Presets:<name>` over the other values. The key `ConfigurationExpressions:Preset` has the name, for example the variable `ConfigurationExpressions__Preset` in the launch profile. `o.UsePresets(key)` takes the name from another key.
 
 ```jsonc
 {
-  "Vars": { "Suffix": ".dev.contoso.example" },
-  "Orders": "https://orders~{config(Vars:Suffix)}",
-  "Presets": {
-    "stage": { "Vars": { "Suffix": ".stage.contoso.example" } }
+  "Orders": "https://orders~{var(Suffix)}",
+  "ConfigurationExpressions": {
+    "Vars": { "Suffix": ".dev.contoso.example" },
+    "Presets": {
+      "stage": {
+        "ConfigurationExpressions": { "Vars": { "Suffix": ".stage.contoso.example" } }
+      }
+    }
   }
 }
 ```
 
+A preset has keys from the root, so a variable in it needs the full section, as above.
+
 A value of a preset has the place of its source: in one file the preset wins, and a plain value in a later source wins over it. To change one value on one machine, write it into the same preset in `secrets.json`. A preset needs a list that is as long as the one below it.
+
+## The section of the package
+
+Everything that the package reads for itself is in the section `ConfigurationExpressions`: `Vars`, `Presets`, `Preset` and `GitBranch`. Search the code for `SectionName` before you write one of these keys: `o.SectionName = "ContosoExpressions"` in the application, or `SectionName` in an extension of the company, gives the section another name. Do not change the name without being asked, because all keys move.
 
 ## Rules that matter
 

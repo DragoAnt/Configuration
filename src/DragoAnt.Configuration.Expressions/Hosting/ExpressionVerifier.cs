@@ -91,14 +91,14 @@ internal sealed class ExpressionVerifier
         if (preset is null)
             return;
 
-        var key = PresetSection.KeyOf(preset.Name, null);
+        var key = _expressions.Presets.KeyOf(preset.Name, null);
         foreach (var provider in _laterFromLast.Where(provider => PresetSection.Children(provider, key).Count > 0))
             _errors.Add(Errors.LaterPreset(key, new RawValue(null, provider).Source));
     }
 
     private void CheckValues()
     {
-        foreach (var key in _root.GetChildren().Where(section => !PresetSection.Contains(section.Key)).SelectMany(KeysOf))
+        foreach (var key in _root.GetChildren().SelectMany(KeysOf))
         {
             try
             {
@@ -167,6 +167,6 @@ internal sealed class ExpressionVerifier
     }
 
     // AsEnumerable reads each value on its way, so it would stop at the first error.
-    private static IEnumerable<string> KeysOf(IConfigurationSection section) =>
-        section.GetChildren().SelectMany(KeysOf).Prepend(section.Path);
+    private IEnumerable<string> KeysOf(IConfigurationSection section) =>
+        _expressions.Presets.Contains(section.Path) ? [] : section.GetChildren().SelectMany(KeysOf).Prepend(section.Path);
 }

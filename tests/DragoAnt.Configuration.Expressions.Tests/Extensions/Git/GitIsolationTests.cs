@@ -27,11 +27,7 @@ public sealed class GitIsolationTests : IDisposable
     }
 
     [Fact]
-    public void Variables_of_the_developer_are_removed()
-    {
-        Environment.GetEnvironmentVariables().Keys.Cast<string>()
-            .Where(name => name.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase))
+    public void Variables_of_the_developer_are_removed() =>
+        Environment.GetEnvironmentVariables().Keys.Cast<string>().Where(GitIsolation.IsOfDeveloper)
             .Should().BeEquivalentTo("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "GIT_CEILING_DIRECTORIES");
-        Environment.GetEnvironmentVariable("DA_EXPRESSIONS_GIT_BRANCH").Should().BeNull();
-    }
 }

@@ -22,10 +22,12 @@ internal sealed record ChosenPreset(string Name, IReadOnlyList<PresetProblem> Pr
 }
 
 /// <summary>Finds the chosen preset for each read; only its check is kept, until a source changes.</summary>
-internal sealed class PresetChooser(SourceValues plain, TemplateEvaluator evaluator)
+internal sealed class PresetChooser(ExpressionOptions options, SourceValues plain, TemplateEvaluator evaluator)
 {
     private Checked? _last;
     private int _version;
+
+    private PresetSection Section => options.Section.Presets;
 
     public void Forget() => Interlocked.Increment(ref _version);
 
@@ -49,7 +51,7 @@ internal sealed class PresetChooser(SourceValues plain, TemplateEvaluator evalua
 
         foreach (var key in values.ReadKeys)
         {
-            var presetValueKey = PresetSection.KeyOf(preset.Name, key);
+            var presetValueKey = Section.KeyOf(preset.Name, key);
             if (providers.FirstOrDefault(provider => provider.TryGet(presetValueKey, out _)) is { } changing)
                 throw Errors.PresetReadsItself(presetKey, new RawValue(null, changing, preset.Name).Source);
         }
@@ -64,7 +66,8 @@ internal sealed class PresetChooser(SourceValues plain, TemplateEvaluator evalua
     private ChosenPreset? Find(string name, IConfigurationProvider[] providers)
     {
         var version = Volatile.Read(ref _version);
-        if (Volatile.Read(ref _last) is { } last && last.IsFor(name, version, providers))
+        var section = Section;
+        if (Volatile.Read(ref _last) is { } last && last.IsFor(section, name, version, providers))
             return last.Preset;
 
         // The tokens come before the values, so a change during the check is seen by the next read.
@@ -73,23 +76,29 @@ internal sealed class PresetChooser(SourceValues plain, TemplateEvaluator evalua
         if (declared is null)
             return null;
 
-        var preset = new ChosenPreset(declared, PresetRules.FindProblems(declared, providers));
-        Volatile.Write(ref _last, new(preset, version, providers, tokens));
+        var preset = new ChosenPreset(declared, PresetRules.FindProblems(section, declared, providers));
+        Volatile.Write(ref _last, new(section, preset, version, providers, tokens));
         return preset;
     }
 
-    private static IReadOnlyList<string> NamesIn(IEnumerable<IConfigurationProvider> providers) =>
+    private IReadOnlyList<string> NamesIn(IEnumerable<IConfigurationProvider> providers) =>
     [
         .. providers
-            .SelectMany(provider => PresetSection.Children(provider, PresetSection.Name))
+            .SelectMany(provider => PresetSection.Children(provider, Section.Path))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Order(ConfigurationKeyComparer.Instance),
     ];
 
-    private sealed record Checked(ChosenPreset Preset, int Version, IConfigurationProvider[] Providers, IChangeToken[] Tokens)
+    private sealed record Checked(
+        PresetSection Section,
+        ChosenPreset Preset,
+        int Version,
+        IConfigurationProvider[] Providers,
+        IChangeToken[] Tokens)
     {
-        public bool IsFor(string name, int version, IConfigurationProvider[] providers) =>
-            Version == version
+        public bool IsFor(PresetSection section, string name, int version, IConfigurationProvider[] providers) =>
+            Section == section
+            && Version == version
             && string.Equals(Preset.Name, name, StringComparison.OrdinalIgnoreCase)
             && Providers.SequenceEqual(providers)
             && !Tokens.Any(token => token.HasChanged);
@@ -99,6 +108,8 @@ internal sealed class PresetChooser(SourceValues plain, TemplateEvaluator evalua
     private sealed class ChoiceValues(SourceValues plain, string presetKey, RawValue raw) : IRawValues
     {
         public List<string> ReadKeys { get; } = [presetKey];
+
+        public bool RemembersReads => true;
 
         public string? Preset => throw Errors.PresetReadsItself(presetKey, raw.Source);
 

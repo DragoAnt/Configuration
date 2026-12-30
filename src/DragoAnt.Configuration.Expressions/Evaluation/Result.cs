@@ -14,6 +14,9 @@ internal sealed record Result(string? Value, Failure? Failure = null)
 {
     public bool IsFallback { get; init; }
 
+    /// <summary>The settings of the package that the call has read.</summary>
+    public IReadOnlyCollection<string> Settings { get; init; } = [];
+
     public bool AllowsTextAfterFailure { get; init; }
 
     public bool BlocksExtension { get; init; }

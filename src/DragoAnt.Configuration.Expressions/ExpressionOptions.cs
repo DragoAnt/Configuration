@@ -1,5 +1,4 @@
 using DragoAnt.Configuration.Expressions.Parsing;
-using DragoAnt.Configuration.Expressions.Presets;
 using DragoAnt.Configuration.Expressions.Registration;
 using Microsoft.Extensions.Logging;
 
@@ -15,6 +14,9 @@ namespace DragoAnt.Configuration.Expressions;
 public sealed class ExpressionOptions
 {
     private string? _schema;
+    private string? _sectionName;
+    private string? _presetKey;
+    private bool _usesPresets;
     private volatile bool _isApplying;
 
     /// <summary>Makes options that have only the standard formats; <c>AddConfigurationExpressions</c> does it for you.</summary>
@@ -96,12 +98,28 @@ public sealed class ExpressionOptions
     /// <example><code>o.MustBeLast = true;</code></example>
     public bool MustBeLast { get; set; }
 
+    /// <summary>The section with everything that the package reads: <c>ConfigurationExpressions</c> by default.</summary>
+    /// <remarks>
+    /// It has the variables, the presets, the choice of a preset and the branch. A name with <c>:</c> is a section inside of another one.
+    /// A name that is set here wins over the name of an extension. An empty name, or a name with an empty part, throws:
+    /// <see href="https://dragoant.github.io/Configuration/syntax/#the-section-of-the-package"/>
+    /// </remarks>
+    /// <example><code>o.SectionName = "ContosoExpressions";</code></example>
+    public string SectionName
+    {
+        get => SectionChoice.NameOf(_sectionName, Registry);
+        set => _sectionName = SectionChoice.Check(value);
+    }
+
     // The callback of a second call can read the configuration, and this call is the one that makes the order right.
     internal bool ChecksOrder => MustBeLast && !_isApplying;
 
     internal bool ExpandsEverywhere { get; private set; }
 
-    internal string? PresetKey { get; private set; }
+    internal string? PresetKey => _usesPresets ? _presetKey ?? Section.Preset : null;
+
+    /// <summary>The section that counts since the last call that added expressions.</summary>
+    internal PackageSection Section { get; private set; } = new(PackageSection.DefaultName);
 
     internal FunctionRegistry Registry { get; } = new();
 
@@ -117,19 +135,33 @@ public sealed class ExpressionOptions
         return this;
     }
 
-    /// <summary>Lays one section of <c>Presets</c> over the other values; the value of <paramref name="key"/> is its name.</summary>
+    /// <summary>Lays one preset over the other values; the key <c>Preset</c> in the section of the package has its name.</summary>
+    /// <remarks>
+    /// By default this is the key <c>ConfigurationExpressions:Preset</c>, and it follows <see cref="SectionName"/>.
+    /// Without a value for the key no preset counts, and a name that no preset has is an error. Of two calls the last one counts:
+    /// <see href="https://dragoant.github.io/Configuration/presets/#who-wins"/>
+    /// </remarks>
+    /// <example><code>o.UsePresets();</code></example>
+    public ExpressionOptions UsePresets()
+    {
+        (_usesPresets, _presetKey) = (true, null);
+        return this;
+    }
+
+    /// <summary>Lays one preset over the other values; the value of <paramref name="key"/> is its name.</summary>
     /// <remarks>
     /// Without a value for the key no preset counts, and a name that no preset has is an error. Of two calls the last one counts.
-    /// An empty key, or a key inside of <c>Presets</c>, throws: <see href="https://dragoant.github.io/Configuration/presets/#who-wins"/>
+    /// An empty key, or a key inside of the section with the presets, throws:
+    /// <see href="https://dragoant.github.io/Configuration/presets/#another-key"/>
     /// </remarks>
-    /// <example><code>o.UsePresets("Preset");</code></example>
+    /// <example><code>o.UsePresets("Contoso:Stage");</code></example>
     public ExpressionOptions UsePresets(string key)
     {
         ArgumentNullException.ThrowIfNull(key);
-        if (key.Length == 0 || PresetSection.Contains(key))
-            throw Errors.BadPresetKey(key);
+        if (key.Length == 0)
+            throw Errors.BadPresetKey(key, new PackageSection(SectionName).Presets.Path);
 
-        PresetKey = key;
+        (_usesPresets, _presetKey) = (true, key);
         return this;
     }
 
@@ -355,7 +387,8 @@ public sealed class ExpressionOptions
     internal void Apply(Action<ExpressionOptions> configure)
     {
         var (contentRoot, commandTimeout, expandsEverywhere) = (ContentRoot, CommandTimeout, ExpandsEverywhere);
-        var (loggerFactory, presetKey) = (LoggerFactory, PresetKey);
+        var (loggerFactory, sectionName) = (LoggerFactory, _sectionName);
+        var (usesPresets, presetKey) = (_usesPresets, _presetKey);
         var (textFormats, escapeFormats, mustBeLast) = (TextFormats, EscapeFormats, MustBeLast);
         string[] localEnvironments = [.. LocalEnvironments];
         var extensions = Registry.Extensions
@@ -364,12 +397,19 @@ public sealed class ExpressionOptions
         _isApplying = true;
         try
         {
-            Registry.Scope(_ => configure(this));
+            PackageSection? section = null;
+            Registry.Scope(_ =>
+            {
+                configure(this);
+                section = SectionChoice.Choose(_sectionName, Registry, _presetKey);
+            });
+            Section = section!;
         }
         catch
         {
             (ContentRoot, CommandTimeout, ExpandsEverywhere) = (contentRoot, commandTimeout, expandsEverywhere);
-            (LoggerFactory, PresetKey) = (loggerFactory, presetKey);
+            (LoggerFactory, _sectionName) = (loggerFactory, sectionName);
+            (_usesPresets, _presetKey) = (usesPresets, presetKey);
             (TextFormats, EscapeFormats, MustBeLast) = (textFormats, escapeFormats, mustBeLast);
             LocalEnvironments.Clear();
             LocalEnvironments.UnionWith(localEnvironments);

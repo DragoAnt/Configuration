@@ -12,14 +12,9 @@ internal static class Names
     /// <summary>The rule for the name of a function, a schema and a format.</summary>
     public const string Rule = "A name has only the letters a-z, digits and single '-' between them.";
 
-    private const string VarsSection = "Vars";
-
     private static readonly string[] Reserved = [Directive, Config, Var, "arg", Preset];
 
     public static bool ReadsKey(string name) => name is Config or Var;
-
-    /// <summary>The key that config or var reads: var is the short form of config for the section Vars.</summary>
-    public static string KeyOf(string name, string argument) => name == Var ? $"{VarsSection}:{argument}" : argument;
 
     /// <summary>Also true for a character that breaks the rule, so that an error can point to the whole name.</summary>
     public static bool IsWordCharacter(char value) => char.IsAsciiLetterOrDigit(value) || value is '-' or '_';

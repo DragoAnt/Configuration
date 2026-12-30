@@ -44,7 +44,7 @@ public sealed class DeveloperRepositoryTests : IDisposable
                 ["GIT_WORK_TREE"] = Path.GetDirectoryName(gitFolder),
                 ["GIT_INDEX_FILE"] = Path.Combine(gitFolder, "index"),
                 ["GIT_OBJECT_DIRECTORY"] = Path.Combine(gitFolder, "objects"),
-                ["DA_EXPRESSIONS_GIT_BRANCH"] = "wrong",
+                ["ConfigurationExpressions__GitBranch"] = "wrong",
                 ["TMP"] = temp,
                 ["TEMP"] = temp,
                 ["TMPDIR"] = temp,

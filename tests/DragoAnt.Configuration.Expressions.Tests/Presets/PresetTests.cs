@@ -23,7 +23,7 @@ public sealed class ManagerPresetTests() : PresetTests(new ConfigurationManager(
     {
         AddJson("""{"A":"a","B":"b","C":"c"}""");
         AddExpressions();
-        AddJson("""{"B":"b2","Presets":{"stage":{"A":"stage-~{preset}"}}}""");
+        AddJson("""{"B":"b2","ConfigurationExpressions:Presets":{"stage":{"A":"stage-~{preset}"}}}""");
         AddValue("Preset", "stage");
 
         var root = Builder.AddExpressions(ExpressionMode.Expand, _ => { }).Build();
@@ -38,11 +38,13 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
 {
     protected const string Example = """
         {
-          "Vars": { "Suffix": ".dev.contoso.example" },
-          "Orders": "https://orders~{config(Vars:Suffix)}",
-          "Presets": {
-            "stage":   { "Vars": { "Suffix": ".stage.contoso.example" } },
-            "feature": { "Vars": { "Suffix": "-~{stand}.contoso.example" } }
+          "Orders": "https://orders~{var(Suffix)}",
+          "ConfigurationExpressions": {
+            "Vars": { "Suffix": ".dev.contoso.example" },
+            "Presets": {
+              "stage":   { "ConfigurationExpressions": { "Vars": { "Suffix": ".stage.contoso.example" } } },
+              "feature": { "ConfigurationExpressions": { "Vars": { "Suffix": "-~{stand}.contoso.example" } } }
+            }
           }
         }
         """;
@@ -58,7 +60,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
         AddJson(Example);
         var root = BuildWith(preset);
 
-        root["Vars:Suffix"].Should().Be(suffix);
+        root["ConfigurationExpressions:Vars:Suffix"].Should().Be(suffix);
         root["Orders"].Should().Be($"https://orders{suffix}");
         root.VerifyExpressions();
     }
@@ -73,7 +75,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     public void A_preset_has_the_place_of_its_source(string sources, string expected)
     {
         foreach (var source in sources.Split(' '))
-            AddValue(source[0] == 'P' ? "Presets:stage:Key" : "Key", source[2..]);
+            AddValue(source[0] == 'P' ? "ConfigurationExpressions:Presets:stage:Key" : "Key", source[2..]);
         AddValue("Copy", "~{config(Key)}");
 
         var root = BuildWith("stage");
@@ -85,7 +87,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     [Fact]
     public void In_one_source_the_preset_wins()
     {
-        AddJson("""{"Presets":{"stage":{"Key":"preset"}},"Key":"plain"}""");
+        AddJson("""{"ConfigurationExpressions:Presets":{"stage":{"Key":"preset"}},"Key":"plain"}""");
 
         BuildWith("stage")["Key"].Should().Be("preset");
     }
@@ -93,8 +95,8 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     [Fact]
     public void A_later_file_changes_and_adds_presets()
     {
-        AddJson("""{"A":"a","B":"b","Presets":{"stage":{"A":"stage a","B":"stage b"}}}""");
-        AddJson("""{"Presets":{"stage":{"B":"my b"},"mine":{"A":"mine"}}}""");
+        AddJson("""{"A":"a","B":"b","ConfigurationExpressions:Presets":{"stage":{"A":"stage a","B":"stage b"}}}""");
+        AddJson("""{"ConfigurationExpressions:Presets":{"stage":{"B":"my b"},"mine":{"A":"mine"}}}""");
         AddValue("Preset", "stage");
         var root = Build();
 
@@ -112,7 +114,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
         AddJson("""
             {
               "Mail": { "Host": "localhost", "Port": 25 },
-              "Presets": { "stage": { "Mail": { "Host": "mail-~{stand}", "User": "robin" }, "Only": { "A": "1" } } }
+              "ConfigurationExpressions:Presets": { "stage": { "Mail": { "Host": "mail-~{stand}", "User": "robin" }, "Only": { "A": "1" } } }
             }
             """);
         var root = BuildWith("stage");
@@ -120,7 +122,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
         root.GetSection("Mail").GetChildren().Select(child => (child.Key, child.Value))
             .Should().Equal(("Host", "mail-f1"), ("Port", "25"), ("User", "robin"));
         root.GetSection("Mail").Get<MailSettings>().Should().Be(new MailSettings { Host = "mail-f1", Port = 25, User = "robin" });
-        root.GetChildren().Select(child => child.Key).Should().Equal("Mail", "Only", "Preset", "Presets");
+        root.GetChildren().Select(child => child.Key).Should().Equal("ConfigurationExpressions", "Mail", "Only", "Preset");
         root.GetSection("Only").Exists().Should().BeTrue();
         root.GetSection("Only").Get<Dictionary<string, string>>().Should().Equal(new Dictionary<string, string> { ["A"] = "1" });
     }
@@ -128,10 +130,10 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     [Fact]
     public void Without_a_chosen_preset_its_keys_do_not_appear()
     {
-        AddJson("""{"A":"a","Presets":{"stage":{"Only":"x"}}}""");
+        AddJson("""{"A":"a","ConfigurationExpressions:Presets":{"stage":{"Only":"x"}}}""");
         var root = BuildWith("");
 
-        root.GetChildren().Select(child => child.Key).Should().Equal("A", "Preset", "Presets");
+        root.GetChildren().Select(child => child.Key).Should().Equal("A", "ConfigurationExpressions", "Preset");
         root["Only"].Should().BeNull();
     }
 
@@ -140,7 +142,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     [InlineData("\"\"")]
     public void An_empty_value_of_a_preset_replaces_the_value_below(string value)
     {
-        AddJson($$"""{"A":"a","Presets":{"stage":{"A":{{value}} } } }""");
+        AddJson($$"""{"A":"a","ConfigurationExpressions:Presets":{"stage":{"A":{{value}} } } }""");
         var root = BuildWith("stage");
 
         root["A"].Should().BeNullOrEmpty();
@@ -150,19 +152,19 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     [Fact]
     public void A_reload_reads_the_new_choice_and_the_new_preset()
     {
-        Builder.AddJsonFile(WriteJson("""{"Preset":"a","K":"x","Presets":{"a":{"K":"a1"},"b":{"K":"b1"}}}"""));
+        Builder.AddJsonFile(WriteJson("""{"Preset":"a","K":"x","ConfigurationExpressions:Presets":{"a":{"K":"a1"},"b":{"K":"b1"}}}"""));
         var root = Build();
         root["K"].Should().Be("a1");
 
-        WriteJson("""{"Preset":"b","K":"x","Presets":{"a":{"K":"a1"},"b":{"K":"b2"}}}""");
+        WriteJson("""{"Preset":"b","K":"x","ConfigurationExpressions:Presets":{"a":{"K":"a1"},"b":{"K":"b2"}}}""");
         root.Reload();
         root["K"].Should().Be("b2");
 
-        WriteJson("""{"Preset":"b","K":"x","Presets":{"a":{"K":"a1"}}}""");
+        WriteJson("""{"Preset":"b","K":"x","ConfigurationExpressions:Presets":{"a":{"K":"a1"}}}""");
         root.Reload();
         Fail(root, "K").Message.Should().EndWith("#unknown-preset");
 
-        WriteJson("""{"K":"x","Presets":{"a":{"K":"a1"}}}""");
+        WriteJson("""{"K":"x","ConfigurationExpressions:Presets":{"a":{"K":"a1"}}}""");
         root.Reload();
         root["K"].Should().Be("x");
     }
@@ -170,11 +172,11 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     [Fact]
     public void A_preset_that_is_set_in_code_is_known()
     {
-        AddJson("""{"K":"x","Presets":{"a":{"K":"a1"}}}""");
+        AddJson("""{"K":"x","ConfigurationExpressions:Presets":{"a":{"K":"a1"}}}""");
         var root = BuildWith("a");
         root["K"].Should().Be("a1");
 
-        root["Presets:b:K"] = "b1";
+        root["ConfigurationExpressions:Presets:b:K"] = "b1";
         root["Preset"] = "b";
 
         root["K"].Should().Be("b1");
@@ -183,7 +185,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     [Fact]
     public void Other_presets_are_never_replaced_checked_or_run()
     {
-        AddJson("""{"K":"x","Presets":{"stage":{"K":"s"},"broken":{"K":"~{","L":"~{unknown}","M":"~{stand}"}}}""");
+        AddJson("""{"K":"x","ConfigurationExpressions:Presets":{"stage":{"K":"s"},"broken":{"K":"~{","L":"~{unknown}","M":"~{stand}"}}}""");
         var root = BuildWith("stage");
 
         root.VerifyExpressions();
@@ -198,13 +200,13 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     [InlineData("other")]
     public void The_section_of_the_presets_gives_the_raw_text(string preset)
     {
-        AddJson("""{"Presets":{"stage":{"K":"~{stand}~{{x"},"other":{"K":"~{unknown}"}}}""");
+        AddJson("""{"ConfigurationExpressions:Presets":{"stage":{"K":"~{stand}~{{x"},"other":{"K":"~{unknown}"}}}""");
         AddValue("Unused", "x");
         AddValue("Preset", preset);
         var root = Build();
 
-        root["Presets:stage:K"].Should().Be("~{stand}~{{x");
-        root.GetSection("presets").GetSection("other")["K"].Should().Be("~{unknown}");
+        root["ConfigurationExpressions:Presets:stage:K"].Should().Be("~{stand}~{{x");
+        root.GetSection("configurationexpressions:presets").GetSection("other")["K"].Should().Be("~{unknown}");
         Runs.Should().Be(0);
     }
 
@@ -213,7 +215,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     [InlineData("", "none")]
     public void The_function_preset_gives_the_name_as_it_is_declared(string preset, string expected)
     {
-        AddJson("""{"A":"~{preset ?? none}","B":"~{preset() ?? none}","Presets":{"stage":{"C":"in ~{preset}"}}}""");
+        AddJson("""{"A":"~{preset ?? none}","B":"~{preset() ?? none}","ConfigurationExpressions:Presets":{"stage":{"C":"in ~{preset}"}}}""");
         var root = BuildWith(preset);
 
         root["A"].Should().Be(expected);
@@ -224,7 +226,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     [Fact]
     public void The_function_preset_without_a_chosen_one_has_no_value()
     {
-        AddJson("""{"A":"~{preset}","Presets":{"stage":{}}}""");
+        AddJson("""{"A":"~{preset}","ConfigurationExpressions:Presets":{"stage":{}}}""");
 
         Fail(BuildWith(null), "A").Message.Should().StartWith("A: ~{preset} has no value");
     }
@@ -232,7 +234,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     [Fact]
     public void Plain_presets_work_where_expressions_are_not_replaced()
     {
-        AddJson("""{"A":"a","B":"b","Presets":{"stage":{"A":"stage","B":"~{stand}"}}}""");
+        AddJson("""{"A":"a","B":"b","ConfigurationExpressions:Presets":{"stage":{"A":"stage","B":"~{stand}"}}}""");
         var root = BuildWith("stage", ExpressionMode.Verify);
 
         root["A"].Should().Be("stage");
@@ -243,7 +245,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     [Fact]
     public void An_expression_can_choose_the_preset()
     {
-        AddJson("""{"K":"x","Default":"sta","Presets":{"stage":{"K":"s"}}}""");
+        AddJson("""{"K":"x","Default":"sta","ConfigurationExpressions:Presets":{"stage":{"K":"s"}}}""");
         AddValue("Preset", "~{config(Default)}~{echo(ge)}");
         var root = Build();
 
@@ -253,17 +255,30 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
     }
 
     [Fact]
+    public void Without_a_key_the_choice_is_in_the_section_of_the_package()
+    {
+        AddJson(Example);
+        AddValue("ConfigurationExpressions:Preset", "stage");
+        AddValue("Preset", "feature");
+        AddExpressions();
+        var root = Builder.AddExpressions(ExpressionMode.Expand, o => o.UsePresets()).Build();
+
+        root["Orders"].Should().Be("https://orders.stage.contoso.example");
+        root.VerifyExpressions();
+    }
+
+    [Fact]
     public void Without_UsePresets_nothing_changes()
     {
         var source = new TestSource("K", "x");
         Builder.Add(source);
-        AddJson("""{"Preset":"stage","Presets":{"stage":{"K":"s","L":"~{stand}"}}}""");
+        AddJson("""{"Preset":"stage","ConfigurationExpressions:Presets":{"stage":{"K":"s","L":"~{stand}"}}}""");
         var root = Builder.AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => "f1")).Build();
 
         root["K"].Should().Be("x");
         source.Reads.Should().Be(2, "the root and the expressions each ask once");
         root["L"].Should().BeNull();
-        root["Presets:stage:L"].Should().Be("f1");
+        root["ConfigurationExpressions:Presets:stage:L"].Should().Be("f1");
         root["K"] = "~{preset}";
         Fail(root, "K").Message.Should().EndWith("#unknown-function");
     }
@@ -278,7 +293,7 @@ public abstract class PresetTests(IConfigurationBuilder builder) : PresetTestBas
               "X": "base",
               "All": "~{preset} ~{config(X)} ~{config(Y)} ~{config(X)}",
               "Y": "~{config(X)}",
-              "Presets": { "a": { "X": "a" }, "b": { "X": "b" } }
+              "ConfigurationExpressions:Presets": { "a": { "X": "a" }, "b": { "X": "b" } }
             }
             """);
         Builder.Add(choice);

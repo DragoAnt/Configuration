@@ -25,7 +25,7 @@ catch (ExpressionException error)
 ```
 
 - The error starts with the key. **Source** is the configuration source that has the text.
-- The type is `ExpressionException`. `error.Keys` has the keys; it is empty when the registration is wrong. Two mistakes in the arguments of a call have another type: [Bad name](#bad-name) and [Command timeout](#command-timeout).
+- The type is `ExpressionException`. `error.Keys` has the keys; it is empty when the registration is wrong. A few mistakes in the arguments of a call have another type: [Bad name](#bad-name), [Command timeout](#command-timeout), [Section name](#section-name) and [Preset key](#preset-key).
 - On a host, one exception has all mistakes, one in each line.
 - An error cannot be switched off.
 
@@ -101,6 +101,16 @@ A name of a function, a format or a schema breaks this rule, for example with a 
 
 **Or:** leave the setting out and use a [`TicketStyle`](git.md#ticket).
 
+## Section name
+
+`The extensions choose different sections for the package: 'ContosoExpressions' by Contoso, 'RetailExpressions' by Retail.`
+
+Two extensions choose different names for the [section of the package](syntax.md#the-section-of-the-package). Nothing of the call was added.
+
+**Fix:** set `o.SectionName` in the application. It wins over the extensions.
+
+**Or:** when the error says that a name is empty or has an empty part, write a name such as `ContosoExpressions` or `Contoso:Expressions`. The type of this exception is `ArgumentException`.
+
 ## Schema in schema
 
 `WithSchema` is called inside another `WithSchema`.
@@ -167,11 +177,11 @@ A value with an expression, an escape or a prefix directive is in a source that 
 
 **Or:** call `AddConfigurationExpressions` again after the source, or write a plain value there. In a test, use plain values: see [Testing](testing.md).
 
-The same error comes for a value of the chosen [preset](presets.md) in such a source. There, write the key without `Presets` and the name.
+The same error comes for a value of the chosen [preset](presets.md) in such a source. There, write the key without `ConfigurationExpressions:Presets` and the name.
 
 ## Later override
 
-An expression reads a key with `config(...)` or `var(...)`, and a source that was added after the expressions also has a value for this key. The expression would not see that value. This happens with `ConfigurationBuilder` and with `Host.CreateDefaultBuilder`.
+An expression reads a key with `config(...)` or `var(...)`, or `~{branch}` reads `ConfigurationExpressions:GitBranch`, and a source that was added after the expressions also has a value for this key. The expression would not see that value. This happens with `ConfigurationBuilder` and with `Host.CreateDefaultBuilder`.
 
 **Fix:** add the source before the call of `AddConfigurationExpressions`.
 
@@ -181,9 +191,9 @@ The key that chooses the [preset](presets.md) has the same error.
 
 ## Unknown preset
 
-`Preset: there is no preset 'stgae'. Presets: feature, stage.`
+`ConfigurationExpressions:Preset: there is no preset 'stgae'. Presets: feature, stage.`
 
-The key of `UsePresets` has a name that is not in the section `Presets`. Every read is then an error. When an expression gave the name, the name is not shown.
+The key that chooses the preset has a name that is not in the section `ConfigurationExpressions:Presets`. Every read is then an error. When an expression gave the name, the name is not shown.
 
 **Fix:** use one of the names in the error. An empty value chooses no preset.
 
@@ -195,7 +205,7 @@ The value that chooses the preset reads the preset: with `~{preset}`, or with `c
 
 **Fix:** write the plain name of a preset, or read only keys that are not in the preset.
 
-**Or:** when the error comes from the call of `UsePresets`, use a key that is not empty and not inside `Presets`. The type of this exception is `ArgumentException`.
+**Or:** when the error comes from the call of `UsePresets`, use a key that is not empty and not inside `ConfigurationExpressions:Presets`, or no key at all. The type of this exception is `ArgumentException`.
 
 ## Preset list
 
@@ -207,11 +217,11 @@ A preset has a list that is shorter than the list below it, or an empty value (`
 
 ## Preset text
 
-`config(...)` reads a key inside `Presets`, and its value has an expression. There it is only text.
+`config(...)` reads a key inside `ConfigurationExpressions:Presets`, and its value has an expression. There it is only text.
 
-**Fix:** read the key without `Presets` and the name. It has the value of the chosen preset.
+**Fix:** read the key without `ConfigurationExpressions:Presets` and the name. It has the value of the chosen preset.
 
-**Or:** move the common value to a key outside of `Presets`, and read it from both.
+**Or:** move the common value to a key outside of the presets, and read it from both.
 
 ## Computed key
 
@@ -345,13 +355,13 @@ The function has nothing for these arguments. For example, the environment varia
 
 An error for an inner expression names the inner one. Give it its own `??`.
 
-For `config` and `var` the error names the missing key: `~{var(Domain)}` needs `Vars:Domain`. Add this key to a configuration source.
+For `config` and `var` the error names the missing key: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`. Add this key to a configuration source. With another [section name](syntax.md#the-section-of-the-package) the error shows that one.
 
 ## Empty variable name
 
 `~{var('')}` has no name, or an expression inside of `var` gave an empty text. A fallback does not hide this mistake.
 
-**Fix:** write the name of a key in the section `Vars`: `~{var(Domain)}` reads `Vars:Domain`.
+**Fix:** write the name of a key in the section `ConfigurationExpressions:Vars`: `~{var(Domain)}` reads `ConfigurationExpressions:Vars:Domain`.
 
 **Or:** when an expression gives the name, find out why its result is empty. See [Variables](syntax.md#variables).
 

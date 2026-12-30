@@ -25,11 +25,13 @@ Console.WriteLine(configuration["Database"]);
 using DragoAnt.Configuration.Expressions;
 using Microsoft.Extensions.Configuration;
 
-// Only for this example: without the variable the branch comes from the git repository.
-Environment.SetEnvironmentVariable("DA_EXPRESSIONS_GIT_BRANCH", "feature/abc-50");
-
 var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Main", "Server=db;Database=retail-~{stand}")])
+    .AddInMemoryCollection(
+    [
+        new("Main", "Server=db;Database=retail-~{stand}"),
+        // Only for this example: without this key the branch comes from the git repository.
+        new("ConfigurationExpressions:GitBranch", "feature/abc-50"),
+    ])
     .AddExpressions(ExpressionMode.Expand, o => o
         .AddExtension<GitExtension>(git => git
             .AddFunc("stand", ctx => ctx.Branch.Split('/')[^1])))
@@ -129,9 +131,9 @@ using Microsoft.Extensions.Configuration;
 var configuration = new ConfigurationBuilder()
     .AddInMemoryCollection(
     [
-        new("Vars:Domain", "~{stand}.contoso.com"),
+        new("ConfigurationExpressions:Vars:Domain", "~{stand}.contoso.com"),
         new("Api", "https://api.~{var(Domain)}"), // the short form of the next line
-        new("Shop", "https://shop.~{config(Vars:Domain)}"),
+        new("Shop", "https://shop.~{config(ConfigurationExpressions:Vars:Domain)}"),
     ])
     .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", ctx => "abc-50"))
     .Build();

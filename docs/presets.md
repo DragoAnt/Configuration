@@ -5,16 +5,24 @@ Use presets when one application runs against several environments, and one word
 ```jsonc
 // appsettings.json
 {
-  "Vars": { "Suffix": ".dev.contoso.example" },
-  "Orders": "https://orders~{config(Vars:Suffix)}",
-  "Presets": {
-    "stage":   { "Vars": { "Suffix": ".stage.contoso.example" } },
-    "feature": { "Vars": { "Suffix": "-~{branch}.contoso.example" } }
+  "Orders": "https://orders~{var(Suffix)}",
+  "ConfigurationExpressions": {
+    "Vars": { "Suffix": ".dev.contoso.example" },
+    "Presets": {
+      "stage": {
+        "ConfigurationExpressions": { "Vars": { "Suffix": ".stage.contoso.example" } }
+      },
+      "feature": {
+        "ConfigurationExpressions": { "Vars": { "Suffix": "-~{branch}.contoso.example" } }
+      }
+    }
   }
 }
 ```
 
-Give the key that holds the name of the preset. This program prints the address of `stage`:
+**A preset has keys from the root.** So a variable in a preset is written with its full section, `ConfigurationExpressions`, and any other key as usual: `"Orders": "..."`.
+
+The key `ConfigurationExpressions:Preset` has the name of the preset. This program prints the address of `stage`:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
@@ -23,25 +31,26 @@ using Microsoft.Extensions.Configuration;
 var configuration = new ConfigurationBuilder()
     .AddInMemoryCollection(
     [
-        new("Vars:Suffix", ".dev.contoso.example"),
-        new("Orders", "https://orders~{config(Vars:Suffix)}"),
-        new("Presets:stage:Vars:Suffix", ".stage.contoso.example"),
-        new("Preset", "stage"),
+        new("Orders", "https://orders~{var(Suffix)}"),
+        new("ConfigurationExpressions:Vars:Suffix", ".dev.contoso.example"),
+        new("ConfigurationExpressions:Presets:stage:ConfigurationExpressions:Vars:Suffix", ".stage.contoso.example"),
+        new("ConfigurationExpressions:Preset", "stage"),
     ])
-    .AddExpressions(ExpressionMode.Expand, o => o.UsePresets("Preset"))
+    .AddExpressions(ExpressionMode.Expand, o => o.UsePresets())
     .Build();
 
 Console.WriteLine(configuration["Orders"]);
 // https://orders.stage.contoso.example
 ```
 
-On a host, write `builder.AddConfigurationExpressions(o => o.UsePresets("Preset"))`.
+On a host, write `builder.AddConfigurationExpressions(o => o.UsePresets())`.
 
 - No value or an empty value for the key chooses no preset. Upper and lower case do not matter.
 - A key that exists only in the preset appears too, also in a section and in options.
 - An empty value or `null` in a preset replaces the value below it.
 - Presets with plain values work in every environment. An expression in a preset is replaced only in a [local environment](environments.md).
-- The other presets are not checked, and their functions do not run. A read of `Presets:...` gives the raw text.
+- The other presets are not checked, and their functions do not run. A read of `ConfigurationExpressions:Presets:...` gives the raw text.
+- With another [section name](syntax.md#the-section-of-the-package), all these keys are in that section.
 
 ## Who wins
 
@@ -70,14 +79,18 @@ Add every source with presets before the expressions. A later source can have pl
       "commandName": "Project",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "Preset": "stage"
+        "ConfigurationExpressions__Preset": "stage"
       }
     }
   }
 }
 ```
 
-The key can come from every source, for example `--Preset stage` on the command line. An expression works in a local environment: `~{env(CONTOSO_STAGE) ?? stage}`. It must not read the preset, see [Preset key](errors.md#preset-key).
+The key can come from every source, for example `--ConfigurationExpressions:Preset stage` on the command line. An expression works in a local environment: `~{env(CONTOSO_STAGE) ?? stage}`. It must not read the preset, see [Preset key](errors.md#preset-key).
+
+## Another key
+
+`o.UsePresets("Contoso:Stage")` takes the name from another key, for example one that your application already has. The key can be anywhere, but not inside the section with the presets.
 
 ## Change one value on one machine
 
@@ -85,8 +98,12 @@ Write the value into the same preset in `secrets.json`. It counts only when this
 
 ```jsonc
 {
-  "Presets": {
-    "stage": { "Vars": { "Suffix": ".stage-2.contoso.example" } }
+  "ConfigurationExpressions": {
+    "Presets": {
+      "stage": {
+        "ConfigurationExpressions": { "Vars": { "Suffix": ".stage-2.contoso.example" } }
+      }
+    }
   }
 }
 ```
@@ -95,7 +112,7 @@ A new preset in `secrets.json` works too.
 
 ## The name in a value
 
-`~{preset}` is the name of the chosen preset, as it is written in `Presets`. Without a preset it has no value, so give it a fallback:
+`~{preset}` is the name of the chosen preset, as it is written in the section with the presets. Without a preset it has no value, so give it a fallback:
 
 ```jsonc
 {
@@ -110,6 +127,6 @@ A new preset in `secrets.json` works too.
 | the name does not exist | [Unknown preset](errors.md#unknown-preset), with all names |
 | a list over a longer list, or `null` over a section | [Preset list](errors.md#preset-list) |
 | the key that chooses reads the preset | [Preset key](errors.md#preset-key) |
-| `config(...)` reads an expression inside `Presets` | [Preset text](errors.md#preset-text) |
+| `config(...)` reads an expression inside a preset | [Preset text](errors.md#preset-text) |
 
 An error in a value of a preset has the real key, and its source ends with the name: `Source: ... 'appsettings.json' ..., preset 'stage'`.

@@ -30,11 +30,11 @@ The function takes another number of arguments. **Fix:** change them. An argumen
 
 ### no-value
 
-The function ran and there is nothing: a missing variable, file or entry, or no branch. **Fix:** add the value where the function reads it, or write `??` with a fallback. A missing value inside an argument needs its own `??` there. For `config` and `var` the error names the key to add: `~{var(Domain)}` needs `Vars:Domain`.
+The function ran and there is nothing: a missing variable, file or entry, or no branch. **Fix:** add the value where the function reads it, or write `??` with a fallback. A missing value inside an argument needs its own `??` there. For `config` and `var` the error names the key to add: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`.
 
 ### empty-variable-name
 
-`~{var('')}` has no name, or the expression inside of `var` gave an empty text. `??` does not replace it. **Fix:** write the name of a key in the section `Vars`.
+`~{var('')}` has no name, or the expression inside of `var` gave an empty text. `??` does not replace it. **Fix:** write the name of a key in the section `ConfigurationExpressions:Vars`.
 
 ### not-local
 
@@ -90,11 +90,11 @@ A relative path, the git repository or a started command needs the folder of the
 
 ### unknown-preset
 
-The key of `UsePresets` has a name that is not in `Presets`. The error lists the names. **Fix:** use one of them, or leave the value empty for no preset.
+The key that chooses the preset, `ConfigurationExpressions:Preset` or the one in `UsePresets(key)`, has a name that is not in `ConfigurationExpressions:Presets`. The error lists the names. **Fix:** use one of them, or leave the value empty for no preset.
 
 ### preset-key
 
-The value that chooses the preset reads the preset, or the preset changes it. **Fix:** write a plain name. When the call of `UsePresets` throws this, use a key that is not empty and not inside `Presets`.
+The value that chooses the preset reads the preset, or the preset changes it. **Fix:** write a plain name. When the call of `UsePresets` throws this, use a key that is not empty and not inside `ConfigurationExpressions:Presets`, or call it without a key.
 
 ### preset-list
 
@@ -102,17 +102,17 @@ A preset has a list that is shorter than the one below it, or an empty value ove
 
 ### preset-text
 
-`config(...)` reads an expression inside `Presets`, where it is only text. **Fix:** read the key without `Presets` and the name.
+`config(...)` reads an expression inside `ConfigurationExpressions:Presets`, where it is only text. **Fix:** read the key without this section and the name.
 
 ## In the order of the sources
 
 ### later-source
 
-A source that was added after the expressions has a value with an expression. It would not be replaced. **Fix:** add the source before `AddConfigurationExpressions`, or call it again after the source: `builder.AddConfigurationExpressions(_ => { })`. In a test, use a plain value. A value of the chosen preset in such a source has this error too: write the key without `Presets` and the name.
+A source that was added after the expressions has a value with an expression. It would not be replaced. **Fix:** add the source before `AddConfigurationExpressions`, or call it again after the source: `builder.AddConfigurationExpressions(_ => { })`. In a test, use a plain value. A value of the chosen preset in such a source has this error too: write the key without `ConfigurationExpressions:Presets` and the name.
 
 ### later-override
 
-`config(...)` reads a key, and a later source has another value for it. With `ConfigurationBuilder` and `Host.CreateDefaultBuilder` the expression cannot see that value. **Fix:** add the source before the call, or call it again after the source.
+`config(...)`, `var(...)` or `~{branch}` with `ConfigurationExpressions:GitBranch` reads a key, and a later source has another value for it. With `ConfigurationBuilder` and `Host.CreateDefaultBuilder` the expression cannot see that value. **Fix:** add the source before the call, or call it again after the source.
 
 ### source-added-later
 
@@ -173,6 +173,10 @@ A fallback and its function take a different number of arguments. **Fix:** give 
 ### ticket-settings
 
 `TicketPattern` of the Git extension has no group `ticket` or is not a regular expression, or `TicketProjects` has a text that is not the name of a project. **Fix:** write a pattern like `task_(?<ticket>[0-9]+)`, and a project like `ABC`, without `-`.
+
+### section-name
+
+Two extensions choose different names for the section of the package, or a `SectionName` is empty or has an empty part, such as `a::b`. **Fix:** set `o.SectionName` in the application, which wins over the extensions. Ask which name to take, because the settings files must have the same one.
 
 ### extension-not-added
 

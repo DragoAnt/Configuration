@@ -1,20 +1,20 @@
 using System.Text.RegularExpressions;
+using DragoAnt.Configuration.Expressions.Registration;
 
 namespace DragoAnt.Configuration.Expressions;
 
 /// <summary>The branch, the last commit and the worktree of one extension instance, each read once.</summary>
 internal sealed class GitCheckout
 {
-    private const string BranchVariable = "DA_EXPRESSIONS_GIT_BRANCH";
-
     private readonly ReadOnce _branch = new();
     private readonly ReadOnce _worktree = new();
     private readonly ReadOnce _subject = new();
 
-    public string? Branch(ExpressionContext context) => _branch.Get(() =>
-        Environment.GetEnvironmentVariable(BranchVariable) is { Length: > 0 } branch
+    // The setting can call functions, so it is read outside of the lock.
+    public string? Branch(ExpressionContext context) =>
+        context.ReadSetting(PackageSection.GitBranch) is { Length: > 0 } branch
             ? branch
-            : Read(context, root => GitHeadReader.ReadBranch(root, gitFolder => AskGit(context, gitFolder))));
+            : _branch.Get(() => Read(context, root => GitHeadReader.ReadBranch(root, gitFolder => AskGit(context, gitFolder))));
 
     public string? Ticket(ExpressionContext context, TicketFinder tickets)
     {

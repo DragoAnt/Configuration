@@ -28,6 +28,8 @@ internal sealed class EvaluatorHost : IRawValues
 
     public string? Preset => null;
 
+    public bool RemembersReads => false;
+
     public string Evaluate(string text, string key = "Main") => Evaluator.Evaluate(key, new(text, Source), this);
 
     public string EvaluateKey(string key) => Evaluator.Evaluate(key, ReadFinal(key), this);

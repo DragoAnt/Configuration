@@ -56,6 +56,37 @@ You do not need an extension for one function: [`o.AddFunc`](functions.md) is en
 | `CommandTimeout` | the [timeout](functions.md#timeout) of its functions |
 | `FallbackOnFailure` | lets `??` replace a failure |
 | `ShowsResults` | `true` says that no result is a secret, so [the log shows the results](logging.md#results) |
+| `SectionName` | [chooses the section](#choose-the-section) of the package |
+
+## Choose the section
+
+An extension of a company can choose the [section of the package](syntax.md#the-section-of-the-package) for all its applications:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddInMemoryCollection([new("ContosoExpressions:Vars:Domain", "contoso.example"), new("Api", "https://api.~{var(Domain)}")])
+    .AddExpressions(ExpressionMode.Expand, o => o.AddExtension<ContosoExtension>())
+    .Build();
+
+Console.WriteLine(configuration["Api"]);
+// https://api.contoso.example
+
+public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
+{
+    protected override string? SectionName => "ContosoExpressions";
+
+    protected override ExpressionContext CreateContext(ExpressionContext context) => context;
+
+    protected override void AddBuiltInFunctions() => AddFunc("stand", ctx => "abc-50");
+}
+```
+
+- An application that sets `o.SectionName` itself wins, in any order of the lines.
+- Two extensions with different names are an [error](errors.md#section-name) that names both, when the application sets none.
+- A method such as `AddContoso()` that sets `o.SectionName` counts as the application. Use the member of the extension, so that a conflict is found.
 
 ## Add functions to an extension
 

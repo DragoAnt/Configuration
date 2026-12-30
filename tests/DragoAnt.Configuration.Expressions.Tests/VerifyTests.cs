@@ -77,16 +77,22 @@ public sealed class VerifyTests
     }
 
     [Fact]
-    public void Only_the_top_section_of_the_presets_is_left_out()
+    public void Only_the_presets_of_the_package_are_left_out()
     {
         var root = Add(
             new ConfigurationBuilder(),
-            ("Presets:A", "~{none}"),
-            ("PRESETS:B:C", "~{none}"),
-            ("A:Presets", "~{none}"),
-            ("Presets2", "~{none}")).Build();
+            ("ConfigurationExpressions:Presets:A", "~{none}"),
+            ("CONFIGURATIONEXPRESSIONS:PRESETS:B:C", "~{none}"),
+            ("ConfigurationExpressions:Presets2", "~{none}"),
+            ("ConfigurationExpressions:Vars:A", "~{none}"),
+            ("A:ConfigurationExpressions:Presets", "~{none}"),
+            ("Presets:A", "~{none}")).Build();
 
-        Fail(root).Keys.Should().Equal("A:Presets", "Presets2");
+        Fail(root).Keys.Should().Equal(
+            "A:ConfigurationExpressions:Presets",
+            "ConfigurationExpressions:Presets2",
+            "ConfigurationExpressions:Vars:A",
+            "Presets:A");
     }
 
     [Fact]

@@ -27,13 +27,15 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider
         _providers = providers;
         _evaluator = new(options, options.Registry, cache, replaced, log, settings);
         _plain = new(options, this, providers);
-        _presets = new(_plain, _evaluator);
+        _presets = new(options, _plain, _evaluator);
         Log = log;
     }
 
     public ResolutionLog Log { get; }
 
     public string? PresetKey => _options.PresetKey;
+
+    public PresetSection Presets => _options.Section.Presets;
 
     public IReadOnlyCollection<string> ReferencedKeys => _evaluator.ReferencedKeys;
 
@@ -88,7 +90,7 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider
         if (PresetKey is null || IsOutsideOfPresets(parentPath) || ChoosePreset() is not { } preset)
             return base.GetChildKeys(earlierKeys, parentPath);
 
-        var parentInPreset = PresetSection.KeyOf(preset.Name, parentPath);
+        var parentInPreset = Presets.KeyOf(preset.Name, parentPath);
         var added = _plain.ProvidersBefore.SelectMany(provider => PresetSection.Children(provider, parentInPreset));
         return base.GetChildKeys(earlierKeys.Concat(added), parentPath);
     }
@@ -112,7 +114,7 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider
 
     // Of two providers in one chain the last one has seen all presets, and it was asked first.
     private bool IsOutsideOfPresets(string? key) =>
-        (key is not null && PresetSection.Contains(key))
+        (key is not null && Presets.Contains(key))
         || _providers().SkipWhile(provider => provider != this).Skip(1).Any(provider => provider is ExpressionConfigurationProvider);
 
     private static bool NeedsReplacing(RawValue raw) => raw.Text is { } text && TemplateParser.NeedsParsing(text);

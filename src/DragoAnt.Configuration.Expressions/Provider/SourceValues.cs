@@ -14,6 +14,10 @@ internal sealed class SourceValues(
 {
     public string? Preset => preset?.Name;
 
+    public bool RemembersReads => false;
+
+    private PresetSection Presets => options.Section.Presets;
+
     // After a second call of AddExpressions the chain can have two of our providers: a result must not be read as raw text.
     public IEnumerable<IConfigurationProvider> ProvidersBefore =>
         providers().TakeWhile(provider => provider != owner).Where(IsSource);
@@ -25,7 +29,7 @@ internal sealed class SourceValues(
 
     public RawValue ReadBefore(string key)
     {
-        var presetKey = preset is null || PresetSection.Contains(key) ? null : PresetSection.KeyOf(preset.Name, key);
+        var presetKey = preset is null || Presets.Contains(key) ? null : Presets.KeyOf(preset.Name, key);
         if (presetKey is not null)
             preset!.ThrowProblemOf(key);
 
@@ -44,7 +48,7 @@ internal sealed class SourceValues(
     {
         var raw = ReadAfter(key) ?? ReadBefore(key);
         if (options.PresetKey is not null
-            && PresetSection.Contains(key)
+            && Presets.Contains(key)
             && raw.Text is { } text
             && TemplateParser.NeedsParsing(text))
         {

@@ -84,7 +84,7 @@ Console.WriteLine(Read("~{ticket(main) ?? dev}"));
 
 - Build a new configuration for each test: a result is kept as long as the configuration lives. Two configurations share nothing.
 - Test no value and the failure too. Catch `ExpressionException` and compare `Keys` or a part of `Message`.
-- For a function that uses the branch, do not set `DA_EXPRESSIONS_GIT_BRANCH` in tests that run in parallel: it belongs to the whole process. Put the logic into a method that takes the branch as text, and test that method.
+- For a function that uses the branch, add the key `ConfigurationExpressions:GitBranch` to the values of the test. It needs no repository, and each test can have its own branch, also in parallel. Do not use the environment variable for this: it belongs to the whole process.
 
 ## Check the settings files
 

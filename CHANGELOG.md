@@ -8,6 +8,7 @@
 
 - A name of a function, a format or a schema has only the letters `a` to `z`, digits and single `-` between them. Capital letters and `_` were allowed in beta 1. Now they are an error that suggests a correct name, such as `short-name` for `short_name`. Change the name in the code and in the values.
 - A chain of `config(...)` can have 32 expressions inside of each other. Before, the limit was 100 keys, and deeply nested expressions could end the application with a stack overflow.
+- The branch for a container or for CI is now the key `ConfigurationExpressions:GitBranch`, as an environment variable `ConfigurationExpressions__GitBranch`. The own variable of beta 1 is not read any more. Without a host, add the environment variables as a source before the expressions.
 
 New and fixed:
 
@@ -23,10 +24,11 @@ New and fixed:
 - Arguments that are too long for the system have their own error text.
 - The error for a content root that is not an absolute path links to its section.
 - The error for a later value of a computed key names an expression that is in the value of the shown key.
-- `~{var(Domain)}` reads the key `Vars:Domain`, so a value is written once and used in many settings.
+- Everything that the package reads for itself is in one section, `ConfigurationExpressions`. `o.SectionName` gives it another name, and an extension can choose the name for its applications.
+- `~{var(Domain)}` reads the key `ConfigurationExpressions:Vars:Domain`, so a value is written once and used in many settings.
 - `~{ticket}` in the Git extension gives the id of the task in the branch, and the formats `lower` and `upper` change its letters. Your own function `ticket` next to `GitExtension` is now a name conflict: rename or remove it.
 - An expression can have up to 8 formats, such as `~{ticket | lower | conn}`, and the new formats are `slug`, `base64`, `unbase64` and `trim`. Your own format with the name of one of these six new formats is now a name conflict: rename it, or set `o.TextFormats = false`.
-- `UsePresets("Preset")` lays one named section of `Presets` over the other values, and `~{preset}` gives its name.
+- `UsePresets()` lays one named section of `ConfigurationExpressions:Presets` over the other values, and `~{preset}` gives its name. The key `ConfigurationExpressions:Preset` chooses it, or another key with `UsePresets(key)`.
 
 ## 0.1.0-beta.1
 

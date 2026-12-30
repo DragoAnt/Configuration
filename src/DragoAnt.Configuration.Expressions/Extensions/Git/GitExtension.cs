@@ -79,7 +79,7 @@ public sealed class GitExtension : ExpressionExtension<GitContext>
     {
         /// <summary>Gives the current branch: <c>~{branch}</c>.</summary>
         /// <remarks>
-        /// It has no value on a detached <c>HEAD</c> and without a repository. The variable <c>DA_EXPRESSIONS_GIT_BRANCH</c> wins:
+        /// It has no value on a detached <c>HEAD</c> and without a repository. The key <c>ConfigurationExpressions:GitBranch</c> wins:
         /// <see href="https://dragoant.github.io/Configuration/git/#branch"/>,
         /// special characters: <see href="https://dragoant.github.io/Configuration/formats/#the-formats"/>
         /// </remarks>

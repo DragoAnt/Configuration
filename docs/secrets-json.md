@@ -54,9 +54,15 @@ The file is here. Create it, when it does not exist:
   "Payments": {
     "Url": "http://localhost:5080/payments"
   },
-  "Queue": "orders-~{branch ?? main}"
+  "Queue": "orders-~{branch ?? main}",
+  // one variable of the project, changed for this machine
+  "ConfigurationExpressions": {
+    "Vars": { "Server": "localhost" }
+  }
 }
 ```
+
+`ConfigurationExpressions` is the [section of the package](syntax.md#the-section-of-the-package). A [variable](syntax.md#variables) or a value of a [preset](presets.md#change-one-value-on-one-machine) that you change here counts only on this machine.
 
 **4. Add the extensions** in `Program.cs`. `CreateBuilder` has already added `secrets.json`, so the expressions come after it:
 
@@ -92,6 +98,7 @@ It shows each key, but never a value, a part of a value or its length:
 ConnectionStrings:Main: expression
 Payments:Url: plain
 Queue: expression
+ConfigurationExpressions:Vars:Server: plain
 Smtp:Password: secret?
 ```
 

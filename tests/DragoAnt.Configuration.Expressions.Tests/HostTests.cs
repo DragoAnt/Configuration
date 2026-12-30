@@ -299,8 +299,8 @@ public abstract class HostTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("Presets")]
-    [InlineData("presets")]
+    [InlineData("ConfigurationExpressions:Presets")]
+    [InlineData("configurationexpressions:presets")]
     public async Task The_section_of_the_presets_is_not_checked(string section)
     {
         Create("Development", $$"""{"{{section}}:Contoso:Db":"~{var(X)}","Db":"~{stand}"}""");
@@ -315,7 +315,7 @@ public abstract class HostTests : IAsyncDisposable
     [Fact]
     public async Task A_plain_preset_works_in_production()
     {
-        Create("Production", """{"Preset":"stage","Db":"x","Presets":{"stage":{"Db":"s"},"other":{"Db":"~{stand}"}}}""");
+        Create("Production", """{"Preset":"stage","Db":"x","ConfigurationExpressions:Presets":{"stage":{"Db":"s"},"other":{"Db":"~{stand}"}}}""");
         AddStand(o => o.UsePresets("Preset"));
 
         (await Start())["Db"].Should().Be("s");
@@ -329,7 +329,7 @@ public abstract class HostTests : IAsyncDisposable
         Environment.SetEnvironmentVariable(key, "stage");
         try
         {
-            Create("Development", """{"Db":"x","Presets":{"stage":{"Db":"s-~{stand}"}}}""");
+            Create("Development", """{"Db":"x","ConfigurationExpressions:Presets":{"stage":{"Db":"s-~{stand}"}}}""");
             AddStand(o => o.UsePresets(key));
 
             (await Start())["Db"].Should().Be($"s-{Result}");
@@ -343,7 +343,7 @@ public abstract class HostTests : IAsyncDisposable
     [Fact]
     public async Task An_unknown_preset_stops_the_start()
     {
-        Create("Development", """{"Preset":"stgae","Db":"~{stand}","Presets":{"stage":{},"other":{}}}""");
+        Create("Development", """{"Preset":"stgae","Db":"~{stand}","ConfigurationExpressions:Presets":{"stage":{},"other":{}}}""");
         AddStand(o => o.UsePresets("Preset"));
 
         var error = await FailStart();

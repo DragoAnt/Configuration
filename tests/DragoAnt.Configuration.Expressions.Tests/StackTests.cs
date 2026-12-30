@@ -32,7 +32,7 @@ public sealed class StackTests
     {
         IConfigurationRoot? root = null;
         root = new ConfigurationBuilder()
-            .AddInMemoryCollection([new("Preset", "a"), new("Presets:a:X", "1"), new($"K{keys}", "end")])
+            .AddInMemoryCollection([new("Preset", "a"), new("ConfigurationExpressions:Presets:a:X", "1"), new($"K{keys}", "end")])
             .AddInMemoryCollection(Enumerable.Range(1, keys - 1).Select(index => new KeyValuePair<string, string?>(
                 $"K{index}",
                 text.Replace("#", (index + 1).ToString(CultureInfo.InvariantCulture)))))

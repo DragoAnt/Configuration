@@ -43,7 +43,19 @@ public abstract class ExpressionExtension
     /// <example><code>protected override bool ShowsResults => true;</code></example>
     protected virtual bool ShowsResults => false;
 
+    /// <summary>The section of the package in every application that adds this extension; null by default, so the extension does not choose.</summary>
+    /// <remarks>
+    /// A name that the application sets in <see cref="ExpressionOptions.SectionName"/> wins. Without one, two extensions with different
+    /// names are an error: <see href="https://dragoant.github.io/Configuration/extensions/#choose-the-section"/>
+    /// </remarks>
+    /// <example><code>protected override string? SectionName => "ContosoExpressions";</code></example>
+    protected virtual string? SectionName => null;
+
     internal bool HasPublicResults => ShowsResults;
+
+    internal string? ChosenSection => SectionName;
+
+    internal string Owner => _owner;
 
     private ExpressionOptions Options => _options ?? throw Errors.ExtensionNotAdded(GetType().Name);
 

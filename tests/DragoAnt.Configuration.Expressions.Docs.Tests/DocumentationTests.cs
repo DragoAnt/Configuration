@@ -29,6 +29,13 @@ public sealed class DocumentationTests(SnippetRunner runner)
         ShouldBeEmpty(Repository.Pages.SelectMany(SettingsCheck.FindProblems));
 
     [Fact]
+    public void Every_setting_of_the_package_is_shown_in_its_section() =>
+        ShouldBeEmpty(Repository.Pages.SelectMany(SectionCheck.FindProblems)
+            .Concat(Repository.Sources.Where(file => file.Path != OwnSettingsTests.KeyBuilder)
+                .SelectMany(file => SectionCheck.FindProblems(file.Path, file.Text)))
+            .Concat(SectionCheck.FindProblems("CHANGELOG.md", Repository.Read("CHANGELOG.md"))));
+
+    [Fact]
     public void Every_relative_link_has_its_file_and_heading() => ShouldBeEmpty(Repository.Pages
         .SelectMany(page => RelativeLinks.FindProblems(Repository.Root, page, Repository.IsReadAlone(page))));
 
