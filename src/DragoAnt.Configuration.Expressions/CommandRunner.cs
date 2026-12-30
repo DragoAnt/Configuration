@@ -15,7 +15,7 @@ internal static class CommandRunner
                 fileName,
                 Environment.GetEnvironmentVariable("PATH"),
                 Environment.GetEnvironmentVariable("PATHEXT"))
-            ?? throw Errors.CommandNotFound(context.Key, fileName);
+            ?? throw Errors.CommandNotFound(fileName);
 
         var start = new ProcessStartInfo(file)
         {

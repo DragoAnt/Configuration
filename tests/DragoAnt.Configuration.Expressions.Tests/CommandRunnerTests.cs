@@ -56,8 +56,8 @@ public sealed class CommandRunnerTests : IDisposable
         var run = () => Context().RunCommand(name);
 
         var error = run.Should().Throw<ExpressionException>().Which;
-        error.Keys.Should().Equal("A:B");
-        error.Message.Should().StartWith("A:B: ").And.Contain($"'{name}'").And.Contain("Fix: ").And.Contain("Docs: ");
+        error.Keys.Should().BeEmpty();
+        error.Message.Should().Contain($"'{name}'").And.Contain("Fix: ").And.Contain("Docs: ");
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class CommandRunnerTests : IDisposable
         var cancellation = TestContext.Current.CancellationToken;
         var file = Path.Combine(_temp.Path, "id.txt");
         using var source = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        var context = new ExpressionContext("A:B", null, source.Token);
+        var context = new ExpressionContext(null,source.Token);
 
         var run = Task.Run(() => context.RunCommand(Probe.File, mode, file), cancellation);
         var id = await ReadProcessId(file, cancellation);
@@ -97,7 +97,7 @@ public sealed class CommandRunnerTests : IDisposable
     public void A_cancelled_token_starts_nothing()
     {
         var file = Path.Combine(_temp.Path, "id.txt");
-        var context = new ExpressionContext("A:B", null, new CancellationToken(canceled: true));
+        var context = new ExpressionContext(null,new CancellationToken(canceled: true));
 
         var run = () => context.RunCommand(Probe.File, "sleep", file);
 
@@ -105,7 +105,7 @@ public sealed class CommandRunnerTests : IDisposable
         File.Exists(file).Should().BeFalse();
     }
 
-    private static ExpressionContext Context(string? root = null) => new("A:B", root, TestContext.Current.CancellationToken);
+    private static ExpressionContext Context(string? root = null) => new(root,TestContext.Current.CancellationToken);
 
     private static async Task<int> ReadProcessId(string file, CancellationToken cancellation)
     {

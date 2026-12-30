@@ -2,7 +2,7 @@ namespace DragoAnt.Configuration.Expressions.Tests;
 
 internal sealed class ContosoContext(ExpressionContext context) : ExpressionContext(context)
 {
-    public string Team => $"team of {Key}";
+    public string Team => $"team of {ContentRoot}";
 }
 
 internal sealed class ContosoExtension : ExpressionExtension<ContosoContext>

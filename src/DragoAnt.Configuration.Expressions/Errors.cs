@@ -44,12 +44,17 @@ internal static class Errors
         "add functions in AddBuiltInFunctions or in the callback of AddExtension.",
         "extension-not-added"));
 
-    public static ExpressionException ContentRootNotSet(string key) => InContext(key, new(
+    public static ExpressionException SourceAddedLater(string type) => new(Text(
+        $"A source of the type {type} was put before the expressions after the call of AddExpressions.",
+        "add the source before this call, or call AddExpressions again after it.",
+        "source-added-later"));
+
+    public static ExpressionException ContentRootNotSet()=> InContext(new(
         "the content root is not set.",
         "set o.ContentRoot to the folder of the project, or add the expressions on the host builder.",
         "content-root"));
 
-    public static ExpressionException CommandNotFound(string key, string command) => InContext(key, new(
+    public static ExpressionException CommandNotFound(string command) => InContext(new(
         $"the command '{command}' is not found.",
         "install it and add its folder to PATH, or use its absolute path; a .cmd or .bat file is not started.",
         "command-not-found"));
@@ -141,8 +146,8 @@ internal static class Errors
         "do not read this key inside the function.",
         "reads-itself");
 
-    private static ExpressionException InContext(string key, ErrorDetail detail) =>
-        new(Text($"{key}: {detail.Problem}", detail.Fix, detail.Anchor), key) { Detail = detail };
+    private static ExpressionException InContext(ErrorDetail detail) =>
+        new(Text($"The function failed: {detail.Problem}", detail.Fix, detail.Anchor)) { Detail = detail };
 
     private static ExpressionException InExpression(ErrorPlace place, string problem, string fix, string anchor) =>
         InValue(place.Key, place.Source, $"{place.Expression} {problem}", fix, anchor);

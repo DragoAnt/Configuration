@@ -13,6 +13,6 @@ public sealed class ExpressionException : InvalidOperationException
     /// <example><code>foreach (var key in error.Keys) Console.Error.WriteLine(key);</code></example>
     public IReadOnlyList<string> Keys { get; }
 
-    // Set when the context of a function made the error: the same failure is shown again for other keys.
+    // Set when the context of a function made the error: it does not know the key, so the evaluator adds it.
     internal ErrorDetail? Detail { get; init; }
 }

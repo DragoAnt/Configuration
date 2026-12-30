@@ -14,7 +14,7 @@ internal sealed class EvaluatorHost : IRawValues
 
     public Dictionary<string, string> Values { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public TemplateEvaluator Evaluator => _evaluator ??= new(Options, Options.Registry, new(), this, Settings);
+    public TemplateEvaluator Evaluator => _evaluator ??= new(Options, Options.Registry, new(), this, () => Settings);
 
     public string Evaluate(string text, string key = "Main") => Evaluator.Evaluate(key, new(text, Source));
 

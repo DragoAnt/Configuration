@@ -95,7 +95,7 @@ public sealed class ResultCacheTests
     [Fact]
     public void A_function_that_reads_its_own_key_is_an_error()
     {
-        _host.Options.AddFunc("own", ctx => _host.EvaluateKey(ctx.Key));
+        _host.Options.AddFunc("own", _ => _host.EvaluateKey("A"));
         _host.Values["A"] = "~{own}";
 
         for (var i = 0; i < 2; i++)
@@ -147,6 +147,19 @@ public sealed class ResultCacheTests
         _host.Fail("~{next}", "B").Message.Should().StartWith("B: ~{next} ").And.Contain("took longer than 1 s");
         _runs.Should().Be(0);
         _host.Evaluate("~{before}~{free}").Should().Be("12");
+    }
+
+    [Fact]
+    public void A_cancellation_that_is_not_the_time_limit_is_a_failure_of_the_function()
+    {
+        _host.Options.AddExtension<ContosoExtension>(x => x
+            .AddFunc("stopped", _ => throw new OperationCanceledException("hunter2"))
+            .AddFunc("next", _ => "1"));
+
+        _host.Fail("~{stopped}").Message.Should()
+            .StartWith("Main: ~{stopped} failed with OperationCanceledException.").And.NotContain("hunter2");
+
+        _host.Evaluate("~{next}").Should().Be("1");
     }
 
     [Fact]

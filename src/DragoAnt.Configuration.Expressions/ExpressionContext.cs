@@ -1,13 +1,12 @@
 namespace DragoAnt.Configuration.Expressions;
 
-/// <summary>What a function knows about the value it is replacing.</summary>
+/// <summary>What a function can use while it runs.</summary>
 /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#context"/></remarks>
-/// <example><code>o.AddFunc("stand", ctx => ctx.Key.StartsWith("Db:") ? "abc-50" : null);</code></example>
+/// <example><code>o.AddFunc("stand", ctx => ctx.RunCommand("contoso", "stand"));</code></example>
 public class ExpressionContext
 {
-    internal ExpressionContext(string key, string? contentRoot, CancellationToken cancellationToken)
+    internal ExpressionContext(string? contentRoot, CancellationToken cancellationToken)
     {
-        Key = key;
         ContentRoot = contentRoot;
         CancellationToken = cancellationToken;
     }
@@ -16,14 +15,9 @@ public class ExpressionContext
     /// <remarks><see href="https://dragoant.github.io/Configuration/extensions/#context"/></remarks>
     /// <example><code>public sealed class ContosoContext(ExpressionContext context) : ExpressionContext(context);</code></example>
     protected ExpressionContext(ExpressionContext context)
-        : this(context.Key, context.ContentRoot, context.CancellationToken)
+        : this(context.ContentRoot, context.CancellationToken)
     {
     }
-
-    /// <summary>The configuration key of the value.</summary>
-    /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#context"/></remarks>
-    /// <example><code>o.AddFunc("key", ctx => ctx.Key);</code></example>
-    public string Key { get; }
 
     /// <summary>The folder of the application, when it is known.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/environments/#content-root"/></remarks>
@@ -39,7 +33,7 @@ public class ExpressionContext
     /// <remarks><see href="https://dragoant.github.io/Configuration/environments/#content-root"/></remarks>
     /// <example><code>var path = Path.Combine(ctx.RequireContentRoot(), "contoso.txt");</code></example>
     public string RequireContentRoot() =>
-        string.IsNullOrEmpty(ContentRoot) ? throw Errors.ContentRootNotSet(Key) : ContentRoot;
+        string.IsNullOrEmpty(ContentRoot) ? throw Errors.ContentRootNotSet() : ContentRoot;
 
     /// <summary>Ends the function without a value, so the fallback is used.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#no-value"/></remarks>

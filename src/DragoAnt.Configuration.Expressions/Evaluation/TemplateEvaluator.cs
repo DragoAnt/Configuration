@@ -12,7 +12,7 @@ internal sealed class TemplateEvaluator(
     FunctionRegistry registry,
     ResultCache cache,
     IRawValues values,
-    EvaluationSettings settings)
+    Func<EvaluationSettings> settings)
 {
     // A function can read another configuration on the same thread, so each key has its evaluator.
     [ThreadStatic]
@@ -31,9 +31,10 @@ internal sealed class TemplateEvaluator(
         if (parsed.Template is not { } template)
             throw Errors.Syntax(key, raw.Source, parsed.Error!);
 
-        var origin = new Origin(key, raw.Source, parsed.Prefix);
-        if (settings.Mode == ExpressionMode.Verify && template.Parts.OfType<ExpressionPart>().FirstOrDefault() is { } first)
-            throw Errors.NotLocal(PlaceOf(first, origin), settings.EnvironmentName, options.LocalEnvironments);
+        var origin = new Origin(key, raw, parsed.Prefix);
+        var (mode, environmentName) = settings();
+        if (mode == ExpressionMode.Verify && template.Parts.OfType<ExpressionPart>().FirstOrDefault() is { } first)
+            throw Errors.NotLocal(PlaceOf(first, origin), environmentName, options.LocalEnvironments);
 
         var reading = _reading ??= [];
         reading.Add((this, key));
@@ -95,20 +96,22 @@ internal sealed class TemplateEvaluator(
 
     private string? Call(FunctionEntry function, string[] arguments, ExpressionPart part, Origin origin)
     {
-        var result = cache.Get(function.Name, arguments, () => Run(function, arguments, origin.Key));
+        var result = cache.Get(function.Name, arguments, () => Run(function, arguments));
         return result.Error is null ? result.Value : throw result.Error(PlaceOf(part, origin));
     }
 
-    private Result Run(FunctionEntry function, string[] arguments, string key)
+    private Result Run(FunctionEntry function, string[] arguments)
     {
         if (cache.TryGetTimeout(function.ExtensionKey, out var earlier))
             return new(null, place => Errors.SkippedAfterTimeout(place, earlier));
 
         var limit = options.CommandTimeout;
+        var token = CancellationToken.None;
         try
         {
             using var timeout = new CancellationTokenSource(limit);
-            return new(function.Invoke(new(key, options.ContentRoot, timeout.Token), arguments));
+            token = timeout.Token;
+            return new(function.Invoke(new(options.ContentRoot, token), arguments));
         }
         catch (NoValueException)
         {
@@ -120,7 +123,7 @@ internal sealed class TemplateEvaluator(
                 ? Errors.FailedInContext(place, detail)
                 : new(error.Message, error.Keys));
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             cache.AddTimeout(function.ExtensionKey, limit);
             return new(null, place => Errors.TookTooLong(place, limit));
@@ -155,5 +158,8 @@ internal sealed class TemplateEvaluator(
         && (part.Format is null || registry.TryGetFormat(part.Format, out _))
         && part.Arguments.SelectMany(argument => argument.Value.Parts).OfType<ExpressionPart>().All(IsKnown);
 
-    private readonly record struct Origin(string Key, string Source, char Prefix);
+    private readonly record struct Origin(string Key, RawValue Raw, char Prefix)
+    {
+        public string Source => Raw.Source;
+    }
 }

@@ -89,11 +89,11 @@ public sealed class ExtensionTests
             .AddFunc("three", (ctx, first, second, third) => $"{first}{second}{third}")
             .AddFuncAny("any", (ctx, all) => $"{ctx.Team}: {string.Join('+', all)}"));
 
-        Call(options, "zero").Should().Be("team of A:B");
-        Call(options, "one", "1").Should().Be("team of A:B: 1");
+        Call(options, "zero").Should().Be("team of root");
+        Call(options, "one", "1").Should().Be("team of root: 1");
         Call(options, "two", "1", "2").Should().Be("12");
         Call(options, "three", "1", "2", "3").Should().Be("123");
-        Call(options, "any", "1", "2", "3", "4").Should().Be("team of A:B: 1+2+3+4");
+        Call(options, "any", "1", "2", "3", "4").Should().Be("team of root: 1+2+3+4");
         ArgumentCounts(options).Should().Equal(0, 1, 2, 3, null);
     }
 
@@ -101,14 +101,14 @@ public sealed class ExtensionTests
     public void Functions_of_the_options_get_the_context_and_arguments()
     {
         var options = new ExpressionOptions()
-            .AddFunc("zero", ctx => ctx.Key)
-            .AddFunc("one", (ctx, first) => $"{ctx.Key} {first}")
+            .AddFunc("zero", ctx => ctx.ContentRoot)
+            .AddFunc("one", (ctx, first) => $"{ctx.ContentRoot} {first}")
             .AddFunc("two", (ctx, first, second) => $"{first}{second}")
             .AddFunc("three", (ctx, first, second, third) => $"{first}{second}{third}")
             .AddFuncAny("any", (ctx, all) => string.Join('+', all));
 
-        Call(options, "zero").Should().Be("A:B");
-        Call(options, "one", "1").Should().Be("A:B 1");
+        Call(options, "zero").Should().Be("root");
+        Call(options, "one", "1").Should().Be("root 1");
         Call(options, "two", "1", "2").Should().Be("12");
         Call(options, "three", "1", "2", "3").Should().Be("123");
         Call(options, "any").Should().Be("");
@@ -191,23 +191,28 @@ public sealed class ExtensionTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    public void A_missing_content_root_is_an_error_with_the_key_and_the_fix(string? root)
+    public void A_missing_content_root_is_an_error_with_the_fix(string? root)
     {
-        var require = () => new ExpressionContext("A:B", root, TestContext.Current.CancellationToken).RequireContentRoot();
+        var require = () => new ExpressionContext(root, TestContext.Current.CancellationToken).RequireContentRoot();
 
         var error = require.Should().Throw<ExpressionException>().Which;
-        error.Keys.Should().Equal("A:B");
-        error.Message.Should().StartWith("A:B: ").And.Contain("Fix: ").And
+        error.Keys.Should().BeEmpty();
+        error.Message.Should().Contain("the content root is not set").And.Contain("Fix: ").And
             .EndWith("Docs: https://dragoant.github.io/Configuration/errors/#content-root");
     }
 
     [Fact]
     public void The_context_has_the_content_root()
     {
-        var context = new ExpressionContext("A:B", "root", TestContext.Current.CancellationToken);
+        var context = new ExpressionContext("root",TestContext.Current.CancellationToken);
 
         context.RequireContentRoot().Should().Be("root");
     }
+
+    [Fact]
+    public void The_context_does_not_tell_the_key() =>
+        typeof(ExpressionContext).GetProperties().Select(property => property.Name)
+            .Should().BeEquivalentTo("ContentRoot", "CancellationToken");
 
     [Fact]
     public void No_value_is_an_exception_of_its_own_type() =>
@@ -226,7 +231,7 @@ public sealed class ExtensionTests
         options.ExpandEverywhere().ExpandsEverywhere.Should().BeTrue();
     }
 
-    private static ExpressionContext Context() => new("A:B", null, TestContext.Current.CancellationToken);
+    private static ExpressionContext Context() => new("root",TestContext.Current.CancellationToken);
 
     private static string? Call(ExpressionOptions options, string name, params string[] arguments)
     {

@@ -165,6 +165,23 @@ public sealed class ExpressionOptions
         return this;
     }
 
+    internal void Apply(Action<ExpressionOptions> configure)
+    {
+        var (contentRoot, commandTimeout, expandsEverywhere) = (ContentRoot, CommandTimeout, ExpandsEverywhere);
+        string[] localEnvironments = [.. LocalEnvironments];
+        try
+        {
+            Registry.Scope(_ => configure(this));
+        }
+        catch
+        {
+            (ContentRoot, CommandTimeout, ExpandsEverywhere) = (contentRoot, commandTimeout, expandsEverywhere);
+            LocalEnvironments.Clear();
+            LocalEnvironments.UnionWith(localEnvironments);
+            throw;
+        }
+    }
+
     internal void Add(
         string name,
         int? argumentCount,
