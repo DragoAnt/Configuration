@@ -53,6 +53,6 @@ public class ExpressionContext
     {
         ArgumentException.ThrowIfNullOrEmpty(fileName);
         ArgumentNullException.ThrowIfNull(arguments);
-        return CommandRunner.Run(fileName, arguments, CancellationToken);
+        return CommandRunner.Run(this, fileName, arguments);
     }
 }

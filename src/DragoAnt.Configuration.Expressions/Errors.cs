@@ -1,8 +1,17 @@
+using System.Globalization;
+using DragoAnt.Configuration.Expressions.Parsing;
+
 namespace DragoAnt.Configuration.Expressions;
+
+internal sealed record ErrorDetail(string Problem, string Fix, string Anchor);
+
+internal readonly record struct ErrorPlace(string Key, string Source, string Expression);
 
 internal static class Errors
 {
     private const string Page = "https://dragoant.github.io/Configuration/errors/#";
+
+    private const string LiteralFix = "or double the '{' when the text is not an expression.";
 
     public static ExpressionException NameConflicts(IReadOnlyList<string> conflicts) => new(Text(
         $"These names are already used: {string.Join("; ", conflicts)}.",
@@ -35,12 +44,113 @@ internal static class Errors
         "add functions in AddBuiltInFunctions or in the callback of AddExtension.",
         "extension-not-added"));
 
-    public static ExpressionException ContentRootNotSet(string key) => new(
-        Text(
-            $"{key}: the content root is not set.",
-            "set o.ContentRoot to the folder of the project, or add the expressions on the host builder.",
-            "content-root"),
-        key);
+    public static ExpressionException ContentRootNotSet(string key) => InContext(key, new(
+        "the content root is not set.",
+        "set o.ContentRoot to the folder of the project, or add the expressions on the host builder.",
+        "content-root"));
+
+    public static ExpressionException CommandNotFound(string key, string command) => InContext(key, new(
+        $"the command '{command}' is not found.",
+        "install it and add its folder to PATH, or use its absolute path; a .cmd or .bat file is not started.",
+        "command-not-found"));
+
+    public static ExpressionException Syntax(string key, string source, SyntaxError error) => InValue(
+        key,
+        source,
+        $"the expression is wrong at position {error.Position}. {error.Reason}",
+        $"correct it, {LiteralFix}",
+        "syntax");
+
+    public static ExpressionException UnknownFunction(string key, string source, int position) => InValue(
+        key,
+        source,
+        $"the expression at position {position} calls an unknown function.",
+        $"add the function with o.AddFunc or its extension, correct the name, {LiteralFix}",
+        "unknown-function");
+
+    public static ExpressionException UnknownFormat(string key, string source, int position) => InValue(
+        key,
+        source,
+        $"the expression at position {position} has an unknown format.",
+        "use conn, json or url, or add the format with o.AddFormat.",
+        "unknown-format");
+
+    public static ExpressionException Cycle(string key, string source, IEnumerable<string> path) => InValue(
+        key,
+        source,
+        $"cycle: {string.Join(" -> ", path)}.",
+        "give one of these keys a value that does not read the others.",
+        "cycle");
+
+    public static ExpressionException NotLocal(ErrorPlace place, string? environment, IEnumerable<string> local) =>
+        environment is null
+            ? InExpression(
+                place,
+                "is not allowed: the mode is Verify, which replaces nothing.",
+                "use a plain value here, or pass ExpressionMode.Expand.",
+                "not-local")
+            : InExpression(
+                place,
+                $"is not allowed in the environment '{environment}'. Local environments: {string.Join(", ", local)}.",
+                "use a plain value here, set DOTNET_ENVIRONMENT to a local environment, "
+                + $"""call o.LocalEnvironments.Add("{environment}"), or call o.ExpandEverywhere().""",
+                "not-local");
+
+    public static ExpressionException ArgumentCount(ErrorPlace place, int expected, int actual) => InExpression(
+        place,
+        $"has the wrong number of arguments: {actual}. The function takes {expected}.",
+        "change the arguments; quote one that has a comma.",
+        "argument-count");
+
+    public static ExpressionException NoValue(ErrorPlace place) => InExpression(
+        place,
+        "has no value.",
+        "set the value where the function reads it, or add a fallback with ??.",
+        "no-value");
+
+    public static ExpressionException FunctionFailed(ErrorPlace place, string exceptionType) => InExpression(
+        place,
+        $"failed with {exceptionType}.",
+        "debug the function; the message of the exception is not shown, because it can contain a secret.",
+        "function-failed");
+
+    public static ExpressionException FormatFailed(ErrorPlace place, string exceptionType) => InExpression(
+        place,
+        $"failed in its format with {exceptionType}.",
+        "debug the format; the message of the exception is not shown, because it can contain a secret.",
+        "format-failed");
+
+    public static ExpressionException FailedInContext(ErrorPlace place, ErrorDetail detail) =>
+        InExpression(place, $"failed: {detail.Problem}", detail.Fix, detail.Anchor);
+
+    public static ExpressionException TookTooLong(ErrorPlace place, TimeSpan limit) => InExpression(
+        place,
+        $"took longer than {Seconds(limit)} s.",
+        "check what the function waits for, or set a longer o.CommandTimeout.",
+        "timeout");
+
+    public static ExpressionException SkippedAfterTimeout(ErrorPlace place, TimeSpan limit) => InExpression(
+        place,
+        $"was not called: a function of the same extension took longer than {Seconds(limit)} s.",
+        "check what that function waits for, or set a longer o.CommandTimeout.",
+        "timeout");
+
+    public static ExpressionException ReadsItself(ErrorPlace place) => InExpression(
+        place,
+        "reads itself: its function reads a key that needs the same call.",
+        "do not read this key inside the function.",
+        "reads-itself");
+
+    private static ExpressionException InContext(string key, ErrorDetail detail) =>
+        new(Text($"{key}: {detail.Problem}", detail.Fix, detail.Anchor), key) { Detail = detail };
+
+    private static ExpressionException InExpression(ErrorPlace place, string problem, string fix, string anchor) =>
+        InValue(place.Key, place.Source, $"{place.Expression} {problem}", fix, anchor);
+
+    private static ExpressionException InValue(string key, string source, string problem, string fix, string anchor) =>
+        new(Text($"{key}: {problem} Source: {source}.", fix, anchor), key);
+
+    private static string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
 
     private static string Text(string problem, string fix, string anchor) => $"{problem} Fix: {fix} Docs: {Page}{anchor}";
 }

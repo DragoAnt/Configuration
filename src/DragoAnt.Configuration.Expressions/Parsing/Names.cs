@@ -3,8 +3,9 @@ namespace DragoAnt.Configuration.Expressions.Parsing;
 internal static class Names
 {
     public const string Directive = "prefix";
+    public const string Config = "config";
 
-    private static readonly string[] Reserved = [Directive, "config", "var", "arg", "preset"];
+    private static readonly string[] Reserved = [Directive, Config, "var", "arg", "preset"];
 
     public static bool IsWordCharacter(char value) => char.IsAsciiLetterOrDigit(value) || value is '-' or '_';
 

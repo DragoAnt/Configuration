@@ -12,4 +12,7 @@ public sealed class ExpressionException : InvalidOperationException
     /// <remarks><see href="https://dragoant.github.io/Configuration/errors/"/></remarks>
     /// <example><code>foreach (var key in error.Keys) Console.Error.WriteLine(key);</code></example>
     public IReadOnlyList<string> Keys { get; }
+
+    // Set when the context of a function made the error: the same failure is shown again for other keys.
+    internal ErrorDetail? Detail { get; init; }
 }

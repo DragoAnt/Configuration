@@ -1,0 +1,165 @@
+using System.Diagnostics;
+
+namespace DragoAnt.Configuration.Expressions.Tests;
+
+public sealed class ResultCacheTests
+{
+    private readonly EvaluatorHost _host = new();
+    private int _runs;
+
+    [Fact]
+    public void The_same_call_in_two_keys_runs_once()
+    {
+        _host.Options.AddFuncAny("count", (_, _) => $"{++_runs}");
+
+        _host.Evaluate("~{count(a, b)}", "A").Should().Be("1");
+        _host.Evaluate("~{count( 'a' ,b)}", "B").Should().Be("1");
+    }
+
+    [Fact]
+    public void Other_arguments_run_the_function_again()
+    {
+        _host.Options.AddFuncAny("count", (_, _) => $"{++_runs}").AddFuncAny("other", (_, _) => $"{++_runs}");
+
+        string[] calls = ["count", "count('')", "count('','')", "count(a, b)", "count(ab)", "count('a,b')", "count('1:a')", "other"];
+        var results = calls.Select(call => _host.Evaluate($"~{{{call}}}")).ToList();
+
+        results.Should().OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public void Two_configurations_share_nothing()
+    {
+        var other = new EvaluatorHost();
+        _host.Options.AddFunc("count", _ => $"{++_runs}");
+        other.Options.AddFunc("count", _ => $"{++_runs}");
+
+        _host.Evaluate("~{count}").Should().Be("1");
+        other.Evaluate("~{count}").Should().Be("2");
+    }
+
+    [Fact]
+    public void A_failure_is_kept_and_shown_for_each_key()
+    {
+        _host.Options.AddFunc("fail", _ =>
+        {
+            _runs++;
+            throw new InvalidDataException();
+        });
+
+        _host.Fail("~{fail}", "A").Message.Should().StartWith("A: ~{fail} ");
+        _host.Fail("~{fail}", "B").Message.Should().StartWith("B: ~{fail} ");
+        _runs.Should().Be(1);
+    }
+
+    [Fact]
+    public void A_missing_value_is_kept()
+    {
+        _host.Options.AddFunc("none", _ =>
+        {
+            _runs++;
+            return null;
+        });
+
+        _host.Evaluate("~{none ?? a}~{none ?? b}").Should().Be("ab");
+
+        _runs.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Parallel_reads_run_the_function_once()
+    {
+        const int readers = 8;
+        var cancellation = TestContext.Current.CancellationToken;
+        using var start = new Barrier(readers);
+        _host.Options.AddFunc("count", _ =>
+        {
+            Thread.Sleep(100);
+            return $"{Interlocked.Increment(ref _runs)}";
+        });
+        _ = _host.Evaluator;
+
+        var reads = Enumerable.Range(0, readers).Select(index => Task.Factory.StartNew(
+            () =>
+            {
+                start.SignalAndWait(cancellation);
+                return _host.Evaluate("~{count}", $"Key{index}");
+            },
+            cancellation,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default));
+
+        (await Task.WhenAll(reads)).Should().AllBe("1");
+    }
+
+    [Fact]
+    public void A_function_that_reads_its_own_key_is_an_error()
+    {
+        _host.Options.AddFunc("own", ctx => _host.EvaluateKey(ctx.Key));
+        _host.Values["A"] = "~{own}";
+
+        for (var i = 0; i < 2; i++)
+        {
+            var error = _host.FailKey("A");
+            error.Keys.Should().Equal("A");
+            error.Message.Should().StartWith("A: ~{own} reads itself").And.Contain("Fix: ").And.Contain("Docs: ");
+        }
+    }
+
+    [Fact]
+    public void A_function_that_reads_a_key_with_the_same_call_is_an_error()
+    {
+        _host.Options.AddFunc("own", _ => _host.EvaluateKey("A"));
+        _host.Values["A"] = "~{own}";
+
+        _host.Fail("~{own}", "B").Message.Should().Contain("reads itself");
+    }
+
+    [Fact]
+    public void A_function_can_read_another_key()
+    {
+        _host.Options.AddFunc("read", (_, key) => _host.EvaluateKey(key));
+        _host.Values["A"] = "~{read(B)}";
+        _host.Values["B"] = "~{read(C)}";
+        _host.Values["C"] = "1";
+
+        _host.EvaluateKey("A").Should().Be("1");
+    }
+
+    [Fact]
+    public void After_a_timeout_the_extension_is_not_called_again()
+    {
+        using var temp = new TempFolder();
+        _host.Options.CommandTimeout = TimeSpan.FromSeconds(1);
+        _host.Options
+            .AddExtension<ContosoExtension>(x => x
+                .AddFunc("before", _ => "1")
+                .AddFunc("slow", ctx => ctx.RunCommand(Probe.File, "sleep", Path.Combine(temp.Path, "id.txt")))
+                .AddFunc("next", _ => $"{++_runs}"))
+            .AddFunc("free", _ => "2");
+        _host.Evaluate("~{before}").Should().Be("1");
+        var watch = Stopwatch.StartNew();
+
+        _host.Fail("~{slow ?? x}").Message.Should().StartWith("Main: ~{slow ?? ***} took longer than 1 s").And
+            .Contain("test.json").And.Contain("CommandTimeout");
+
+        watch.Elapsed.Should().BeGreaterThan(TimeSpan.FromSeconds(0.9)).And.BeLessThan(TimeSpan.FromSeconds(5));
+        _host.Fail("~{next}", "B").Message.Should().StartWith("B: ~{next} ").And.Contain("took longer than 1 s");
+        _runs.Should().Be(0);
+        _host.Evaluate("~{before}~{free}").Should().Be("12");
+    }
+
+    [Fact]
+    public void The_time_limit_is_shown_without_the_culture()
+    {
+        _host.Options.CommandTimeout = TimeSpan.FromMilliseconds(50);
+        _host.Options.AddFunc("slow", ctx =>
+        {
+            ctx.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
+            ctx.CancellationToken.ThrowIfCancellationRequested();
+            return "";
+        });
+
+        _host.Fail("~{slow}").Message.Should().Contain("took longer than 0.05 s");
+    }
+}

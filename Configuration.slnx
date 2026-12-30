@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="src/DragoAnt.Configuration.Expressions/DragoAnt.Configuration.Expressions.csproj" />
+  <Project Path="tests/CommandProbe/CommandProbe.csproj" />
   <Project Path="tests/DragoAnt.Configuration.Expressions.Tests/DragoAnt.Configuration.Expressions.Tests.csproj" />
 </Solution>
