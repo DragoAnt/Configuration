@@ -5,6 +5,7 @@ namespace DragoAnt.Configuration.Expressions.Tests;
 public sealed class FunctionRegistryTests
 {
     private const string Docs = "Docs: https://dragoant.github.io/Configuration/errors/#";
+    private const string Here = "DragoAnt.Configuration.Expressions.Tests";
 
     [Fact]
     public void All_conflicts_of_one_call_are_in_one_error()
@@ -14,8 +15,8 @@ public sealed class FunctionRegistryTests
         var add = () => options.AddExtension<ContosoExtension>();
 
         add.Should().Throw<ExpressionException>().Which.Message.Should()
-            .Contain("'a' is used by AddFunc and Contoso")
-            .And.Contain("'b' is used by AddFunc and Contoso")
+            .Contain($"'a' is used by AddFunc in {Here} and Contoso")
+            .And.Contain($"'b' is used by AddFunc in {Here} and Contoso")
             .And.NotContain("'c'")
             .And.Contain("WithSchema")
             .And.Contain("Rename")
@@ -61,7 +62,30 @@ public sealed class FunctionRegistryTests
         var add = () => options.WithSchema("x", x => x.AddFunc("a", _ => "1"));
 
         add.Should().Throw<ExpressionException>()
-            .Which.Message.Should().Contain("'x:a' is used by Contoso (schema x) and AddFunc");
+            .Which.Message.Should().Contain($"'x:a' is used by Contoso (schema x) and AddFunc in {Here}");
+    }
+
+    [Fact]
+    public void A_schema_ends_when_its_callback_throws()
+    {
+        var options = new ExpressionOptions();
+        var failed = () => options.WithSchema("x", _ => throw new TimeoutException());
+        failed.Should().Throw<TimeoutException>();
+
+        options.WithSchema("y", y => y.AddFunc("a", _ => "1"));
+
+        Has(options, "y:a").Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_conflict_names_the_assembly_of_each_delegate()
+    {
+        var options = new ExpressionOptions().AddFormat("escape", Uri.EscapeDataString);
+
+        var add = () => options.AddFormat("escape", value => value);
+
+        add.Should().Throw<ExpressionException>().Which.Message.Should()
+            .Contain($"format 'escape' is used by AddFormat in System.Private.Uri and AddFormat in {Here}");
     }
 
     [Fact]
@@ -166,7 +190,7 @@ public sealed class FunctionRegistryTests
         var add = () => new ExpressionOptions().AddFormat(name, value => value);
 
         add.Should().Throw<ExpressionException>().Which.Message.Should()
-            .Contain($"format '{name}' is used by the package and AddFormat")
+            .Contain($"format '{name}' is used by the package and AddFormat in {Here}")
             .And.EndWith(Docs + "name-conflict");
     }
 

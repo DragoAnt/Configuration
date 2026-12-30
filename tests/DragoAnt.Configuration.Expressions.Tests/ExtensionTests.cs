@@ -113,6 +113,11 @@ public sealed class ExtensionTests
         Call(options, "three", "1", "2", "3").Should().Be("123");
         Call(options, "any").Should().Be("");
         ArgumentCounts(options).Should().Equal(0, 1, 2, 3, null);
+        foreach (var name in new[] { "zero", "one", "two", "three", "any" })
+        {
+            options.Registry.TryGet(name, out var entry);
+            entry!.Owner.Should().Be("AddFunc in DragoAnt.Configuration.Expressions.Tests", name);
+        }
     }
 
     [Fact]
@@ -135,6 +140,52 @@ public sealed class ExtensionTests
 
         add.Should().Throw<ExpressionException>().Which.Message.Should()
             .Contain("AddExtension").And.Contain("Fix: ");
+    }
+
+    [Fact]
+    public void An_instance_kept_from_a_schema_cannot_register_later()
+    {
+        ContosoExtension? kept = null;
+        var options = new ExpressionOptions()
+            .WithSchema("x", x => x.AddExtension<ContosoExtension>(e => kept = e));
+
+        var add = () => kept!.AddFunc("d", _ => "D");
+
+        add.Should().Throw<ExpressionException>().Which.Message.Should().EndWith("#extension-not-added");
+        options.Registry.TryGet("d", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void An_instance_kept_from_a_failed_call_cannot_register_later()
+    {
+        var options = new ExpressionOptions();
+        ContosoExtension? kept = null;
+        var failed = () => options.AddExtension<ContosoExtension>(e =>
+        {
+            kept = e;
+            throw new TimeoutException();
+        });
+        failed.Should().Throw<TimeoutException>();
+
+        var add = () => kept!.AddFunc("d", _ => "D");
+
+        add.Should().Throw<ExpressionException>().Which.Message.Should().EndWith("#extension-not-added");
+        options.Registry.TryGet("d", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void An_extension_still_registers_after_it_was_added_inside_its_own_callback()
+    {
+        var options = new ExpressionOptions();
+
+        options.AddExtension<ContosoExtension>(outer =>
+        {
+            options.AddExtension<ContosoExtension>(inner => inner.AddFunc("d", _ => "D"));
+            outer.AddFunc("e", _ => "E");
+        });
+
+        Call(options, "d").Should().Be("D");
+        Call(options, "e").Should().Be("E");
     }
 
     [Theory]

@@ -15,13 +15,26 @@ public abstract class ExpressionExtension
     /// <example><code>protected override void AddBuiltInFunctions() => AddFunc("stand", ctx => "abc-50");</code></example>
     protected internal abstract void AddBuiltInFunctions();
 
-    internal void Attach(ExpressionOptions options, string? schema)
+    internal void Attach(string? schema)
     {
-        _options = options;
         var name = GetType().Name;
         if (name.Length > TypeSuffix.Length && name.EndsWith(TypeSuffix, StringComparison.Ordinal))
             name = name[..^TypeSuffix.Length];
         _owner = schema is null ? name : $"{name} (schema {schema})";
+    }
+
+    internal void Open(ExpressionOptions options, Action register)
+    {
+        var previous = _options;
+        _options = options;
+        try
+        {
+            register();
+        }
+        finally
+        {
+            _options = previous;
+        }
     }
 
     internal void Register(string name, int? argumentCount, Func<ExpressionContext, IReadOnlyList<string>, string?> invoke)
@@ -34,7 +47,16 @@ public abstract class ExpressionExtension
 
 /// <summary>A set of functions that get their own context.</summary>
 /// <remarks><see href="https://dragoant.github.io/Configuration/extensions/#context"/></remarks>
-/// <example><code>public sealed class ContosoExtension : ExpressionExtension&lt;ContosoContext&gt;;</code></example>
+/// <example><code>
+/// public sealed class ContosoContext(ExpressionContext context) : ExpressionContext(context);
+///
+/// public sealed class ContosoExtension : ExpressionExtension&lt;ContosoContext&gt;
+/// {
+///     protected override ContosoContext CreateContext(ExpressionContext context) => new(context);
+///
+///     protected override void AddBuiltInFunctions() => AddFunc("stand", ctx => "abc-50");
+/// }
+/// </code></example>
 public abstract class ExpressionExtension<TContext> : ExpressionExtension
 {
     /// <summary>Makes the context for one call of a function.</summary>

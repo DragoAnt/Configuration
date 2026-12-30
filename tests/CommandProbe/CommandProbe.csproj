@@ -7,7 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Remove="System.Text.Json" />
-  </ItemGroup>
+    <PackageReference Remove="System.Text.Json" />  </ItemGroup>
 
 </Project>

@@ -8,8 +8,6 @@ namespace DragoAnt.Configuration.Expressions;
 /// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
 public sealed class ExpressionOptions
 {
-    private const string DirectOwner = "AddFunc";
-
     private string? _schema;
 
     /// <summary>The host environments where expressions are replaced; case is ignored.</summary>
@@ -46,7 +44,7 @@ public sealed class ExpressionOptions
     public ExpressionOptions AddFunc(string name, Func<ExpressionContext, string?> func)
     {
         ArgumentNullException.ThrowIfNull(func);
-        return AddDirect(name, 0, (context, _) => func(context));
+        return AddDirect(func, name, 0, (context, _) => func(context));
     }
 
     /// <summary>Adds a function with one argument.</summary>
@@ -55,7 +53,7 @@ public sealed class ExpressionOptions
     public ExpressionOptions AddFunc(string name, Func<ExpressionContext, string, string?> func)
     {
         ArgumentNullException.ThrowIfNull(func);
-        return AddDirect(name, 1, (context, arguments) => func(context, arguments[0]));
+        return AddDirect(func, name, 1, (context, arguments) => func(context, arguments[0]));
     }
 
     /// <summary>Adds a function with two arguments.</summary>
@@ -64,7 +62,7 @@ public sealed class ExpressionOptions
     public ExpressionOptions AddFunc(string name, Func<ExpressionContext, string, string, string?> func)
     {
         ArgumentNullException.ThrowIfNull(func);
-        return AddDirect(name, 2, (context, arguments) => func(context, arguments[0], arguments[1]));
+        return AddDirect(func, name, 2, (context, arguments) => func(context, arguments[0], arguments[1]));
     }
 
     /// <summary>Adds a function with three arguments.</summary>
@@ -73,7 +71,7 @@ public sealed class ExpressionOptions
     public ExpressionOptions AddFunc(string name, Func<ExpressionContext, string, string, string, string?> func)
     {
         ArgumentNullException.ThrowIfNull(func);
-        return AddDirect(name, 3, (context, arguments) => func(context, arguments[0], arguments[1], arguments[2]));
+        return AddDirect(func, name, 3, (context, arguments) => func(context, arguments[0], arguments[1], arguments[2]));
     }
 
     /// <summary>Adds a function with any number of arguments.</summary>
@@ -82,7 +80,7 @@ public sealed class ExpressionOptions
     public ExpressionOptions AddFuncAny(string name, Func<ExpressionContext, IReadOnlyList<string>, string?> func)
     {
         ArgumentNullException.ThrowIfNull(func);
-        return AddDirect(name, null, func);
+        return AddDirect(func, name, null, func);
     }
 
     /// <summary>Adds a format that makes a value safe for the text around it.</summary>
@@ -92,7 +90,7 @@ public sealed class ExpressionOptions
     {
         RequireWord(name);
         ArgumentNullException.ThrowIfNull(format);
-        Registry.Scope(_ => Registry.AddFormat(name, format));
+        Registry.Scope(_ => Registry.AddFormat(name, format, Owner(nameof(AddFormat), format)));
         return this;
     }
 
@@ -104,15 +102,19 @@ public sealed class ExpressionOptions
     {
         Registry.Scope(_ =>
         {
-            if (Registry.FindExtension(typeof(T), _schema) is not T extension)
+            var added = Registry.FindExtension(typeof(T), _schema) as T;
+            var extension = added ?? new T();
+            extension.Open(this, () =>
             {
-                extension = new T();
-                extension.Attach(this, _schema);
-                Registry.AddExtension(typeof(T), _schema, extension);
-                extension.AddBuiltInFunctions();
-            }
+                if (added is null)
+                {
+                    extension.Attach(_schema);
+                    Registry.AddExtension(typeof(T), _schema, extension);
+                    extension.AddBuiltInFunctions();
+                }
 
-            configure?.Invoke(extension);
+                configure?.Invoke(extension);
+            });
         });
         return this;
     }
@@ -175,13 +177,17 @@ public sealed class ExpressionOptions
     }
 
     private ExpressionOptions AddDirect(
+        Delegate func,
         string name,
         int? argumentCount,
         Func<ExpressionContext, IReadOnlyList<string>, string?> invoke)
     {
-        Add(name, argumentCount, DirectOwner, new object(), invoke);
+        Add(name, argumentCount, Owner(nameof(AddFunc), func), new object(), invoke);
         return this;
     }
+
+    private static string Owner(string method, Delegate added) =>
+        $"{method} in {added.Method.Module.Assembly.GetName().Name}";
 
     private static void RequireWord(string name)
     {

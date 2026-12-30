@@ -177,6 +177,7 @@ public sealed class TemplateParserTests
     {
         const string alphabet = "~{}()',?|: $ab";
         var cancellation = TestContext.Current.CancellationToken;
+        var parsing = "";
 
         var run = Task.Run(
             () =>
@@ -186,6 +187,7 @@ public sealed class TemplateParserTests
                 {
                     var text = start + new string(random.GetItems<char>(alphabet, random.Next(40)));
 
+                    Volatile.Write(ref parsing, text);
                     var result = TemplateParser.Parse(text);
 
                     if ((result.Template is null) == (result.Error is null) || result.Error?.Position > text.Length)
@@ -194,7 +196,14 @@ public sealed class TemplateParserTests
             },
             cancellation);
 
-        await run.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+        try
+        {
+            await run.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+        }
+        catch (TimeoutException)
+        {
+            Assert.Fail($"The parser hangs on: {Volatile.Read(ref parsing)}");
+        }
     }
 
     private static string Nested(int depth) =>
