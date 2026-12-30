@@ -10,6 +10,15 @@ public abstract class ExpressionExtension
     private ExpressionOptions? _options;
     private string _owner = "";
 
+    /// <summary>The time a function of this extension has; without it the time of the options counts.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#timeout"/></remarks>
+    /// <example><code>o.AddExtension&lt;GitExtension&gt;(git => git.CommandTimeout = TimeSpan.FromMinutes(1));</code></example>
+    public TimeSpan? CommandTimeout
+    {
+        get;
+        set => field = value is { } time ? ExpressionOptions.CheckTimeout(time) : null;
+    }
+
     /// <summary>Adds the functions that the extension always has; it runs once for each instance.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/extensions/"/></remarks>
     /// <example><code>protected override void AddBuiltInFunctions() => AddFunc("stand", ctx => "abc-50");</code></example>

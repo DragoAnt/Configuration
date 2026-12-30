@@ -1,0 +1,288 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace DragoAnt.Configuration.Expressions.Tests;
+
+/// <summary>The behaviour that is the same with every host builder of the framework.</summary>
+public abstract class HostTests : IAsyncDisposable
+{
+    protected const string Result = "hunter2";
+
+    private const string LaterSource = "MemoryConfigurationProvider";
+
+    private readonly TempFolder _temp = new();
+    private readonly List<string?> _contentRoots = [];
+    private IHost? _host;
+
+    protected static string[] Arguments => ["--hostBuilder:reloadConfigOnChange=false"];
+
+    protected int Runs => _contentRoots.Count;
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_host is not null)
+        {
+            await _host.StopAsync(CancellationToken.None);
+            _host.Dispose();
+        }
+
+        _temp.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
+    [Fact]
+    public async Task In_development_values_are_replaced_and_functions_know_the_content_root()
+    {
+        Create("Development", """{"Db":"r-~{stand}","E":"~{{x}"}""");
+        AddStand();
+
+        var configuration = await Start();
+
+        configuration["Db"].Should().Be($"r-{Result}");
+        configuration["E"].Should().Be("~{x}");
+        _contentRoots.Select(root => Path.TrimEndingDirectorySeparator(root!)).Should().Equal(_temp.Path);
+    }
+
+    [Fact]
+    public async Task The_content_root_of_the_user_wins()
+    {
+        Create("Development", """{"Db":"~{stand}"}""");
+        AddStand(o => o.ContentRoot = "contoso");
+        AddExpressions(_ => { });
+
+        await Start();
+
+        _contentRoots.Should().Equal("contoso");
+    }
+
+    [Fact]
+    public async Task In_production_all_expressions_are_in_one_error()
+    {
+        Create("Production", """{"P":"x","B":"~{stand}","A":{"Z":"~{stand}","E":"~{{x"}}""");
+        AddStand();
+
+        var error = await FailStart();
+
+        error.Keys.Should().Equal("A:Z", "B");
+        var lines = error.Message.Split(Environment.NewLine);
+        lines.Should().HaveCount(2).And.AllSatisfy(line => line.Should()
+            .Contain("is not allowed in the environment 'Production'").And
+            .Contain("appsettings.json").And
+            .Contain("Fix: ").And
+            .EndWith("Docs: https://dragoant.github.io/Configuration/errors/#not-local"));
+        lines[0].Should().StartWith("A:Z: ~{stand} ");
+        lines[1].Should().StartWith("B: ~{stand} ");
+        Runs.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task In_production_an_environment_variable_can_replace_an_expression()
+    {
+        var key = $"Contoso{Guid.NewGuid():N}";
+        Environment.SetEnvironmentVariable(key, "plain");
+        try
+        {
+            Create("Production", $$$"""{"{{{key}}}":"~{stand}","E":"~{{x"}""");
+            AddStand();
+
+            var configuration = await Start();
+
+            configuration[key].Should().Be("plain");
+            configuration["E"].Should().Be("~{x", "the package is active");
+            Runs.Should().Be(0);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(key, null);
+        }
+    }
+
+    [Fact]
+    public async Task An_environment_can_be_added_to_the_local_ones()
+    {
+        Create("local", """{"Db":"~{stand}"}""");
+        AddStand(o => o.LocalEnvironments.Add("Local"));
+
+        (await Start())["Db"].Should().Be(Result);
+    }
+
+    [Fact]
+    public async Task Expressions_can_be_replaced_in_every_environment()
+    {
+        Create("Production", """{"Db":"~{stand}"}""");
+        AddStand(o => o.ExpandEverywhere());
+
+        (await Start())["Db"].Should().Be(Result);
+    }
+
+    [Fact]
+    public async Task A_second_call_finds_the_mode_again_and_reads_the_sources_added_before_it()
+    {
+        Create("Production", """{"Db":"~{stand}"}""");
+        AddStand();
+        AddLater("Late", "~{stand}");
+        AddExpressions(o => o.ExpandEverywhere());
+
+        var configuration = await Start();
+
+        configuration["Db"].Should().Be(Result);
+        configuration["Late"].Should().Be(Result);
+        _host!.Services.GetServices<IHostedService>()
+            .Should().ContainSingle(service => service.GetType().Name == "ExpressionStartupCheck");
+    }
+
+    [Fact]
+    public async Task A_hosted_service_registered_before_is_not_started_when_the_check_fails()
+    {
+        var service = new RecordingService();
+        Create("Production", """{"Db":"~{stand}"}""");
+        AddServices(services => services.AddSingleton<IHostedService>(service));
+        AddStand();
+
+        await FailStart();
+
+        service.Calls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_lifecycle_service_registered_before_is_starting_before_the_check()
+    {
+        var before = new RecordingLifecycleService();
+        var after = new RecordingLifecycleService();
+        Create("Production", """{"Db":"~{stand}"}""");
+        AddServices(services => services.AddSingleton<IHostedService>(before));
+        AddStand();
+        AddServices(services => services.AddSingleton<IHostedService>(after));
+
+        await FailStart();
+
+        before.Calls.Should().Equal(nameof(IHostedLifecycleService.StartingAsync));
+        after.Calls.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Development", "~{stand}")]
+    [InlineData("Development", "a ~{{x")]
+    [InlineData("Development", "~{prefix($)}x")]
+    [InlineData("Production", "~{stand}")]
+    [InlineData("Production", "~{{x")]
+    public async Task An_expression_in_a_later_source_is_an_error(string environment, string text)
+    {
+        Create(environment, """{"Db":"x"}""");
+        AddStand();
+        AddLater("Db", text);
+
+        var error = await FailStart();
+
+        error.Keys.Should().Equal("Db");
+        error.Message.Should().StartWith("Db: ").And.Contain($"Source: {LaterSource}").And
+            .Contain("Fix: ").And.EndWith("#later-source").And.NotContain(text);
+        Runs.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_later_plain_value_is_no_error()
+    {
+        Create("Production", """{"Db":"~{stand}","E":"~{{x"}""");
+        AddStand();
+        AddLater("Db", "plain");
+
+        var configuration = await Start();
+
+        configuration["Db"].Should().Be("plain");
+        configuration["E"].Should().Be("~{x", "the package is active");
+        Runs.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("Presets")]
+    [InlineData("presets")]
+    public async Task The_section_of_the_presets_is_not_checked(string section)
+    {
+        Create("Development", $$"""{"{{section}}:Contoso:Db":"~{var(X)}","Db":"~{stand}"}""");
+        AddStand();
+        AddLater($"{section}:Contoso:Late", "~{var(X)}");
+
+        await Start();
+
+        Runs.Should().Be(1, "the other values are checked");
+    }
+
+    [Fact]
+    public async Task An_error_does_not_show_the_results_of_other_expressions()
+    {
+        Create("Development", """{"A":"~{stand}~{none}","B":"~{none(~{stand})}","C":"~{stand}","D":"~{config(~{stand})}","F":"~{fail}"}""");
+        AddStand(o => o.AddFunc("none", _ => null).AddFunc("fail", _ => throw new InvalidDataException(Result)));
+        AddLater("E", "~{stand}");
+
+        var error = await FailStart();
+
+        error.Keys.Should().Equal("A", "B", "D", "E", "F");
+    }
+
+    [Fact]
+    public async Task A_later_source_can_change_a_key_that_config_reads()
+    {
+        Create("Development", """{"Db":"r-~{config(Domain)}","Domain":"a"}""");
+        AddStand();
+        AddLater("Domain", "b");
+
+        await CheckOverrideOfReferencedKey();
+    }
+
+    [Fact]
+    public void The_arguments_are_checked()
+    {
+        Create("Development", "{}");
+
+        var add = () => AddExpressions(null!);
+
+        add.Should().Throw<ArgumentNullException>().WithParameterName("configure");
+        AddToNull().Should().Throw<ArgumentNullException>().WithParameterName("builder");
+    }
+
+    protected abstract void CreateBuilder(string environment, string contentRoot);
+
+    protected abstract void AddServices(Action<IServiceCollection> add);
+
+    protected abstract void AddExpressions(Action<ExpressionOptions> configure);
+
+    protected abstract void AddLater(string key, string value);
+
+    protected abstract IHost Build();
+
+    protected abstract Action AddToNull();
+
+    protected abstract Task CheckOverrideOfReferencedKey();
+
+    private void Create(string environment, string json)
+    {
+        File.WriteAllText(Path.Combine(_temp.Path, "appsettings.json"), json);
+        CreateBuilder(environment, _temp.Path);
+    }
+
+    private void AddStand(Action<ExpressionOptions>? more = null) => AddExpressions(o =>
+    {
+        o.AddFunc("stand", ctx =>
+        {
+            _contentRoots.Add(ctx.ContentRoot);
+            return Result;
+        });
+        more?.Invoke(o);
+    });
+
+    protected async Task<IConfiguration> Start()
+    {
+        _host = Build();
+        await _host.StartAsync(TestContext.Current.CancellationToken);
+        return _host.Services.GetRequiredService<IConfiguration>();
+    }
+
+    protected async Task<ExpressionException> FailStart()
+    {
+        var error = (await FluentActions.Awaiting(Start).Should().ThrowAsync<ExpressionException>()).Which;
+        error.ToString().Should().NotContain(Result);
+        return error;
+    }
+}

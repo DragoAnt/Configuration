@@ -40,6 +40,16 @@ public class ExpressionContext
     /// <example><code>throw ctx.NoValue();</code></example>
     public Exception NoValue() => new NoValueException();
 
+    /// <summary>Ends the function with an error that shows both texts, so they must not contain a secret.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#fail"/></remarks>
+    /// <example><code>throw ctx.Fail("the contoso store is locked.", "unlock it and try again.");</code></example>
+    public Exception Fail(string problem, string fix)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(problem);
+        ArgumentException.ThrowIfNullOrWhiteSpace(fix);
+        return Errors.FailedByAuthor(problem, fix);
+    }
+
     /// <summary>Runs a command and returns its output, or null when the exit code is not 0; a command that is not found is an error, and a .cmd or .bat file is not started.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#commands"/></remarks>
     /// <example><code>var user = ctx.RunCommand("git", "config", "user.name");</code></example>

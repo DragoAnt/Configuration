@@ -187,19 +187,6 @@ public sealed class ResultCacheTests
     }
 
     [Fact]
-    public void A_failure_without_a_time_limit_is_kept()
-    {
-        _host.Options.CommandTimeout = Timeout.InfiniteTimeSpan;
-        _host.Options.AddFunc("once", _ => ++_runs == 1 ? throw new InvalidDataException() : "late");
-        _host.Fail("~{once}");
-
-        _host.Time.Advance(TimeSpan.FromDays(1));
-
-        _host.Fail("~{once}");
-        _runs.Should().Be(1);
-    }
-
-    [Fact]
     public void A_timeout_releases_the_whole_extension_after_the_time()
     {
         var limit = TimeSpan.FromMilliseconds(50);

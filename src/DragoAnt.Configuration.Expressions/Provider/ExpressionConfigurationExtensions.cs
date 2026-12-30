@@ -1,4 +1,6 @@
 using DragoAnt.Configuration.Expressions;
+using DragoAnt.Configuration.Expressions.Evaluation;
+using DragoAnt.Configuration.Expressions.Hosting;
 using DragoAnt.Configuration.Expressions.Provider;
 
 namespace Microsoft.Extensions.Configuration;
@@ -16,14 +18,31 @@ public static class ExpressionConfigurationExtensions
         ExpressionMode mode,
         Action<ExpressionOptions> configure)
     {
-        ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(configure);
+        return AddExpressions(builder, configure, _ => new(mode, null));
+    }
+
+    /// <summary>Reads all values once and throws one error that has every wrong key.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/builder/#verify"/></remarks>
+    /// <example><code>configuration.VerifyExpressions();</code></example>
+    public static void VerifyExpressions(this IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        ExpressionVerifier.Verify(configuration);
+    }
+
+    internal static IConfigurationBuilder AddExpressions(
+        IConfigurationBuilder builder,
+        Action<ExpressionOptions> configure,
+        Func<ExpressionOptions, EvaluationSettings> settings)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
 
         var sources = builder.Sources;
         var added = sources.OfType<ExpressionConfigurationSource>().FirstOrDefault();
         var source = added ?? new ExpressionConfigurationSource();
         source.Options.Apply(configure);
-        source.Settings = new(mode, null);
+        source.Settings = settings(source.Options);
 
         if (builder is not IConfigurationRoot)
             RememberingSource.Wrap(sources);

@@ -29,6 +29,11 @@ internal static class Errors
         "use one or more ASCII letters, digits, '-' or '_'.",
         "bad-name"));
 
+    public static ArgumentOutOfRangeException BadTimeout() => new(null, Text(
+        "CommandTimeout must be more than zero and less than 25 days.",
+        "set a time like TimeSpan.FromSeconds(30).",
+        "command-timeout"));
+
     public static ExpressionException SchemaInSchema(string outer, string inner) => new(Text(
         $"The schema '{inner}' is inside the schema '{outer}'.",
         "call WithSchema outside of the other one.",
@@ -48,6 +53,33 @@ internal static class Errors
         $"A source of the type {type} was put before the expressions after the call of AddExpressions.",
         "add the source before this call, or call AddExpressions again after it.",
         "source-added-later"));
+
+    public static ExpressionException ExpressionsMissing() => new(Text(
+        "This configuration cannot replace expressions: AddExpressions is missing.",
+        "call AddConfigurationExpressions on the host builder or AddExpressions on the configuration builder.",
+        "expressions-missing"));
+
+    public static ExpressionException NotTheRoot() => new(Text(
+        "VerifyExpressions got a part of a configuration.",
+        "call it on the root.",
+        "not-the-root"));
+
+    public static ExpressionException ExpressionInLaterSource(string key, string source) => InValue(
+        key,
+        source,
+        "the value has an expression, but its source is added after the expressions, so it is not replaced.",
+        "add the source before the call of AddConfigurationExpressions, or call it again after the source.",
+        "later-source");
+
+    public static ExpressionException LaterOverride(string key, string source) => InValue(
+        key,
+        source,
+        "an expression reads this key with config(), but a source added after the expressions has another value for it.",
+        "add the source before the call of AddConfigurationExpressions, or call it again after the source.",
+        "later-override");
+
+    public static ExpressionException FailedByAuthor(string problem, string fix) =>
+        InContext(new(problem, fix, "failed-by-author"));
 
     public static ExpressionException ContentRootNotSet()=> InContext(new(
         "the content root is not set.",
@@ -131,13 +163,13 @@ internal static class Errors
     public static ExpressionException TookTooLong(ErrorPlace place, TimeSpan limit) => InExpression(
         place,
         $"took longer than {Seconds(limit)} s.",
-        "check what the function waits for, or set a longer o.CommandTimeout.",
+        "check what the function waits for, or set a longer CommandTimeout on its extension or on the options.",
         "timeout");
 
     public static ExpressionException SkippedAfterTimeout(ErrorPlace place, TimeSpan limit) => InExpression(
         place,
         $"was not called: a function of the same extension took longer than {Seconds(limit)} s.",
-        "check what that function waits for, or set a longer o.CommandTimeout.",
+        "check what that function waits for, or set a longer CommandTimeout on the extension or on the options.",
         "timeout");
 
     public static ExpressionException ReadsItself(ErrorPlace place) => InExpression(

@@ -31,6 +31,8 @@ internal sealed class FunctionRegistry
     private readonly List<(Type, string?)> _stagedExtensions = [];
     private int _depth;
 
+    public IReadOnlyCollection<ExpressionExtension> Extensions => _extensions.Values;
+
     public bool TryGet(string name, [MaybeNullWhen(false)] out FunctionEntry entry) =>
         _functions.TryGetValue(name, out entry);
 

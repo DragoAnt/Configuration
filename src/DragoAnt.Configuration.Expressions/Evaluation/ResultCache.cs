@@ -50,8 +50,7 @@ internal sealed class ResultCache(TimeProvider? time = null)
         return result;
     }
 
-    private bool IsOver(Moment moment) =>
-        moment.Limit != Timeout.InfiniteTimeSpan && _time.GetElapsedTime(moment.Timestamp) >= moment.Limit;
+    private bool IsOver(Moment moment) => _time.GetElapsedTime(moment.Timestamp) >= moment.Limit;
 
     private static string KeyOf(string name, IReadOnlyList<string> arguments)
     {

@@ -23,7 +23,7 @@ public sealed class ExpressionOptions
     /// <summary>The time a function has before its token is cancelled.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#timeout"/></remarks>
     /// <example><code>o.CommandTimeout = TimeSpan.FromMinutes(1);</code></example>
-    public TimeSpan CommandTimeout { get; set; } = TimeSpan.FromSeconds(30);
+    public TimeSpan CommandTimeout { get; set => field = CheckTimeout(value); } = TimeSpan.FromSeconds(30);
 
     internal bool ExpandsEverywhere { get; private set; }
 
@@ -165,10 +165,14 @@ public sealed class ExpressionOptions
         return this;
     }
 
+    internal bool IsLocal(string environmentName) =>
+        ExpandsEverywhere || LocalEnvironments.Contains(environmentName);
+
     internal void Apply(Action<ExpressionOptions> configure)
     {
         var (contentRoot, commandTimeout, expandsEverywhere) = (ContentRoot, CommandTimeout, ExpandsEverywhere);
         string[] localEnvironments = [.. LocalEnvironments];
+        var extensionTimeouts = Registry.Extensions.Select(extension => (extension, extension.CommandTimeout)).ToList();
         try
         {
             Registry.Scope(_ => configure(this));
@@ -178,9 +182,14 @@ public sealed class ExpressionOptions
             (ContentRoot, CommandTimeout, ExpandsEverywhere) = (contentRoot, commandTimeout, expandsEverywhere);
             LocalEnvironments.Clear();
             LocalEnvironments.UnionWith(localEnvironments);
+            foreach (var (extension, timeout) in extensionTimeouts)
+                extension.CommandTimeout = timeout;
             throw;
         }
     }
+
+    internal static TimeSpan CheckTimeout(TimeSpan time) =>
+        time > TimeSpan.Zero && time.TotalMilliseconds <= int.MaxValue ? time : throw Errors.BadTimeout();
 
     internal void Add(
         string name,

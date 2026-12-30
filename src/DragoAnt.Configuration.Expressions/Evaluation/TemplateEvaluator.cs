@@ -114,7 +114,7 @@ internal sealed class TemplateEvaluator(
 
     private string? Call(FunctionEntry function, string[] arguments, ExpressionPart part, Origin origin)
     {
-        var limit = options.CommandTimeout;
+        var limit = (function.ExtensionKey as ExpressionExtension)?.CommandTimeout ?? options.CommandTimeout;
         var result = cache.Get(function, arguments, limit, () => Run(function, arguments, limit));
         return result.Error is null ? result.Value : throw result.Error(PlaceOf(part, origin));
     }
