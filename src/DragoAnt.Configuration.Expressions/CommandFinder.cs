@@ -2,22 +2,25 @@ namespace DragoAnt.Configuration.Expressions;
 
 internal static class CommandFinder
 {
-    private const string DefaultExtensions = ".COM;.EXE";
+    private const string ProgramExtension = ".exe";
 
     private const UnixFileMode AnyExecute = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
 
-    public static string? Find(string name, string? path, string? extensions)
+    public static string? Find(string name, string? path)
     {
         if (Path.IsPathFullyQualified(name))
-            return !IsBatch(name) && File.Exists(name) ? name : null;
-        if (Path.GetFileName(name) != name)
+            return AbsolutePaths(name).FirstOrDefault(file => !IsBatch(file) && File.Exists(file));
+        if (Path.GetFileName(name) != name || IsBatch(name))
             return null;
 
-        var names = FileNames(name, extensions).Where(file => !IsBatch(file)).ToList();
+        var names = FileNames(name);
         return Folders(path)
             .SelectMany(folder => names.Select(file => Path.Combine(folder, file)))
             .FirstOrDefault(CanRun);
     }
+
+    private static string[] AbsolutePaths(string file) =>
+        OperatingSystem.IsWindows() && !Path.HasExtension(file) ? [file, file + ProgramExtension] : [file];
 
     // A relative folder in PATH would mean the current folder, which can belong to somebody else.
     private static IEnumerable<string> Folders(string? path) => (path ?? "")
@@ -25,17 +28,11 @@ internal static class CommandFinder
         .Select(folder => OperatingSystem.IsWindows() ? folder.Trim('"') : folder)
         .Where(Path.IsPathFullyQualified);
 
-    private static IEnumerable<string> FileNames(string name, string? extensions)
-    {
-        if (!OperatingSystem.IsWindows())
-            return [name];
-
-        var known = (string.IsNullOrWhiteSpace(extensions) ? DefaultExtensions : extensions)
-            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return known.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase)
+    // PATHEXT also has scripts, which only a shell can start.
+    private static string[] FileNames(string name) =>
+        !OperatingSystem.IsWindows() || Path.GetExtension(name).ToUpperInvariant() is ".COM" or ".EXE"
             ? [name]
-            : known.Select(extension => name + extension);
-    }
+            : [name + ".com", name + ProgramExtension];
 
     private static bool CanRun(string file) =>
         File.Exists(file) && (OperatingSystem.IsWindows() || (File.GetUnixFileMode(file) & AnyExecute) != 0);

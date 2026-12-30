@@ -79,18 +79,16 @@ public sealed class CommandRunnerTests : IDisposable
         var cancellation = TestContext.Current.CancellationToken;
         var file = Path.Combine(_temp.Path, "id.txt");
         using var source = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        var context = new ExpressionContext(null,source.Token);
+        var context = new ExpressionContext(null, source.Token);
 
         var run = Task.Run(() => context.RunCommand(Probe.File, mode, file), cancellation);
-        var id = await ReadProcessId(file, cancellation);
-        IsRunning(id).Should().BeTrue();
+        var id = await Probe.ReadProcessId(file, cancellation);
+        Probe.IsRunning(id).Should().BeTrue();
         await source.CancelAsync();
 
         var wait = () => run.WaitAsync(TimeSpan.FromSeconds(5), cancellation);
         await wait.Should().ThrowAsync<OperationCanceledException>();
-        for (var i = 0; i < 100 && IsRunning(id); i++)
-            await Task.Delay(50, cancellation);
-        IsRunning(id).Should().BeFalse();
+        await Probe.WaitForEnd(id, cancellation);
     }
 
     [Fact]
@@ -105,38 +103,28 @@ public sealed class CommandRunnerTests : IDisposable
         File.Exists(file).Should().BeFalse();
     }
 
-    private static ExpressionContext Context(string? root = null) => new(root,TestContext.Current.CancellationToken);
-
-    private static async Task<int> ReadProcessId(string file, CancellationToken cancellation)
+    [Fact]
+    public async Task A_child_that_holds_the_output_does_not_stop_the_result()
     {
-        for (var i = 0; i < 600; i++)
-        {
-            try
-            {
-                if (int.TryParse(await File.ReadAllTextAsync(file, cancellation), CultureInfo.InvariantCulture, out var id))
-                    return id;
-            }
-            catch (IOException)
-            {
-                // The command has not written the file yet.
-            }
+        var cancellation = TestContext.Current.CancellationToken;
+        var file = Path.Combine(_temp.Path, "id.txt");
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        source.CancelAfter(TimeSpan.FromSeconds(10));
+        var watch = Stopwatch.StartNew();
 
-            await Task.Delay(50, cancellation);
-        }
-
-        throw new TimeoutException("The command did not start.");
-    }
-
-    private static bool IsRunning(int id)
-    {
         try
         {
-            using var process = Process.GetProcessById(id);
-            return !process.HasExited;
+            var output = new ExpressionContext(null, source.Token).RunCommand(Probe.File, "leave", file);
+
+            output.Should().Be("output");
+            watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(8));
+            Probe.IsRunning(await Probe.ReadProcessId(file, cancellation)).Should().BeTrue();
         }
-        catch (ArgumentException)
+        finally
         {
-            return false;
+            await Probe.Stop(await Probe.ReadProcessId(file, cancellation), cancellation);
         }
     }
+
+    private static ExpressionContext Context(string? root = null) => new(root, TestContext.Current.CancellationToken);
 }

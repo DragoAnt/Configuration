@@ -36,6 +36,8 @@ internal sealed class TemplateEvaluator(
         if (mode == ExpressionMode.Verify && template.Parts.OfType<ExpressionPart>().FirstOrDefault() is { } first)
             throw Errors.NotLocal(PlaceOf(first, origin), environmentName, options.LocalEnvironments);
 
+        Check(template, origin);
+
         var reading = _reading ??= [];
         reading.Add((this, key));
         try
@@ -55,20 +57,36 @@ internal sealed class TemplateEvaluator(
         _ => throw new UnreachableException(),
     }));
 
+    private void Check(Template template, Origin origin)
+    {
+        foreach (var part in template.Parts.OfType<ExpressionPart>())
+        {
+            var function = FindFunction(part);
+            if (function is null && part.Name != Names.Config)
+                throw Errors.UnknownFunction(origin.Key, origin.Source, part.Position);
+            if (part.Format is not null && FindFormat(part) is null)
+                throw Errors.UnknownFormat(origin.Key, origin.Source, part.Position);
+
+            var expected = function is null ? 1 : function.ArgumentCount;
+            if (expected is { } count && count != part.Arguments.Count)
+                throw Errors.ArgumentCount(PlaceOf(part, origin), count, part.Arguments.Count);
+
+            foreach (var argument in part.Arguments)
+                Check(argument.Value, origin);
+            if (part.Fallback is not null)
+                Check(part.Fallback.Value, origin);
+        }
+    }
+
+    private FunctionEntry? FindFunction(ExpressionPart part) =>
+        registry.TryGet(part.Name, out var function) ? function : null;
+
+    private Func<string, string>? FindFormat(ExpressionPart part) =>
+        part.Format is not null && registry.TryGetFormat(part.Format, out var format) ? format : null;
+
     private string Replace(ExpressionPart part, Origin origin)
     {
-        FunctionEntry? function = null;
-        if (part.Name != Names.Config && !registry.TryGet(part.Name, out function))
-            throw Errors.UnknownFunction(origin.Key, origin.Source, part.Position);
-
-        Func<string, string>? format = null;
-        if (part.Format is not null && !registry.TryGetFormat(part.Format, out format))
-            throw Errors.UnknownFormat(origin.Key, origin.Source, part.Position);
-
-        var expected = function is null ? 1 : function.ArgumentCount;
-        if (expected is { } count && count != part.Arguments.Count)
-            throw Errors.ArgumentCount(PlaceOf(part, origin), count, part.Arguments.Count);
-
+        var function = FindFunction(part);
         string[] arguments = [.. part.Arguments.Select(argument => Replace(argument.Value, origin))];
         var value = function is null ? ReadConfig(arguments[0], origin) : Call(function, arguments, part, origin);
         if (value is null)
@@ -78,7 +96,7 @@ internal sealed class TemplateEvaluator(
                 : throw Errors.NoValue(PlaceOf(part, origin));
         }
 
-        return format is null ? value : Format(format, value, part, origin);
+        return FindFormat(part) is { } format ? Format(format, value, part, origin) : value;
     }
 
     private string? ReadConfig(string key, Origin origin)
@@ -96,16 +114,13 @@ internal sealed class TemplateEvaluator(
 
     private string? Call(FunctionEntry function, string[] arguments, ExpressionPart part, Origin origin)
     {
-        var result = cache.Get(function.Name, arguments, () => Run(function, arguments));
+        var limit = options.CommandTimeout;
+        var result = cache.Get(function, arguments, limit, () => Run(function, arguments, limit));
         return result.Error is null ? result.Value : throw result.Error(PlaceOf(part, origin));
     }
 
-    private Result Run(FunctionEntry function, string[] arguments)
+    private Result Run(FunctionEntry function, string[] arguments, TimeSpan limit)
     {
-        if (cache.TryGetTimeout(function.ExtensionKey, out var earlier))
-            return new(null, place => Errors.SkippedAfterTimeout(place, earlier));
-
-        var limit = options.CommandTimeout;
         var token = CancellationToken.None;
         try
         {
@@ -123,10 +138,9 @@ internal sealed class TemplateEvaluator(
                 ? Errors.FailedInContext(place, detail)
                 : new(error.Message, error.Keys));
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (Exception) when (token.IsCancellationRequested)
         {
-            cache.AddTimeout(function.ExtensionKey, limit);
-            return new(null, place => Errors.TookTooLong(place, limit));
+            return new(null, place => Errors.TookTooLong(place, limit), IsTimeout: true);
         }
         catch (Exception error)
         {

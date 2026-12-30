@@ -124,6 +124,24 @@ public sealed class TemplateEvaluatorTests
     }
 
     [Theory]
+    [InlineData("~{stand ?? ~{tikcet}}", "position 11")]
+    [InlineData("~{stand}~{tikcet}", "position 8")]
+    [InlineData("~{stand ?? ~{stand | tikcet}}", "position 11")]
+    [InlineData("~{stand ?? ~{none ?? ~{f(~{tikcet})}}}", "position 25")]
+    [InlineData("~{stand ?? ~{join(a)}}", "takes 2")]
+    [InlineData("~{f(~{stand}) ?? ~{join(tikcet, ~{none(a)})}}", "takes 0")]
+    [InlineData("~{join(~{stand}, ~{tikcet})}", "position 17")]
+    public void A_mistake_anywhere_in_the_value_is_found_before_a_function_runs(string text, string shown)
+    {
+        var runs = 0;
+        _host.Options.AddFunc("stand", _ => $"{++runs}");
+
+        _host.Fail(text).Message.Should().StartWith("Main: ").And.Contain(shown).And.NotContain("tikcet");
+
+        runs.Should().Be(0);
+    }
+
+    [Theory]
     [InlineData("var")]
     [InlineData("arg")]
     [InlineData("preset")]

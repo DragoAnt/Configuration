@@ -40,7 +40,7 @@ public class ExpressionContext
     /// <example><code>throw ctx.NoValue();</code></example>
     public Exception NoValue() => new NoValueException();
 
-    /// <summary>Runs a command and returns its output, or null when it fails.</summary>
+    /// <summary>Runs a command and returns its output, or null when the exit code is not 0; a command that is not found is an error, and a .cmd or .bat file is not started.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/functions/#commands"/></remarks>
     /// <example><code>var user = ctx.RunCommand("git", "config", "user.name");</code></example>
     public string? RunCommand(string fileName, params string[] arguments)

@@ -16,7 +16,7 @@ internal sealed class ExpressionConfigurationSource : IConfigurationSource
     public IConfigurationProvider Build(IConfigurationBuilder builder)
     {
         if (builder is IConfigurationRoot root)
-            return new ExpressionConfigurationProvider(Options, _caches.GetOrCreateValue(root), () => Settings, () => root.Providers);
+            return new ExpressionConfigurationProvider(Options, _caches.GetValue(root, _ => new()), () => Settings, () => root.Providers);
 
         var settings = Settings;
         var earlier = EarlierProviders(builder);

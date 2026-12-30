@@ -31,6 +31,11 @@ switch (args)
             child.WaitForExit();
         return 0;
 
+    case ["leave", var processIdFile]:
+        Console.WriteLine("output");
+        Process.Start(Environment.ProcessPath!, ["sleep", processIdFile]).Dispose();
+        return 0;
+
     default:
         return 64;
 }

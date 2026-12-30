@@ -1,43 +1,57 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
+using DragoAnt.Configuration.Expressions.Registration;
 
 namespace DragoAnt.Configuration.Expressions.Evaluation;
 
-internal sealed record Result(string? Value, Func<ErrorPlace, ExpressionException>? Error = null);
+internal sealed record Result(string? Value, Func<ErrorPlace, ExpressionException>? Error = null, bool IsTimeout = false);
 
-internal sealed class ResultCache
+internal sealed class ResultCache(TimeProvider? time = null)
 {
-    [ThreadStatic]
-    private static List<Lazy<Result>>? _running;
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<object, Moment> _timeouts = new(ReferenceEqualityComparer.Instance);
 
-    private readonly ConcurrentDictionary<string, Lazy<Result>> _results = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<object, TimeSpan> _timeouts = new(ReferenceEqualityComparer.Instance);
-
-    public Result Get(string name, IReadOnlyList<string> arguments, Func<Result> run)
+    public Result Get(FunctionEntry function, IReadOnlyList<string> arguments, TimeSpan limit, Func<Result> run)
     {
-        var result = _results.GetOrAdd(
-            KeyOf(name, arguments),
-            _ => new(run, LazyThreadSafetyMode.ExecutionAndPublication));
+        var entry = _entries.GetOrAdd(KeyOf(function.Name, arguments), _ => new());
+        if (Find(entry) is { } kept)
+            return kept;
 
-        var running = _running ??= [];
-        if (running.Contains(result))
+        // Two functions that read each other on two threads would wait for ever without the limit.
+        if (Monitor.IsEntered(entry) || !Monitor.TryEnter(entry, limit))
             return new(null, Errors.ReadsItself);
 
-        running.Add(result);
         try
         {
-            return result.Value;
+            return Find(entry) ?? Run(entry, function.ExtensionKey, limit, run);
         }
         finally
         {
-            running.RemoveAt(running.Count - 1);
+            Monitor.Exit(entry);
         }
     }
 
-    public void AddTimeout(object extensionKey, TimeSpan limit) => _timeouts.TryAdd(extensionKey, limit);
+    private Result? Find(Entry entry) =>
+        entry.Kept is { } kept && (kept.Result.Error is null || !IsOver(kept.At)) ? kept.Result : null;
 
-    public bool TryGetTimeout(object extensionKey, out TimeSpan limit) => _timeouts.TryGetValue(extensionKey, out limit);
+    private Result Run(Entry entry, object extensionKey, TimeSpan limit, Func<Result> run)
+    {
+        // This answer is not kept: it must end together with the block of the extension.
+        if (_timeouts.TryGetValue(extensionKey, out var timeout) && !IsOver(timeout))
+            return new(null, place => Errors.SkippedAfterTimeout(place, timeout.Limit));
+
+        var result = run();
+        var now = new Moment(_time.GetTimestamp(), limit);
+        if (result.IsTimeout)
+            _timeouts[extensionKey] = now;
+        entry.Kept = new(result, now);
+        return result;
+    }
+
+    private bool IsOver(Moment moment) =>
+        moment.Limit != Timeout.InfiniteTimeSpan && _time.GetElapsedTime(moment.Timestamp) >= moment.Limit;
 
     private static string KeyOf(string name, IReadOnlyList<string> arguments)
     {
@@ -45,5 +59,20 @@ internal sealed class ResultCache
         foreach (var argument in arguments)
             key.Append(CultureInfo.InvariantCulture, $"|{argument.Length}|{argument}");
         return key.ToString();
+    }
+
+    private readonly record struct Moment(long Timestamp, TimeSpan Limit);
+
+    private sealed record KeptResult(Result Result, Moment At);
+
+    private sealed class Entry
+    {
+        private volatile KeptResult? _kept;
+
+        public KeptResult? Kept
+        {
+            get => _kept;
+            set => _kept = value;
+        }
     }
 }

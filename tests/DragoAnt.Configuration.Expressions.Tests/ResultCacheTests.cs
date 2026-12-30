@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 
 namespace DragoAnt.Configuration.Expressions.Tests;
 
@@ -21,7 +22,10 @@ public sealed class ResultCacheTests
     {
         _host.Options.AddFuncAny("count", (_, _) => $"{++_runs}").AddFuncAny("other", (_, _) => $"{++_runs}");
 
-        string[] calls = ["count", "count('')", "count('','')", "count(a, b)", "count(ab)", "count('a,b')", "count('1:a')", "other"];
+        string[] calls =
+        [
+            "count", "count('')", "count('','')", "count(a, b)", "count(ab)", "count('a,b')", "count('a|b')", "count('1:a')", "other",
+        ];
         var results = calls.Select(call => _host.Evaluate($"~{{{call}}}")).ToList();
 
         results.Should().OnlyHaveUniqueItems();
@@ -127,14 +131,127 @@ public sealed class ResultCacheTests
     }
 
     [Fact]
-    public void After_a_timeout_the_extension_is_not_called_again()
+    public async Task Two_threads_that_need_each_other_end_with_an_error()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        using var both = new Barrier(2);
+        _host.Options.CommandTimeout = TimeSpan.FromSeconds(1);
+        _host.Options.AddFunc("read", (_, key) =>
+        {
+            Interlocked.Increment(ref _runs);
+            both.SignalAndWait(TimeSpan.FromSeconds(5), cancellation);
+            return _host.EvaluateKey(key);
+        });
+        _host.Values["A"] = "~{read(B)}";
+        _host.Values["B"] = "~{read(A)}";
+        _ = _host.Evaluator;
+
+        var reads = new[] { "A", "B" }.Select(key => Task.Factory.StartNew(
+            () => _host.FailKey(key).Message,
+            cancellation,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default));
+        var messages = await Task.WhenAll(reads).WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+
+        messages.Should().AllSatisfy(message => message.Should().Contain("reads itself"));
+        _runs.Should().Be(2);
+    }
+
+    [Fact]
+    public void A_function_that_failed_is_called_again_after_the_time()
+    {
+        _host.Options.AddFunc("once", _ => ++_runs == 1 ? throw new InvalidDataException() : $"run {_runs}");
+        _host.Fail("~{once}").Message.Should().Contain("InvalidDataException");
+
+        _host.Time.Advance(_host.Options.CommandTimeout - TimeSpan.FromTicks(1));
+        _host.Fail("~{once}").Message.Should().Contain("InvalidDataException");
+        _runs.Should().Be(1);
+
+        _host.Time.Advance(TimeSpan.FromTicks(1));
+        _host.Evaluate("~{once}").Should().Be("run 2");
+
+        _host.Time.Advance(TimeSpan.FromDays(1));
+        _host.Evaluate("~{once}").Should().Be("run 2");
+    }
+
+    [Fact]
+    public void A_missing_value_is_not_asked_again_after_the_time()
+    {
+        _host.Options.AddFunc("none", _ => ++_runs == 1 ? null : "late");
+        _host.Evaluate("~{none ?? a}").Should().Be("a");
+
+        _host.Time.Advance(TimeSpan.FromDays(1));
+
+        _host.Evaluate("~{none ?? a}").Should().Be("a");
+        _runs.Should().Be(1);
+    }
+
+    [Fact]
+    public void A_failure_without_a_time_limit_is_kept()
+    {
+        _host.Options.CommandTimeout = Timeout.InfiniteTimeSpan;
+        _host.Options.AddFunc("once", _ => ++_runs == 1 ? throw new InvalidDataException() : "late");
+        _host.Fail("~{once}");
+
+        _host.Time.Advance(TimeSpan.FromDays(1));
+
+        _host.Fail("~{once}");
+        _runs.Should().Be(1);
+    }
+
+    [Fact]
+    public void A_timeout_releases_the_whole_extension_after_the_time()
+    {
+        var limit = TimeSpan.FromMilliseconds(50);
+        _host.Options.CommandTimeout = limit;
+        _host.Options.AddExtension<ContosoExtension>(x => x
+            .AddFunc("slow", ctx =>
+            {
+                if (++_runs > 1)
+                    return "late";
+                ctx.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
+                throw new OperationCanceledException();
+            })
+            .AddFunc("next", _ => "next"));
+        _host.Fail("~{slow}").Message.Should().Contain("took longer than");
+
+        _host.Time.Advance(limit / 2);
+        _host.Fail("~{next}").Message.Should().Contain("was not called");
+        _host.Fail("~{slow}").Message.Should().Contain("took longer than");
+        _runs.Should().Be(1);
+
+        _host.Time.Advance(limit / 2);
+        _host.Evaluate("~{next} ~{slow}").Should().Be("next late");
+    }
+
+    [Fact]
+    public void A_timeout_inside_the_result_of_a_task_is_recognised()
+    {
+        _host.Options.CommandTimeout = TimeSpan.FromMilliseconds(50);
+        _host.Options.AddExtension<ContosoExtension>(x => x
+            .AddFunc("slow", ctx => Wait(ctx.CancellationToken).Result)
+            .AddFunc("next", _ => "next"));
+
+        _host.Fail("~{slow}").Message.Should().Contain("took longer than").And.NotContain("AggregateException");
+        _host.Fail("~{next}").Message.Should().Contain("was not called");
+
+        static async Task<string> Wait(CancellationToken cancellation)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(10), cancellation).ConfigureAwait(false);
+            return "";
+        }
+    }
+
+    [Fact]
+    public async Task After_a_timeout_the_extension_is_not_called_again()
     {
         using var temp = new TempFolder();
+        var file = Path.Combine(temp.Path, "id.txt");
         _host.Options.CommandTimeout = TimeSpan.FromSeconds(1);
         _host.Options
             .AddExtension<ContosoExtension>(x => x
                 .AddFunc("before", _ => "1")
-                .AddFunc("slow", ctx => ctx.RunCommand(Probe.File, "sleep", Path.Combine(temp.Path, "id.txt")))
+                .AddFunc("slow", ctx => ctx.RunCommand(Probe.File, "sleep", file))
                 .AddFunc("next", _ => $"{++_runs}"))
             .AddFunc("free", _ => "2");
         _host.Evaluate("~{before}").Should().Be("1");
@@ -147,6 +264,9 @@ public sealed class ResultCacheTests
         _host.Fail("~{next}", "B").Message.Should().StartWith("B: ~{next} ").And.Contain("took longer than 1 s");
         _runs.Should().Be(0);
         _host.Evaluate("~{before}~{free}").Should().Be("12");
+
+        var cancellation = TestContext.Current.CancellationToken;
+        await Probe.WaitForEnd(await Probe.ReadProcessId(file, cancellation), cancellation);
     }
 
     [Fact]
@@ -173,6 +293,15 @@ public sealed class ResultCacheTests
             return "";
         });
 
-        _host.Fail("~{slow}").Message.Should().Contain("took longer than 0.05 s");
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+            _host.Fail("~{slow}").Message.Should().Contain("took longer than 0.05 s");
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
     }
 }
