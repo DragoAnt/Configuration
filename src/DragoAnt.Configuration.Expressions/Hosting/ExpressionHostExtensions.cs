@@ -2,7 +2,6 @@ using DragoAnt.Configuration.Expressions;
 using DragoAnt.Configuration.Expressions.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Microsoft.Extensions.Hosting;
 
@@ -11,6 +10,8 @@ namespace Microsoft.Extensions.Hosting;
 /// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
 public static class ExpressionHostExtensions
 {
+    private static readonly ServiceDescriptor Check = ServiceDescriptor.Singleton<IHostedService, ExpressionStartupCheck>();
+
     /// <summary>Replaces expressions in a local environment and checks all values at the start of the host; call it after the last source.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/host/"/></remarks>
     /// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
@@ -58,6 +59,10 @@ public static class ExpressionHostExtensions
             options => new(options.IsLocal(name) ? ExpressionMode.Expand : ExpressionMode.Verify, name));
     }
 
-    private static void AddCheck(IServiceCollection services) =>
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, ExpressionStartupCheck>());
+    // Hosted services are created and started in the order of their registration.
+    private static void AddCheck(IServiceCollection services)
+    {
+        services.Remove(Check);
+        services.Insert(0, Check);
+    }
 }

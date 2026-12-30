@@ -102,6 +102,28 @@ public sealed class VerifyTests
     }
 
     [Fact]
+    public void A_computed_key_with_a_later_value_is_not_shown()
+    {
+        var builder = Add(new ConfigurationBuilder(), ("Db", "~{config(~{stand})}"), ("f1", "x"));
+        builder.AddInMemoryCollection([new("f1", "y")]);
+
+        var error = Fail(builder.Build());
+
+        error.Keys.Should().Equal("Db");
+        error.Message.Should().StartWith("Db: ~{config(~{stand})} ").And.Contain("also has a value").And
+            .Contain("Source: MemoryConfigurationProvider").And.EndWith("#later-override").And.NotContain("f1");
+    }
+
+    [Fact]
+    public void A_key_that_is_written_and_computed_is_shown_for_both()
+    {
+        var builder = Add(new ConfigurationBuilder(), ("A", "~{config(~{stand})}"), ("B", "~{config(f1)}"), ("f1", "x"));
+        builder.AddInMemoryCollection([new("f1", "y")]);
+
+        Fail(builder.Build()).Keys.Should().BeEquivalentTo("A", "f1");
+    }
+
+    [Fact]
     public void Expressions_inside_a_chained_configuration_do_not_count()
     {
         var inner = Add(new ConfigurationBuilder(), ("Db", "~{stand}")).Build();

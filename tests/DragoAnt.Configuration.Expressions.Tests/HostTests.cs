@@ -15,6 +15,7 @@ public abstract class HostTests : IAsyncDisposable
     private readonly TempFolder _temp = new();
     private readonly List<string?> _contentRoots = [];
     private IHost? _host;
+    private bool _isStarted;
 
     protected static string[] Arguments => ["--hostBuilder:reloadConfigOnChange=false"];
 
@@ -22,11 +23,10 @@ public abstract class HostTests : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (_host is not null)
-        {
-            await _host.StopAsync(CancellationToken.None);
-            _host.Dispose();
-        }
+        // .NET 10 cannot stop a host that failed while it created its services.
+        if (_isStarted)
+            await _host!.StopAsync(CancellationToken.None);
+        _host?.Dispose();
 
         _temp.Dispose();
         GC.SuppressFinalize(this);
@@ -161,7 +161,7 @@ public abstract class HostTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_lifecycle_service_registered_before_is_starting_before_the_check()
+    public async Task No_lifecycle_service_is_starting_when_the_check_fails()
     {
         var before = new RecordingLifecycleService();
         var after = new RecordingLifecycleService();
@@ -172,8 +172,39 @@ public abstract class HostTests : IAsyncDisposable
 
         await FailStart();
 
-        before.Calls.Should().Equal(nameof(IHostedLifecycleService.StartingAsync));
+        before.Calls.Should().BeEmpty();
         after.Calls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_second_call_moves_the_check_to_the_first_place_again()
+    {
+        Create("Production", """{"Contoso":{"Db":"~{stand}"},"Other":"~{stand}"}""");
+        AddStand();
+        AddServices(services => services.Insert(0, ServiceDescriptor.Singleton<IHostedService, ReadingService>()));
+        AddExpressions(_ => { });
+
+        (await FailStart()).Keys.Should().Equal("Contoso:Db", "Other");
+    }
+
+    [Fact]
+    public async Task Options_that_are_validated_at_the_start_do_not_hide_other_wrong_keys()
+    {
+        Create("Production", """{"Contoso":{"Db":"~{stand}"},"Other":"~{stand}"}""");
+        AddServices(services => services.AddValidatedSettings());
+        AddStand();
+
+        (await FailStart()).Keys.Should().Equal("Contoso:Db", "Other");
+    }
+
+    [Fact]
+    public async Task A_constructor_of_a_hosted_service_does_not_hide_other_wrong_keys()
+    {
+        Create("Production", """{"Contoso":{"Db":"~{stand}"},"Other":"~{stand}"}""");
+        AddServices(services => services.AddSingleton<IHostedService, ReadingService>());
+        AddStand();
+
+        (await FailStart()).Keys.Should().Equal("Contoso:Db", "Other");
     }
 
     [Theory]
@@ -227,13 +258,17 @@ public abstract class HostTests : IAsyncDisposable
     [Fact]
     public async Task An_error_does_not_show_the_results_of_other_expressions()
     {
-        Create("Development", """{"A":"~{stand}~{none}","B":"~{none(~{stand})}","C":"~{stand}","D":"~{config(~{stand})}","F":"~{fail}"}""");
-        AddStand(o => o.AddFunc("none", _ => null).AddFunc("fail", _ => throw new InvalidDataException(Result)));
+        Create("Development", """{"A":"~{stand}~{none}","B":"~{look(~{stand})}","C":"~{stand}","D":"~{config(~{stand})}","F":"~{fail}"}""");
+        AddStand(o => o
+            .AddFunc("none", _ => null)
+            .AddFunc("look", (_, text) => text == Result ? null : throw new InvalidOperationException())
+            .AddFunc("fail", _ => throw new InvalidDataException(Result)));
         AddLater("E", "~{stand}");
 
         var error = await FailStart();
 
         error.Keys.Should().Equal("A", "B", "D", "E", "F");
+        error.Message.Should().Contain("B: ~{look(~{stand})} has no value");
     }
 
     [Fact]
@@ -291,6 +326,7 @@ public abstract class HostTests : IAsyncDisposable
     {
         _host = Build();
         await _host.StartAsync(TestContext.Current.CancellationToken);
+        _isStarted = true;
         return _host.Services.GetRequiredService<IConfiguration>();
     }
 

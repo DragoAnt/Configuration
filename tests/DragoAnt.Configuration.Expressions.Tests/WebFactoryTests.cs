@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging;
 
 namespace DragoAnt.Configuration.Expressions.Tests;
 
@@ -35,17 +34,34 @@ public sealed class WebFactoryTests : IDisposable
     [Fact]
     public async Task A_late_expression_stops_the_start()
     {
-        var log = new RecordingLoggerProvider();
-        await using var late = WithLateValue("~{1pass(x)}");
-        await using var factory = late.WithWebHostBuilder(builder =>
-            builder.ConfigureLogging(logging => logging.AddProvider(log)));
+        var error = await FailStart(() => WithLateValue("~{1pass(x)}"));
 
-        var start = () => factory.CreateClient();
+        error.Keys.Should().Equal("ConnectionStrings:Main");
+    }
 
-        // The application can dispose its host before the factory has read the error, so the type here is not certain.
-        start.Should().Throw<Exception>();
-        log.Exceptions.OfType<ExpressionException>().Should().ContainSingle()
-            .Which.Keys.Should().Equal("ConnectionStrings:Main");
+    [Fact]
+    public async Task Options_that_are_validated_at_the_start_do_not_hide_other_wrong_keys()
+    {
+        var error = await FailStart(() => _factory.WithWebHostBuilder(builder => builder
+            .UseEnvironment("Production")
+            .UseSetting("Contoso:Db", "~{1pass(y)}")
+            .ConfigureServices(services => services.AddValidatedSettings())));
+
+        error.Keys.Should().Equal("ConnectionStrings:Main", "Contoso:Db");
+    }
+
+    // The application can dispose its host before the factory asks it for a service; only that start is repeated.
+    private static async Task<ExpressionException> FailStart(Func<WebApplicationFactory<Program>> create)
+    {
+        Exception? error = null;
+        for (var attempt = 0; attempt < 5 && error is (null or ObjectDisposedException); attempt++)
+        {
+            await using var factory = create();
+            error = Record.Exception(factory.CreateClient);
+            error.Should().NotBeNull("the start must fail");
+        }
+
+        return error.Should().BeOfType<ExpressionException>().Which;
     }
 
     private WebApplicationFactory<Program> WithLateValue(string value) => _factory.WithWebHostBuilder(builder =>

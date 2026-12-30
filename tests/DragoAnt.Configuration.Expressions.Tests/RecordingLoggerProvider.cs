@@ -9,10 +9,7 @@ internal sealed class RecordingLoggerProvider : ILoggerProvider
 {
     public const string ExpressionsCategory = "DragoAnt.Configuration.Expressions";
 
-    private readonly ConcurrentQueue<Exception> _exceptions = new();
     private readonly ConcurrentQueue<LogEntry> _entries = new();
-
-    public IReadOnlyCollection<Exception> Exceptions => _exceptions;
 
     public IReadOnlyList<LogEntry> Entries => [.. _entries.Where(entry => entry.Category == ExpressionsCategory)];
 
@@ -41,9 +38,6 @@ internal sealed class RecordingLoggerProvider : ILoggerProvider
             Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
-            if (exception is not null)
-                owner._exceptions.Enqueue(exception);
-
             var text = formatter(state, exception);
             owner._entries.Enqueue(new(category, logLevel, eventId.Id, text));
             if (category == ExpressionsCategory)

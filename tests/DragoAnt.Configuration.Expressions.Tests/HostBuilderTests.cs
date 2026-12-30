@@ -81,7 +81,7 @@ public sealed class DefaultBuilderTests : HostTests
         var error = await FailStart();
 
         error.Keys.Should().Equal("Domain");
-        error.Message.Should().StartWith("Domain: ").And.Contain("config()").And
+        error.Message.Should().StartWith("Domain: ").And.Contain("config()").And.Contain("also has a value for it").And
             .Contain("Source: MemoryConfigurationProvider").And.Contain("Fix: ").And.EndWith("#later-override");
     }
 }

@@ -82,6 +82,12 @@ internal sealed class ExpressionVerifier
             if (TryGetLater(key, out var later))
                 _errors.Add(Errors.LaterOverride(key, later.Source));
         }
+
+        foreach (var read in _expressions.ComputedReads.OrderBy(read => read.Key, ConfigurationKeyComparer.Instance))
+        {
+            if (TryGetLater(read.ComputedKey, out var later))
+                _errors.Add(Errors.ComputedLaterOverride(new(read.Key, later.Source, read.Expression)));
+        }
     }
 
     private void ThrowErrors()

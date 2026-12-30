@@ -7,6 +7,9 @@ namespace DragoAnt.Configuration.Expressions.Evaluation;
 
 internal sealed record EvaluationSettings(ExpressionMode Mode, string? EnvironmentName);
 
+/// <summary>A key that config() got from another expression; it can be a secret, so an error shows the other two.</summary>
+internal readonly record struct ComputedRead(string ComputedKey, string Key, string Expression);
+
 internal sealed class TemplateEvaluator(
     ExpressionOptions options,
     FunctionRegistry registry,
@@ -22,7 +25,11 @@ internal sealed class TemplateEvaluator(
     private readonly FunctionCaller _caller = new(options, cache);
     private readonly ConcurrentDictionary<string, bool> _referencedKeys = new(StringComparer.OrdinalIgnoreCase);
 
+    private readonly ConcurrentDictionary<ComputedRead, bool> _computedReads = new();
+
     public IReadOnlyCollection<string> ReferencedKeys => [.. _referencedKeys.Keys];
+
+    public IReadOnlyCollection<ComputedRead> ComputedReads => [.. _computedReads.Keys];
 
     public string Evaluate(string key, RawValue raw)
     {
@@ -95,7 +102,7 @@ internal sealed class TemplateEvaluator(
         string[] arguments = [.. part.Arguments.Select(argument => Replace(argument.Value, origin))];
         TimeSpan? time = null;
         var result = function is null
-            ? new(ReadConfig(arguments[0], origin))
+            ? new(ReadConfig(arguments[0], part, origin))
             : _caller.Call(function, arguments, out time);
         if (time is { } callTime)
             log.CountCall(callTime);
@@ -135,10 +142,27 @@ internal sealed class TemplateEvaluator(
     private static bool HidesArguments(ExpressionPart part) =>
         part.Arguments.Any(argument => argument.IsQuoted || argument.Value.HasExpressions);
 
-    private string? ReadConfig(string key, Origin origin)
+    private string? ReadConfig(string key, ExpressionPart part, Origin origin)
     {
-        _referencedKeys.TryAdd(key, true);
+        if (!part.Arguments[0].Value.HasExpressions)
+        {
+            _referencedKeys.TryAdd(key, true);
+            return ReadKey(key, origin);
+        }
 
+        _computedReads.TryAdd(new(key, origin.Key, part.ToMaskedText(origin.Prefix)), true);
+        try
+        {
+            return ReadKey(key, origin);
+        }
+        catch (ExpressionException)
+        {
+            throw Errors.ComputedKeyFailed(PlaceOf(part, origin));
+        }
+    }
+
+    private string? ReadKey(string key, Origin origin)
+    {
         var path = _reading!.Where(entry => entry.Evaluator == this).Select(entry => entry.Key).ToList();
         var start = path.FindLastIndex(read => string.Equals(read, key, StringComparison.OrdinalIgnoreCase));
         if (start >= 0)

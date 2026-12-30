@@ -218,6 +218,40 @@ public sealed class TemplateEvaluatorTests
         error.Message.Should().StartWith("B: ~{none} has no value");
     }
 
+    [Theory]
+    [InlineData("~{none}")]
+    [InlineData("~{x9}")]
+    [InlineData("~{f(")]
+    [InlineData("~{f(a, b)}")]
+    [InlineData("~{config(A)}")]
+    [InlineData("~{config(~{secret})}")]
+    public void An_error_behind_a_computed_key_does_not_show_that_key(string target)
+    {
+        _host.Options.AddFunc("secret", _ => "hunter2");
+        _host.Values["A"] = "r-~{config(~{secret}) ?? x}";
+        _host.Values["hunter2"] = target;
+
+        var error = _host.FailKey("A");
+
+        error.Keys.Should().Equal("A");
+        error.ToString().Should().NotContain("hunter2");
+        error.Message.Should().StartWith("A: ~{config(~{secret}) ?? ***} ").And
+            .Contain("Source: test.json").And.Contain("Fix: ").And.EndWith("#computed-key");
+    }
+
+    [Fact]
+    public void A_cycle_through_a_computed_key_does_not_show_what_was_computed()
+    {
+        _host.Options.AddFunc("secret", _ => "hunter2");
+        _host.Values["A"] = "~{config(~{secret})}";
+        _host.Values["hunter2"] = "~{config(A)}";
+
+        var error = _host.FailKey("hunter2");
+
+        error.Keys.Should().Equal("A");
+        error.Message.Should().StartWith("A: ~{config(~{secret})} ").And.NotContain("hunter2");
+    }
+
     [Fact]
     public void A_cycle_is_an_error_with_the_path()
     {

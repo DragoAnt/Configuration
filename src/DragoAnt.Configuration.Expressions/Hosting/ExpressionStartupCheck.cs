@@ -4,21 +4,13 @@ using Microsoft.Extensions.Logging;
 
 namespace DragoAnt.Configuration.Expressions.Hosting;
 
-internal sealed class ExpressionStartupCheck(IConfiguration configuration, ILoggerFactory loggerFactory) : IHostedLifecycleService
+internal sealed class ExpressionStartupCheck : IHostedService
 {
-    public Task StartingAsync(CancellationToken cancellationToken)
-    {
+    // Constructors of other hosted services and the validation of options read values before any service starts.
+    public ExpressionStartupCheck(IConfiguration configuration, ILoggerFactory loggerFactory) =>
         ExpressionVerifier.VerifyAtStart(configuration, loggerFactory);
-        return Task.CompletedTask;
-    }
 
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-    public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-    public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

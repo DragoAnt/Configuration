@@ -27,6 +27,8 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider, I
 
     public IReadOnlyCollection<string> ReferencedKeys => _evaluator.ReferencedKeys;
 
+    public IReadOnlyCollection<ComputedRead> ComputedReads => _evaluator.ComputedReads;
+
     public string Mode => _settings().Mode.ToString();
 
     public override bool TryGet(string key, out string? value)
