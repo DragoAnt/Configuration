@@ -112,6 +112,7 @@ For exit code 1:
 | a variable or a file | `~{env(NAME)}`, `~{file(path)}` | `EnvironmentExtension` |
 | the user or the machine | `~{user}`, `~{machine}` | `EnvironmentExtension` |
 | the branch or the worktree | `~{branch}`, `~{worktree}` | `GitExtension` |
+| the id of the task in the branch, `ABC-50` or `123` | `~{ticket}` | `GitExtension`, with `TicketProjects` or `TicketStyle` |
 | a port for each worktree | `~{port(5000)}` | `GitExtension` |
 | the host port of a container | `~{docker(container, port)}` | `DockerExtension` |
 | the namespace or context of kubectl | `~{kube(namespace)}`, `~{kube(context)}` | `KubernetesExtension` |
@@ -128,6 +129,7 @@ A value goes into the text as it is. A special character in it can break the tex
 - **In a connection string:** `Password=~{env(DB_PWD) | conn}`. Without the format, the password `ab;cd` is cut at `;`.
 - **In a string in JSON text:** `"~{env(DB_PWD) | json}"`. Without the format, a `"` in the password ends the string.
 - **In an address:** `amqp://app:~{env(DB_PWD) | url}@mq`. Without the format, the password `p@ss/w#1` moves the host.
+- **For small or capital letters:** `retail-~{ticket | lower}`, `~{ticket | upper}`. They make nothing safe.
 
 `conn` is right only when the expression is the whole value of a pair: `Password=~{... | conn}`. It is wrong in `Database=retail-~{branch | conn}`, because it can put quotes in the middle of the value.
 

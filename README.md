@@ -73,6 +73,7 @@ Console.WriteLine(configuration["Database"]);
 | You want | Write | Add |
 | --- | --- | --- |
 | the git branch | `~{branch}` | `GitExtension` |
+| the id of the task in the branch | `~{ticket}` | `GitExtension` |
 | another port in each worktree | `~{port(5000)}` | `GitExtension` |
 | an environment variable | `~{env(DB_PWD)}` | `EnvironmentExtension` |
 | a file, such as a container secret | `~{file(/run/secrets/db)}` | `EnvironmentExtension` |

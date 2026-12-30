@@ -36,7 +36,7 @@ The library is for local development. It has two uses:
 | Source | Example | Page |
 | --- | --- | --- |
 | environment variable, file, user, machine | `~{env(DB_PWD)}` | [Environment](environment.md) |
-| git branch, worktree, port | `~{branch}` | [Git](git.md) |
+| git branch, ticket, worktree, port | `~{branch}` | [Git](git.md) |
 | 1Password | `~{1pass(op://dev/retail/password)}` | [1Password](1password.md) |
 | keyring of Windows, macOS or Linux | `~{keyring(contoso)}` | [Keyring](keyring.md) |
 | Vault or OpenBao | `~{vault(app/db, password)}` | [Vault](vault.md) |

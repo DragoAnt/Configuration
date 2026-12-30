@@ -1,21 +1,59 @@
 namespace DragoAnt.Configuration.Expressions;
 
-/// <summary>Reads the branch and the worktree of the git repository that has the content root.</summary>
+/// <summary>Reads the branch, the ticket and the worktree of the git repository that has the content root.</summary>
 /// <remarks><see href="https://dragoant.github.io/Configuration/git/"/></remarks>
 /// <example><code>o.AddExtension&lt;GitExtension&gt;(git => git.AddFunc("stand", ctx => ctx.Branch.Replace('/', '-')));</code></example>
 public sealed class GitExtension : ExpressionExtension<GitContext>
 {
     private readonly GitCheckout _checkout = new();
+    private readonly TicketFinder _tickets = new();
+
+    /// <summary>The ways to write a ticket that <c>~{ticket}</c> accepts; without it only <see cref="TicketStyle.Key"/>.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/git/#ticket"/></remarks>
+    /// <example><code>git.TicketStyle = TicketStyle.Key | TicketStyle.Number;</code></example>
+    public TicketStyle TicketStyle
+    {
+        get => _tickets.Style;
+        set => _tickets.Style = value;
+    }
+
+    /// <summary>The projects whose keys are tickets, in any letter case; without it any 2 to 10 letters are a project.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/git/#ticket"/></remarks>
+    /// <example><code>git.TicketProjects = ["ABC", "OPS"];</code></example>
+    public IReadOnlyCollection<string> TicketProjects
+    {
+        get => _tickets.Projects;
+        set => _tickets.Projects = value;
+    }
+
+    /// <summary>Your own regular expression with a group <c>ticket</c>, used in place of the styles and the projects.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/git/#ticket-pattern"/></remarks>
+    /// <example><code>git.TicketPattern = "task_(?&lt;ticket&gt;[0-9]+)";</code></example>
+    public string? TicketPattern
+    {
+        get => _tickets.Pattern;
+        set => _tickets.Pattern = value;
+    }
+
+    /// <summary>Reads the subject of the last commit when the branch has no ticket; that commit can belong to another ticket.</summary>
+    /// <remarks><see href="https://dragoant.github.io/Configuration/git/#ticket-from-the-last-commit"/></remarks>
+    /// <example><code>git.TicketFromCommit = true;</code></example>
+    public bool TicketFromCommit
+    {
+        get => _tickets.ReadsCommit;
+        set => _tickets.ReadsCommit = value;
+    }
 
     /// <inheritdoc/>
     protected override bool ShowsResults => true;
 
     /// <inheritdoc/>
-    protected override GitContext CreateContext(ExpressionContext context) => new(context, _checkout);
+    protected override GitContext CreateContext(ExpressionContext context) => new(context, _checkout, _tickets);
 
     /// <inheritdoc/>
     protected internal override void AddBuiltInFunctions() =>
         AddFunc(Names.Branch, ctx => ctx.Branch)
+            .AddFunc(Names.Ticket, ctx => ctx.Ticket)
             .AddFunc(Names.Worktree, ctx => ctx.Worktree)
             .AddFunc(Names.Port, GitPort.Find);
 
@@ -31,6 +69,11 @@ public sealed class GitExtension : ExpressionExtension<GitContext>
         /// </remarks>
         /// <example><code>"Main": "Server=db;Database=~{branch ?? main | conn}"</code></example>
         public const string Branch = "branch";
+
+        /// <summary>Gives the id of the task from the branch, as it is written there: <c>~{ticket}</c>.</summary>
+        /// <remarks><see href="https://dragoant.github.io/Configuration/git/#ticket"/></remarks>
+        /// <example><code>"Database": "retail-~{ticket ?? dev | lower}"</code></example>
+        public const string Ticket = "ticket";
 
         /// <summary>Gives the name of the worktree, and no value in the main checkout: <c>~{worktree}</c>.</summary>
         /// <remarks><see href="https://dragoant.github.io/Configuration/git/#worktree"/></remarks>

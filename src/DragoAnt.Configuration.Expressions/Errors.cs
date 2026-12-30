@@ -53,6 +53,16 @@ internal static class Errors
         "set a time like TimeSpan.FromSeconds(30).",
         "command-timeout"));
 
+    public static ExpressionException BadTicketPattern(string pattern) => new(Text(
+        $"The TicketPattern '{pattern}' is not a regular expression with a group named ticket.",
+        "correct it, and put the id into the group, like task_(?<ticket>[0-9]+).",
+        "ticket-settings"));
+
+    public static ExpressionException BadTicketProject(string project) => new(Text(
+        $"'{project}' in TicketProjects is not the name of a project.",
+        "write only the part before the '-', like ABC: a letter, then letters or digits.",
+        "ticket-settings"));
+
     public static ExpressionException SchemaInSchema(string outer, string inner) => new(Text(
         $"The schema '{inner}' is inside the schema '{outer}'.",
         "call WithSchema outside of the other one.",
@@ -158,7 +168,7 @@ internal static class Errors
         key,
         source,
         $"the expression at position {position} has an unknown format.",
-        "use conn, json or url, or add the format with o.AddFormat.",
+        "use conn, json, url, lower or upper, or add the format with o.AddFormat.",
         "unknown-format");
 
     public static ExpressionException Cycle(string key, string source, IEnumerable<string> path) => InValue(

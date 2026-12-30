@@ -22,7 +22,7 @@ No function has this name. **Fix:** add the extension or `o.AddFunc`, or correct
 
 ### unknown-format
 
-No format has this name. **Fix:** use `conn`, `json` or `url`, or add it with `o.AddFormat`.
+No format has this name. **Fix:** use `conn`, `json`, `url`, `lower` or `upper`, or add it with `o.AddFormat`.
 
 ### argument-count
 
@@ -147,6 +147,10 @@ A fallback and its function take a different number of arguments. **Fix:** give 
 ### command-timeout
 
 `CommandTimeout` is zero, negative or longer than 24 days. **Fix:** set a time like `TimeSpan.FromSeconds(30)`.
+
+### ticket-settings
+
+`TicketPattern` of the Git extension has no group `ticket` or is not a regular expression, or `TicketProjects` has a text that is not the name of a project. **Fix:** write a pattern like `task_(?<ticket>[0-9]+)`, and a project like `ABC`, without `-`.
 
 ### extension-not-added
 

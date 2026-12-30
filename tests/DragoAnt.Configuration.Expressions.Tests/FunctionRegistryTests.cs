@@ -186,6 +186,8 @@ public sealed class FunctionRegistryTests
     [InlineData("conn")]
     [InlineData("json")]
     [InlineData("url")]
+    [InlineData("lower")]
+    [InlineData("upper")]
     public void A_built_in_format_cannot_be_added_again(string name)
     {
         var add = () => new ExpressionOptions().AddFormat(name, value => value);
@@ -198,21 +200,21 @@ public sealed class FunctionRegistryTests
     [Fact]
     public void An_added_format_is_found_and_cannot_be_added_again()
     {
-        var options = new ExpressionOptions().AddFormat("upper", value => value.ToUpperInvariant());
+        var options = new ExpressionOptions().AddFormat("shout", value => value.ToUpperInvariant());
 
-        var add = () => options.AddFormat("upper", value => value);
+        var add = () => options.AddFormat("shout", value => value);
 
         add.Should().Throw<ExpressionException>();
-        options.Registry.TryGetFormat("upper", out var format).Should().BeTrue();
+        options.Registry.TryGetFormat("shout", out var format).Should().BeTrue();
         format!("abc-50").Should().Be("ABC-50");
     }
 
     [Fact]
     public void A_format_keeps_its_name_inside_a_schema()
     {
-        var options = new ExpressionOptions().WithSchema("x", x => x.AddFormat("upper", value => value));
+        var options = new ExpressionOptions().WithSchema("x", x => x.AddFormat("shout", value => value));
 
-        options.Registry.TryGetFormat("upper", out _).Should().BeTrue();
+        options.Registry.TryGetFormat("shout", out _).Should().BeTrue();
     }
 
     [Fact]
@@ -222,13 +224,13 @@ public sealed class FunctionRegistryTests
 
         var add = () => options.WithSchema("x", x =>
         {
-            x.AddFunc("a", _ => "1").AddFormat("upper", value => value);
+            x.AddFunc("a", _ => "1").AddFormat("shout", value => value);
             throw new TimeoutException();
         });
 
         add.Should().Throw<TimeoutException>();
         Has(options, "x:a").Should().BeFalse();
-        options.Registry.TryGetFormat("upper", out _).Should().BeFalse();
+        options.Registry.TryGetFormat("shout", out _).Should().BeFalse();
         options.AddFunc("a", _ => "1");
         Has(options, "a").Should().BeTrue();
         Has(options, "x:a").Should().BeFalse();

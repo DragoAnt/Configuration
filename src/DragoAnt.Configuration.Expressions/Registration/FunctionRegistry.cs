@@ -37,6 +37,8 @@ internal sealed class FunctionRegistry
         ["conn"] = (ForConnectionString, BuiltInOwner),
         ["json"] = (value => JsonEncodedText.Encode(value, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString(), BuiltInOwner),
         ["url"] = (Uri.EscapeDataString, BuiltInOwner),
+        ["lower"] = (value => value.ToLowerInvariant(), BuiltInOwner),
+        ["upper"] = (value => value.ToUpperInvariant(), BuiltInOwner),
     };
     private readonly Dictionary<(Type, string?), ExpressionExtension> _extensions = [];
 

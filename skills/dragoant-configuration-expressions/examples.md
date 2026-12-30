@@ -82,7 +82,7 @@ Console.WriteLine(configuration["Json"]);
 // {"pwd":"a;b@c\"d"}
 ```
 
-Your own format: `o.AddFormat("upper", value => value.ToUpperInvariant())`, then `~{password | upper}`. It runs last, also on the fallback.
+Your own format: `o.AddFormat("trim", value => value.Trim())`, then `~{password | trim}`. It runs last, also on the fallback.
 
 ## Environment variables and files
 

@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Globalization;
 using System.Text.Json;
 
 namespace DragoAnt.Configuration.Expressions.Tests;
@@ -63,6 +64,22 @@ public sealed class FormatTests
     [Fact]
     public void Json_leaves_readable_characters_as_they_are() =>
         Format("json", "a+b<c>é").Should().Be("a+b<c>é");
+
+    [Fact]
+    public void Lower_and_upper_do_not_depend_on_the_culture()
+    {
+        var before = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+        try
+        {
+            Format("lower", "INT-50 Ü").Should().Be("int-50 ü");
+            Format("upper", "int-50 ü").Should().Be("INT-50 Ü");
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
+    }
 
     private static string Format(string name, string value)
     {
