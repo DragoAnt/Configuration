@@ -25,9 +25,23 @@ public sealed class GitErrorTests : IDisposable
     public void A_git_file_with_another_text_is_an_error()
     {
         var folder = _git.AddFolder("app");
-        File.WriteAllText(Path.Combine(folder, ".git"), Secret);
 
-        _git.Open(folder).Fail("~{branch ?? dev}").Should().Contain("the .git file has a wrong format");
+        foreach (var text in new[] { Secret, "gitdir: hunter2\0" })
+        {
+            File.WriteAllText(Path.Combine(folder, ".git"), text);
+            _git.Open(folder).Fail("~{branch ?? dev}").Should().Contain("the .git file has a wrong format");
+        }
+    }
+
+    [Fact]
+    public void A_worktree_without_its_repository_is_an_error()
+    {
+        var main = _git.InitWithCommit();
+        var folder = _git.AddWorktree("abc-50", "one");
+        File.WriteAllText(Path.Combine(main, ".git", "worktrees", "abc-50", "commondir"), "../../hunter2\n");
+
+        _git.Open(folder).Fail("~{branch ?? dev}").Should().Contain("points to a folder that is not a repository");
+        _git.Open(folder).Fail("~{worktree ?? dev}").Should().Contain("points to a folder that is not a repository");
     }
 
     [Fact]
@@ -35,7 +49,7 @@ public sealed class GitErrorTests : IDisposable
     {
         var folder = _git.Init();
 
-        foreach (var head in new[] { Secret, "ref: hunter2", "" })
+        foreach (var head in new[] { Secret, "ref: hunter2", "", "ref: refs/heads/\n" })
         {
             TestRepository.WriteHead(folder, head);
             _git.Open(folder).Fail("~{branch ?? dev}").Should().Contain("the HEAD file has a wrong format");

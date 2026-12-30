@@ -26,6 +26,8 @@ public sealed class EnvironmentExtensionTests : IDisposable
     {
         EnvironmentExtension.Names.Env.Should().Be("env");
         EnvironmentExtension.Names.File.Should().Be("file");
+        EnvironmentExtension.Names.User.Should().Be("user");
+        EnvironmentExtension.Names.Machine.Should().Be("machine");
     }
 
     [Fact]
@@ -98,13 +100,22 @@ public sealed class EnvironmentExtensionTests : IDisposable
         var file = Write("db.txt", "pwd"u8);
 
         _values.Read($"~{{file('{file[2..]}')}}").Should().Be("pwd");
+
+        var onCurrentDrive = typeof(EnvironmentExtensionTests).Assembly.Location[2..];
+        using var values = new LocalValues<EnvironmentExtension>($@"{FindMissingDrive()}\app");
+        values.Read($"~{{file('{onCurrentDrive}') ?? dev}}").Should().Be("dev");
     }
 
     [Theory]
     [InlineData("db.txt")]
     [InlineData("missing/db.txt")]
+    [InlineData("other.txt/db.txt")]
+    [InlineData("other.txt/keys/db.txt")]
+    [InlineData("other.txt/")]
     public void A_missing_file_or_folder_has_no_value(string path)
     {
+        Write("other.txt", "hunter2"u8);
+
         _values.Read($"~{{file({path}) ?? dev}}").Should().Be("dev");
         _values.Fail($"~{{file({path})}}").Should().Contain("has no value");
     }
@@ -159,6 +170,7 @@ public sealed class EnvironmentExtensionTests : IDisposable
     [Theory]
     [InlineData("utf-8")]
     [InlineData("utf-16")]
+    [InlineData("utf-16BE")]
     public void A_byte_order_mark_gives_the_encoding_and_is_removed(string name)
     {
         var encoding = Encoding.GetEncoding(name);
@@ -168,13 +180,36 @@ public sealed class EnvironmentExtensionTests : IDisposable
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData("\uFEFF")]
-    public void A_file_that_is_not_text_is_an_error(string start)
+    [InlineData("utf-8", false, "FC")]
+    [InlineData("utf-8", true, "FC")]
+    [InlineData("utf-16", true, "68")]
+    [InlineData("utf-16", true, "00D8")]
+    [InlineData("utf-16BE", true, "D800")]
+    [InlineData("utf-16", false, "")]
+    [InlineData("utf-32", true, "")]
+    [InlineData("utf-32BE", true, "")]
+    [InlineData("utf-32", false, "")]
+    public void A_file_that_is_not_text_is_an_error(string name, bool hasMark, string end)
     {
-        Write("db.txt", [.. Encoding.UTF8.GetBytes(start), .. "hunter2"u8, 0xFC]);
+        var encoding = Encoding.GetEncoding(name);
+        Write("db.txt", [.. hasMark ? encoding.GetPreamble() : [], .. encoding.GetBytes(Secret), .. Convert.FromHexString(end)]);
 
-        _values.Fail("~{file(db.txt) ?? dev}").Should().Contain("not UTF-8");
+        _values.Fail("~{file(db.txt) ?? dev}").Should().Contain("the file is not text");
+    }
+
+    [Fact]
+    public async Task A_file_that_blocks_ends_with_the_timeout()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        using var pipe = new SilentPipe(_temp.Path);
+        using var values = new LocalValues<EnvironmentExtension>(
+            _temp.Path,
+            env => env.CommandTimeout = TimeSpan.FromMilliseconds(200));
+
+        var fail = Task.Run(() => values.Fail($"~{{file('{pipe.File}') ?? dev}}"), cancellation);
+
+        var message = await fail.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+        message.Should().Contain("took longer than 0.2 s");
     }
 
     [Fact]
@@ -201,6 +236,11 @@ public sealed class EnvironmentExtensionTests : IDisposable
     }
 
     private static string NewName() => $"CONTOSO_{Guid.NewGuid():N}";
+
+    private static string FindMissingDrive() => Enumerable.Range('D', 'Z' - 'D' + 1)
+        .Select(letter => $"{(char)letter}:")
+        .Except(Directory.GetLogicalDrives().Select(drive => drive[..2]))
+        .First();
 
     private string Write(string name, ReadOnlySpan<byte> bytes)
     {

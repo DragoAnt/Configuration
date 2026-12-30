@@ -1,7 +1,4 @@
-// Licensed to the .NET Foundation under one or more agreements.
-// The .NET Foundation licenses this file to you under the MIT license.
-// Adapted from GitRepository.cs in https://github.com/dotnet/sourcelink,
-// commit ec081bf5b321455c0778c96ae3d620a03e670dc0. See THIRD-PARTY-NOTICES.md.
+// Repository lookup adapted from dotnet/sourcelink (https://github.com/dotnet/sourcelink), MIT, Copyright (c) .NET Foundation and Contributors. See THIRD-PARTY-NOTICES.md.
 
 namespace DragoAnt.Configuration.Expressions;
 
@@ -11,9 +8,9 @@ internal static class GitHeadReader
     private const string ReferencePrefix = "ref:";
     private const string AnyReference = "refs/";
     private const string BranchReference = "refs/heads/";
-    private const string ReftableBranch = ".invalid";
+    private const string ReftableReference = "refs/heads/.invalid";
 
-    /// <summary>Returns the branch or null; git is asked, with the git folder, only when the repository uses reftable.</summary>
+    /// <summary>Returns the branch or null; git is asked for the reference of HEAD, with the git folder, only when the repository uses reftable.</summary>
     public static string? ReadBranch(string startFolder, Func<string, string?> askGit)
     {
         if (Find(startFolder) is not { } repository || IsCommit(repository.Head))
@@ -22,18 +19,20 @@ internal static class GitHeadReader
         var reference = repository.Head.StartsWith(ReferencePrefix, StringComparison.Ordinal)
             ? repository.Head[ReferencePrefix.Length..].TrimStart()
             : "";
-        if (!reference.StartsWith(AnyReference, StringComparison.Ordinal))
-            throw new GitFormatException("the HEAD file has a wrong format.", "run 'git status' in the folder of the project, and repair the repository.");
-        if (!reference.StartsWith(BranchReference, StringComparison.Ordinal))
+        if (reference == ReftableReference)
+            reference = askGit(repository.Folder);
+        if (reference is null)
             return null;
 
-        var branch = reference[BranchReference.Length..];
-        return branch == ReftableBranch ? askGit(repository.Folder) : branch;
+        if (!reference.StartsWith(AnyReference, StringComparison.Ordinal) || reference == BranchReference)
+            throw new GitFormatException("the HEAD file has a wrong format.", "run 'git status' in the folder of the project, and repair the repository.");
+
+        return reference.StartsWith(BranchReference, StringComparison.Ordinal) ? reference[BranchReference.Length..] : null;
     }
 
     /// <summary>Returns the name that git gave the worktree, or null in a main checkout and in a submodule.</summary>
     public static string? ReadWorktree(string startFolder) =>
-        Find(startFolder) is { } repository && File.Exists(Path.Combine(repository.Folder, "commondir"))
+        Find(startFolder) is { } repository && File.Exists(CommonLink(repository.Folder))
             ? Path.GetFileName(repository.Folder)
             : null;
 
@@ -44,32 +43,58 @@ internal static class GitHeadReader
             var path = Path.Combine(folder, ".git");
             if (File.Exists(path))
                 return Follow(path, folder);
-            if (ReadHead(path) is { } head)
-                return new(path, head);
+            if ((Open(path) ?? OpenBare(folder)) is { } repository)
+                return repository;
         }
 
         return null;
     }
 
+    // Git stops here with an error; it does not look for another repository above.
     private static Repository Follow(string file, string folder)
     {
         var text = File.ReadAllText(file).TrimEnd('\r', '\n');
-        if (!text.StartsWith(LinkPrefix, StringComparison.Ordinal))
+        if (!text.StartsWith(LinkPrefix, StringComparison.Ordinal) || text.Contains('\0'))
             throw new GitFormatException("the .git file has a wrong format.", "run 'git status' in the folder of the project, and create the checkout again.");
 
         var target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(text[LinkPrefix.Length..], folder));
-        return ReadHead(target) is { } head
-            ? new(target, head)
-            : throw new GitFormatException(
-                "the .git file points to a folder that is not a repository.",
-                "run 'git worktree repair' in the main checkout, or 'git submodule update --init' for a submodule.");
+        return Open(target) ?? throw new GitFormatException(
+            "the .git file points to a folder that is not a repository.",
+            "run 'git worktree repair' in the main checkout, or 'git submodule update --init' for a submodule.");
     }
 
-    private static string? ReadHead(string gitFolder)
+    private static Repository? Open(string gitFolder) =>
+        ReadText(Path.Combine(gitFolder, "HEAD")) is { } head && FindCommonFolder(gitFolder) is not null
+            ? new(gitFolder, head)
+            : null;
+
+    // Any folder can have a file "HEAD", so the folders that git needs are checked too.
+    private static Repository? OpenBare(string folder) =>
+        FindCommonFolder(folder) is { } common
+        && Directory.Exists(Path.Combine(common, "objects"))
+        && Directory.Exists(Path.Combine(common, "refs"))
+            ? Open(folder)
+            : null;
+
+    private static string? FindCommonFolder(string gitFolder)
+    {
+        var link = ReadText(CommonLink(gitFolder));
+        if (link is null)
+            return gitFolder;
+        if (link.Contains('\0'))
+            return null;
+
+        var common = Path.GetFullPath(link, gitFolder);
+        return Directory.Exists(common) ? common : null;
+    }
+
+    private static string CommonLink(string gitFolder) => Path.Combine(gitFolder, "commondir");
+
+    private static string? ReadText(string file)
     {
         try
         {
-            return File.ReadAllText(Path.Combine(gitFolder, "HEAD")).TrimEnd();
+            return File.ReadAllText(file).TrimEnd();
         }
         catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -79,5 +104,5 @@ internal static class GitHeadReader
 
     private static bool IsCommit(string head) => head.Length is 40 or 64 && head.All(char.IsAsciiHexDigit);
 
-    private readonly record struct Repository(string Folder, string Head);
+    private sealed record Repository(string Folder, string Head);
 }

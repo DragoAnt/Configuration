@@ -21,6 +21,44 @@ public sealed class GitReftableTests : IDisposable
     }
 
     [Fact]
+    public void Reftable_without_a_commit_has_a_branch()
+    {
+        _git.SkipWithoutReftable();
+
+        _git.ReadBranch(_git.Init(options: "--ref-format=reftable")).Should().Be("main");
+    }
+
+    [Fact]
+    public void A_damaged_reftable_is_an_error()
+    {
+        _git.SkipWithoutReftable();
+        var folder = _git.InitWithCommit(options: "--ref-format=reftable");
+        File.WriteAllText(Path.Combine(folder, ".git", "reftable", "tables.list"), "hunter2.ref\n");
+
+        _git.Open(folder).Fail("~{branch ?? dev}").Should().Contain("git cannot read the repository").And.Contain("git status");
+    }
+
+    [Fact]
+    public void A_tag_with_the_same_name_does_not_change_the_branch()
+    {
+        _git.SkipWithoutReftable();
+        var folder = _git.InitWithCommit(options: "--ref-format=reftable");
+        TestRepository.Git(folder, "tag", "main");
+
+        _git.Open(folder).Read("~{branch}").Should().Be("main");
+    }
+
+    [Fact]
+    public void Reftable_that_is_not_on_a_branch_has_no_value()
+    {
+        _git.SkipWithoutReftable();
+        var folder = _git.InitWithCommit(options: "--ref-format=reftable");
+        TestRepository.Git(folder, "symbolic-ref", "HEAD", "refs/remotes/origin/main");
+
+        _git.Open(folder).Read("~{branch ?? dev}").Should().Be("dev");
+    }
+
+    [Fact]
     public void Git_is_asked_only_for_reftable()
     {
         var folder = _git.Init();
@@ -36,7 +74,7 @@ public sealed class GitReftableTests : IDisposable
         string Ask(string gitFolder)
         {
             asked.Add(gitFolder);
-            return "answer";
+            return "refs/heads/answer";
         }
     }
 

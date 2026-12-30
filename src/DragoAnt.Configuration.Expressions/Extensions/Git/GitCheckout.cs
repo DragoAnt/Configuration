@@ -41,9 +41,9 @@ internal sealed class GitCheckout
     private static string? AskGit(ExpressionContext context, string gitFolder)
     {
         var repository = $"--git-dir={gitFolder}";
-        if (context.RunCommand("git", repository, "symbolic-ref", "--short", "HEAD") is { } branch)
-            return branch;
-        if (context.RunCommand("git", repository, "rev-parse", "--git-dir") is not null)
+        if (context.RunCommand("git", repository, "symbolic-ref", "HEAD") is { } reference)
+            return reference;
+        if (context.RunCommand("git", repository, "rev-parse", "--verify", "--quiet", "HEAD") is not null)
             return null;
 
         throw context.Fail(

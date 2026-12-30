@@ -5,9 +5,6 @@ namespace DragoAnt.Configuration.Expressions;
 /// <example><code>o.AddExtension&lt;EnvironmentExtension&gt;();</code></example>
 public sealed class EnvironmentExtension : ExpressionExtension<ExpressionContext>
 {
-    private const string User = "user";
-    private const string Machine = "machine";
-
     /// <inheritdoc/>
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
@@ -15,8 +12,8 @@ public sealed class EnvironmentExtension : ExpressionExtension<ExpressionContext
     protected internal override void AddBuiltInFunctions() =>
         AddFunc(Names.Env, (_, name) => Environment.GetEnvironmentVariable(name))
             .AddFunc(Names.File, LocalFile.Read)
-            .AddFunc(User, _ => Environment.UserName)
-            .AddFunc(Machine, _ => Environment.MachineName.ToLowerInvariant());
+            .AddFunc(Names.User, _ => Environment.UserName)
+            .AddFunc(Names.Machine,_ => Environment.MachineName.ToLowerInvariant());
 
     /// <summary>The names of the functions as they are written in a value.</summary>
     /// <remarks><see href="https://dragoant.github.io/Configuration/environment/"/></remarks>
@@ -38,5 +35,18 @@ public sealed class EnvironmentExtension : ExpressionExtension<ExpressionContext
         /// </remarks>
         /// <example><code>"Main": "Server=db;Password=~{file(keys/db.txt) | conn}"</code></example>
         public const string File = "file";
+
+        /// <summary>Gives the name of the user that runs the application: <c>~{user}</c>.</summary>
+        /// <remarks>
+        /// <see href="https://dragoant.github.io/Configuration/environment/#user"/>,
+        /// special characters: <see href="https://dragoant.github.io/Configuration/formats/"/>
+        /// </remarks>
+        /// <example><code>"Main": "Server=db;Database=orders-~{user | conn}"</code></example>
+        public const string User = "user";
+
+        /// <summary>Gives the name of the machine in lower case: <c>~{machine}</c>.</summary>
+        /// <remarks><see href="https://dragoant.github.io/Configuration/environment/#machine"/></remarks>
+        /// <example><code>"Queue": "orders-~{machine}"</code></example>
+        public const string Machine = "machine";
     }
 }

@@ -1,16 +1,11 @@
 # Third-party notices
 
-This repository and its packages contain code from the project below.
-
 ## dotnet/sourcelink
 
-- Source: https://github.com/dotnet/sourcelink
-- Commit: `ec081bf5b321455c0778c96ae3d620a03e670dc0`
-- Used: the lookup of a git repository in `GitRepository.cs`
-- Adapted in: `src/DragoAnt.Configuration.Expressions/Extensions/Git/GitHeadReader.cs`
-- License: MIT
+Source: https://github.com/dotnet/sourcelink (commit ec081bf5b321455c0778c96ae3d620a03e670dc0)
+Used in: src/DragoAnt.Configuration.Expressions/Extensions/Git/GitHeadReader.cs (the lookup of a repository, from GitRepository.cs)
+License: MIT — Copyright (c) .NET Foundation and Contributors
 
-```text
 The MIT License (MIT)
 
 Copyright (c) .NET Foundation and Contributors
@@ -34,4 +29,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-```

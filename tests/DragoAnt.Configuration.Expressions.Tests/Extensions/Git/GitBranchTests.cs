@@ -71,6 +71,24 @@ public sealed class GitBranchTests : IDisposable
     }
 
     [Fact]
+    public void A_bare_repository_gives_its_branch()
+    {
+        var folder = _git.Init(options: "--bare");
+
+        _git.ReadBranch(folder).Should().Be("main");
+        _git.ReadBranch(_git.AddFolder("main", "app")).Should().Be("main");
+    }
+
+    [Fact]
+    public void A_folder_with_only_a_head_file_is_not_a_repository()
+    {
+        _git.Init();
+        File.WriteAllText(Path.Combine(_git.AddFolder("main", "app"), "HEAD"), "ref: refs/heads/wrong\n");
+
+        _git.ReadBranch(_git.Folder("main", "app")).Should().Be("main");
+    }
+
+    [Fact]
     public void A_head_that_is_not_a_branch_has_no_value()
     {
         var folder = _git.Init();
