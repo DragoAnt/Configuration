@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
+    <PackageReference Include="Testcontainers" Version="4.17.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="$(ExtensionsHostingVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/DragoAnt.Configuration.Expressions.Azure/DragoAnt.Configuration.Expressions.Azure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Shared/*.cs" LinkBase="Shared" />
+    <Compile Include="../DragoAnt.Configuration.Expressions.Tests/RecordingLoggerProvider.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+</Project>
