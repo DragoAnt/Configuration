@@ -1,0 +1,111 @@
+using DragoAnt.Configuration.Expressions.Evaluation;
+using DragoAnt.Configuration.Expressions.Parsing;
+using DragoAnt.Configuration.Expressions.Provider;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Primitives;
+
+namespace DragoAnt.Configuration.Expressions.Presets;
+
+internal sealed record ChosenPreset(string Name, IReadOnlyList<PresetProblem> Problems)
+{
+    public void ThrowProblemOf(string key)
+    {
+        foreach (var problem in Problems)
+        {
+            if (key.StartsWith(problem.Key, StringComparison.OrdinalIgnoreCase)
+                && (key.Length == problem.Key.Length || key[problem.Key.Length] == ':'))
+            {
+                throw problem.Error();
+            }
+        }
+    }
+}
+
+/// <summary>Finds the chosen preset for each read; only its check is kept, until a source changes.</summary>
+internal sealed class PresetChooser(SourceValues plain, TemplateEvaluator evaluator)
+{
+    private Checked? _last;
+    private int _version;
+
+    public void Forget() => Interlocked.Increment(ref _version);
+
+    public ChosenPreset? Choose(string presetKey)
+    {
+        var raw = plain.ReadFinal(presetKey);
+        if (string.IsNullOrEmpty(raw.Text))
+            return null;
+
+        var values = new ChoiceValues(plain, presetKey, raw);
+        var name = evaluator.Evaluate(presetKey, raw, values);
+        if (name.Length == 0)
+            return null;
+
+        IConfigurationProvider[] providers = [.. plain.ProvidersBefore];
+        var preset = Find(name, providers) ?? throw Errors.UnknownPreset(
+            presetKey,
+            raw.Source,
+            TemplateParser.NeedsParsing(raw.Text!) ? null : name,
+            NamesIn(providers));
+
+        foreach (var key in values.ReadKeys)
+        {
+            var presetValueKey = PresetSection.KeyOf(preset.Name, key);
+            if (providers.FirstOrDefault(provider => provider.TryGet(presetValueKey, out _)) is { } changing)
+                throw Errors.PresetReadsItself(presetKey, new RawValue(null, changing, preset.Name).Source);
+        }
+
+        return preset;
+    }
+
+    /// <summary>The value of the key that chooses, as the choice itself reads it.</summary>
+    public string ReadChoice(string presetKey, RawValue raw) =>
+        evaluator.Evaluate(presetKey, raw, new ChoiceValues(plain, presetKey, raw));
+
+    private ChosenPreset? Find(string name, IConfigurationProvider[] providers)
+    {
+        var version = Volatile.Read(ref _version);
+        if (Volatile.Read(ref _last) is { } last && last.IsFor(name, version, providers))
+            return last.Preset;
+
+        // The tokens come before the values, so a change during the check is seen by the next read.
+        IChangeToken[] tokens = [.. providers.Select(provider => provider.GetReloadToken())];
+        var declared = NamesIn(providers).FirstOrDefault(each => string.Equals(each, name, StringComparison.OrdinalIgnoreCase));
+        if (declared is null)
+            return null;
+
+        var preset = new ChosenPreset(declared, PresetRules.FindProblems(declared, providers));
+        Volatile.Write(ref _last, new(preset, version, providers, tokens));
+        return preset;
+    }
+
+    private static IReadOnlyList<string> NamesIn(IEnumerable<IConfigurationProvider> providers) =>
+    [
+        .. providers
+            .SelectMany(provider => PresetSection.Children(provider, PresetSection.Name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(ConfigurationKeyComparer.Instance),
+    ];
+
+    private sealed record Checked(ChosenPreset Preset, int Version, IConfigurationProvider[] Providers, IChangeToken[] Tokens)
+    {
+        public bool IsFor(string name, int version, IConfigurationProvider[] providers) =>
+            Version == version
+            && string.Equals(Preset.Name, name, StringComparison.OrdinalIgnoreCase)
+            && Providers.SequenceEqual(providers)
+            && !Tokens.Any(token => token.HasChanged);
+    }
+
+    /// <summary>The values without a preset; it remembers what the choice read.</summary>
+    private sealed class ChoiceValues(SourceValues plain, string presetKey, RawValue raw) : IRawValues
+    {
+        public List<string> ReadKeys { get; } = [presetKey];
+
+        public string? Preset => throw Errors.PresetReadsItself(presetKey, raw.Source);
+
+        public RawValue ReadFinal(string key)
+        {
+            ReadKeys.Add(key);
+            return plain.ReadFinal(key);
+        }
+    }
+}

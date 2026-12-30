@@ -61,7 +61,7 @@ When the host starts, all values are read once, before any hosted service starts
 - In `Development`, an unknown function, a missing value or a store that does not answer stops the start.
 - In every other environment, an expression in a value that counts stops the start.
 - The check runs before the validation of options and before the constructors of your hosted services, so they do not hide other mistakes.
-- The section `Presets` at the top level is not checked. The name is kept for a later package.
+- The section `Presets` at the top level is not checked. The values of a chosen [preset](presets.md) are.
 
 A host that is built but never started has no check.
 

@@ -73,7 +73,7 @@ internal static class SettingsCheck
                 if (function.ArgumentCount is { } count && count != part.Arguments.Count)
                     yield return $"the function '{part.Name}' takes {count} arguments, not {part.Arguments.Count}.";
             }
-            else if (part.Name != Names.Config && !part.Name.Split(':').All(added.Contains))
+            else if (part.Name is not (Names.Config or Names.Preset) &&!part.Name.Split(':').All(added.Contains))
             {
                 yield return $"no package has the function '{part.Name}', and no csharp block of the page names it.";
             }

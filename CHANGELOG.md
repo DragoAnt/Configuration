@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-beta.2
+
+- `UsePresets("Preset")` lays one named section of `Presets` over the other values, and `~{preset}` gives its name.
+
 ## 0.1.0-beta.1
 
 The first beta. The packages have builds for .NET Standard 2.0, .NET 10 and .NET 11, so they also work on .NET 8, .NET 9 and .NET Framework 4.8.

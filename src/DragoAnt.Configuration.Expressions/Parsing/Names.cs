@@ -4,8 +4,9 @@ internal static class Names
 {
     public const string Directive = "prefix";
     public const string Config = "config";
+    public const string Preset = "preset";
 
-    private static readonly string[] Reserved = [Directive, Config, "var", "arg", "preset"];
+    private static readonly string[] Reserved = [Directive, Config, "var", "arg", Preset];
 
     public static bool IsWordCharacter(char value) => char.IsAsciiLetterOrDigit(value) || value is '-' or '_';
 

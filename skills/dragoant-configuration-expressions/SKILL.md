@@ -75,6 +75,7 @@ The same call works on `WebApplication.CreateBuilder(args)` and on `Host.CreateD
 | the host port of a container | `~{docker(container, port)}` | `DockerExtension` |
 | the namespace or context of kubectl | `~{kube(namespace)}`, `~{kube(context)}` | `KubernetesExtension` |
 | the value of another key | `~{config(Section:Key)}` | nothing, it is built in |
+| the name of the chosen preset | `~{preset}` | `o.UsePresets("Preset")` |
 | anything else | your own name | `o.AddFunc("name", ctx => ...)` |
 
 For a secret, take the store that the team already uses. Ask when you do not know it. Do not choose one yourself.
@@ -88,6 +89,22 @@ A value goes into the text as it is. A special character in it can break the tex
 - **In an address:** `amqp://app:~{env(DB_PWD) | url}@mq`. Without the format, the password `p@ss/w#1` moves the host.
 
 `conn` is right only when the expression is the whole value of a pair: `Password=~{... | conn}`. It is wrong in `Database=retail-~{branch | conn}`, because it can put quotes in the middle of the value.
+
+## Several environments, one word
+
+`o.UsePresets("Preset")` lays the section `Presets:<name>` over the other values. The key `Preset`, for example a variable in the launch profile, has the name:
+
+```jsonc
+{
+  "Vars": { "Suffix": ".dev.contoso.example" },
+  "Orders": "https://orders~{config(Vars:Suffix)}",
+  "Presets": {
+    "stage": { "Vars": { "Suffix": ".stage.contoso.example" } }
+  }
+}
+```
+
+A value of a preset has the place of its source: in one file the preset wins, and a plain value in a later source wins over it. To change one value on one machine, write it into the same preset in `secrets.json`. A preset needs a list that is as long as the one below it.
 
 ## Rules that matter
 

@@ -1,14 +1,18 @@
 using DragoAnt.Configuration.Expressions.Evaluation;
 using DragoAnt.Configuration.Expressions.Parsing;
+using DragoAnt.Configuration.Expressions.Presets;
 using Microsoft.Extensions.Configuration;
 
 namespace DragoAnt.Configuration.Expressions.Provider;
 
-internal sealed class ExpressionConfigurationProvider : ConfigurationProvider, IRawValues
+internal sealed class ExpressionConfigurationProvider : ConfigurationProvider
 {
+    private readonly ExpressionOptions _options;
     private readonly Func<EvaluationSettings> _settings;
     private readonly Func<IEnumerable<IConfigurationProvider>> _providers;
     private readonly TemplateEvaluator _evaluator;
+    private readonly SourceValues _plain;
+    private readonly PresetChooser _presets;
 
     public ExpressionConfigurationProvider(
         ExpressionOptions options,
@@ -18,13 +22,18 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider, I
         Func<EvaluationSettings> settings,
         Func<IEnumerable<IConfigurationProvider>> providers)
     {
+        _options = options;
         _settings = settings;
         _providers = providers;
-        _evaluator = new(options, options.Registry, cache, replaced, log, this, settings);
+        _evaluator = new(options, options.Registry, cache, replaced, log, settings);
+        _plain = new(options, this, providers);
+        _presets = new(_plain, _evaluator);
         Log = log;
     }
 
     public ResolutionLog Log { get; }
+
+    public string? PresetKey => _options.PresetKey;
 
     public IReadOnlyCollection<string> ReferencedKeys => _evaluator.ReferencedKeys;
 
@@ -32,39 +41,59 @@ internal sealed class ExpressionConfigurationProvider : ConfigurationProvider, I
 
     public string Mode => _settings().Mode.ToString();
 
+    public ChosenPreset? ChoosePreset() => PresetKey is { } presetKey ? _presets.Choose(presetKey) : null;
+
     public override bool TryGet(string key, out string? value)
     {
-        var raw = ReadBefore(key);
-        if (raw.Text is null || !TemplateParser.NeedsParsing(raw.Text))
+        value = null;
+        if (PresetKey is { } presetKey)
         {
-            value = null;
-            return false;
+            if (IsOutsideOfPresets(key))
+                return false;
+            if (string.Equals(key, presetKey, StringComparison.OrdinalIgnoreCase))
+                return TryGetChoice(key, out value);
         }
 
-        value = _evaluator.Evaluate(key, raw);
+        var values = ChoosePreset() is { } preset ? _plain.With(preset) : _plain;
+        var raw = values.ReadBefore(key);
+        if (raw.Preset is null && !NeedsReplacing(raw))
+            return false;
+
+        value = raw.Text is null ? null : _evaluator.Evaluate(key, raw, values);
         return true;
     }
+
+    public override IEnumerable<string> GetChildKeys(IEnumerable<string> earlierKeys, string? parentPath)
+    {
+        if (PresetKey is null || IsOutsideOfPresets(parentPath) || ChoosePreset() is not { } preset)
+            return base.GetChildKeys(earlierKeys, parentPath);
+
+        var parentInPreset = PresetSection.KeyOf(preset.Name, parentPath);
+        var added = _plain.ProvidersBefore.SelectMany(provider => PresetSection.Children(provider, parentInPreset));
+        return base.GetChildKeys(earlierKeys.Concat(added), parentPath);
+    }
+
+    public override void Load() => _presets.Forget();
 
     public override void Set(string key, string? value)
     {
         // The setter of the configuration calls every provider; the real ones keep the value.
+        _presets.Forget();
     }
-
-    public RawValue ReadBefore(string key) => ReadLast(_providers().TakeWhile(provider => provider != this), key);
-
-    public RawValue ReadFinal(string key) => ReadLast(_providers(), key);
 
     public override string ToString() => $"DragoAnt.Configuration.Expressions ({Mode})";
 
-    // After a second call of AddExpressions the chain can have two of our providers: a result must not be read as raw text.
-    private static RawValue ReadLast(IEnumerable<IConfigurationProvider> providers, string key)
+    private bool TryGetChoice(string key, out string? value)
     {
-        foreach (var provider in providers.Where(provider => provider is not ExpressionConfigurationProvider).Reverse())
-        {
-            if (provider.TryGet(key, out var text))
-                return new(text, provider);
-        }
-
-        return default;
+        var raw = _plain.ReadBefore(key);
+        value = NeedsReplacing(raw) ? _presets.ReadChoice(key, raw) : null;
+        return value is not null;
     }
+
+    // Of two providers in one chain the last one has seen all presets, and it was asked first.
+    private bool IsOutsideOfPresets(string? key) =>
+        (key is not null && PresetSection.Contains(key))
+        || _providers().SkipWhile(provider => provider != this).Skip(1).Any(provider => provider is ExpressionConfigurationProvider);
+
+    private static bool NeedsReplacing(RawValue raw) => raw.Text is { } text && TemplateParser.NeedsParsing(text);
 }

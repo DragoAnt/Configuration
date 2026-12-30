@@ -1,5 +1,6 @@
 using DragoAnt.Configuration.Expressions.Evaluation;
 using DragoAnt.Configuration.Expressions.Parsing;
+using DragoAnt.Configuration.Expressions.Presets;
 using DragoAnt.Configuration.Expressions.Provider;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -8,8 +9,6 @@ namespace DragoAnt.Configuration.Expressions.Hosting;
 
 internal sealed class ExpressionVerifier
 {
-    private const string PresetsSection = "Presets";
-
     private readonly IConfigurationRoot _root;
     private readonly ExpressionConfigurationProvider _expressions;
     private readonly IConfigurationProvider[] _laterFromLast;
@@ -61,14 +60,44 @@ internal sealed class ExpressionVerifier
 
     private void Check()
     {
+        CheckPreset();
         CheckValues();
         CheckReferencedKeys();
         ThrowErrors();
     }
 
+    // Without a preset no value can be read, so a wrong choice ends the check.
+    private void CheckPreset()
+    {
+        if (_expressions.PresetKey is not { } presetKey)
+            return;
+
+        if (_root is not IConfigurationBuilder && TryGetLater(presetKey, out var later))
+            _errors.Add(Errors.LaterPresetChoice(presetKey, later.Source));
+        try
+        {
+            CheckLaterPreset(_expressions.ChoosePreset());
+        }
+        catch (ExpressionException error)
+        {
+            _errors.Add(error);
+            ThrowErrors();
+        }
+    }
+
+    private void CheckLaterPreset(ChosenPreset? preset)
+    {
+        if (preset is null)
+            return;
+
+        var key = PresetSection.KeyOf(preset.Name, null);
+        foreach (var provider in _laterFromLast.Where(provider => PresetSection.Children(provider, key).Count > 0))
+            _errors.Add(Errors.LaterPreset(key, new RawValue(null, provider).Source));
+    }
+
     private void CheckValues()
     {
-        foreach (var key in _root.GetChildren().Where(section => !IsPresets(section)).SelectMany(KeysOf))
+        foreach (var key in _root.GetChildren().Where(section => !PresetSection.Contains(section.Key)).SelectMany(KeysOf))
         {
             try
             {
@@ -135,9 +164,6 @@ internal sealed class ExpressionVerifier
         value = default;
         return false;
     }
-
-    private static bool IsPresets(IConfigurationSection section) =>
-        string.Equals(section.Key, PresetsSection, StringComparison.OrdinalIgnoreCase);
 
     // AsEnumerable reads each value on its way, so it would stop at the first error.
     private static IEnumerable<string> KeysOf(IConfigurationSection section) =>
