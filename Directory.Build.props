@@ -8,7 +8,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <MicrosoftVersion>10.0.16</MicrosoftVersion>
+    <MicrosoftVersion>11.0.1</MicrosoftVersion>
     <MicrosoftVersion Condition="'$(TargetFramework)' == 'net11.0'">11.0.1</MicrosoftVersion>
   </PropertyGroup>
 
