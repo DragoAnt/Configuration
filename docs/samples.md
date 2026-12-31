@@ -9,7 +9,7 @@ The folder [samples](https://github.com/DragoAnt/Configuration/tree/main/samples
 | `Web.Tests` | xUnit v3 and `WebApplicationFactory`: both presets, and a start in `Production` |
 | `Web/Dockerfile` | the published application in a container, in the environment `Production` |
 
-To run a sample you need the .NET SDK 10 or newer. `Console` and `Web` can be copied alone. `Web.Tests` tests `Web`, so copy both, and `global.json` with them for `dotnet test`.
+To run a sample you need the .NET SDK 10. With a newer SDK, also install the runtimes of .NET 10 and ASP.NET Core 10: without them the samples build, but they do not start. `Console` and `Web` can be copied alone. `Web.Tests` tests `Web`, so copy both, and `global.json` with them for `dotnet test`.
 
 ## Run them
 

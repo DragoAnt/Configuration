@@ -69,28 +69,32 @@ public sealed class GitTicketTests : IDisposable
         Read(branch, git => git.TicketStyles = TicketStyle.Number).Should().Be(ticket);
 
     [Theory]
-    [InlineData("feat(ABC-50)", "ABC-50")]
-    [InlineData("robin/feat(ABC-50)-login", "ABC-50")]
     [InlineData("fix(#123)", "123")]
     [InlineData("fix(123)", "123")]
-    [InlineData("feat(ABCDEFGHIJ-1)", "ABCDEFGHIJ-1")]
-    [InlineData("feat(ABCDEFGHIJK-1)", None)]
-    [InlineData("feat(A-1)", None)]
-    [InlineData("feat(AB2-1)", None)]
+    [InlineData("robin/fix(123)-login", "123")]
+    [InlineData("fix(utf-8)/fix(123)", "123")]
+    [InlineData("fix(utf-8)", None)]
+    [InlineData("feat(ABC-50)", None)]
     [InlineData("feat(login)", None)]
+    [InlineData("fix(123", None)]
+    [InlineData("fix(123abc)", None)]
+    [InlineData("(123)", None)]
+    [InlineData("feature/123", None)]
+    [InlineData("main", None)]
+    public void Without_projects_a_scope_gives_only_a_number(string branch, string ticket) =>
+        Read(branch, git => git.TicketStyles = TicketStyle.Scope).Should().Be(ticket);
+
+    [Theory]
+    [InlineData("feat(ABC-50)", "ABC-50")]
+    [InlineData("robin/feat(ABC-50)-login", "ABC-50")]
+    [InlineData("feat(OPS-7)", "OPS-7")]
+    [InlineData("feat(#123)", "123")]
+    [InlineData("feat(utf-8)", None)]
     [InlineData("feat(ABC-50", None)]
     [InlineData("feat(ABC-50abc)", None)]
     [InlineData("(ABC-50)", None)]
     [InlineData("feature/ABC-50", None)]
-    [InlineData("main", None)]
-    public void A_scope_gives_the_id_in_the_brackets(string branch, string ticket) =>
-        Read(branch, git => git.TicketStyles = TicketStyle.Scope).Should().Be(ticket);
-
-    [Theory]
-    [InlineData("feat(utf-8)", None)]
-    [InlineData("feat(OPS-7)", "OPS-7")]
-    [InlineData("feat(#123)", "123")]
-    public void The_projects_count_for_a_key_in_a_scope(string branch, string ticket) => Read(branch, git =>
+    public void With_projects_a_scope_also_gives_a_key(string branch, string ticket) => Read(branch, git =>
     {
         git.TicketStyles = TicketStyle.Scope;
         git.TicketProjects = Projects;

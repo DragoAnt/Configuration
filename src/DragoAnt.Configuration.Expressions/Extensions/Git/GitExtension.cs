@@ -29,7 +29,8 @@ public sealed class GitExtension : ExpressionExtension<GitContext>
     /// <summary>The projects whose keys are tickets, in any letter case; empty by default, and <see cref="TicketStyle.Key"/> needs at least one.</summary>
     /// <remarks>
     /// Without it <c>~{ticket}</c> is an error that <c>??</c> does not hide, because the branch <c>fix/utf-8</c> would have the ticket
-    /// <c>utf-8</c>. The other styles and a pattern do not need it. A text that is not the name of a project throws:
+    /// <c>utf-8</c>. The other styles and a pattern do not need it, but <see cref="TicketStyle.Scope"/> then finds only numbers.
+    /// A text that is not the name of a project throws:
     /// <see href="https://dragoant.github.io/Configuration/git/#ticket"/>
     /// </remarks>
     /// <example><code>git.TicketProjects = ["ABC", "OPS"];</code></example>

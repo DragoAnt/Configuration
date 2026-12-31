@@ -1,6 +1,8 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace DragoAnt.Configuration.Expressions.Package.Tests;
 
@@ -26,6 +28,30 @@ public sealed class PackageTests
 
         configuration["Database"].Should().Be("retail-ABC-50");
         configuration["Copy"].Should().Be("retail-ABC-50");
+    }
+
+    [Fact]
+    public async Task A_host_in_development_replaces_an_expression()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var host = BuildHost("Development");
+
+        await host.StartAsync(token);
+
+        host.Services.GetRequiredService<IConfiguration>()["Database"].Should().Be("retail-abc-50");
+        await host.StopAsync(token);
+    }
+
+    [Fact]
+    public async Task An_expression_stops_the_start_of_a_host_in_production()
+    {
+        using var host = BuildHost("Production");
+
+        var start = () => host.StartAsync(TestContext.Current.CancellationToken);
+
+        var error = (await start.Should().ThrowAsync<ExpressionException>()).Which;
+        error.Code.Should().Be("not-local");
+        error.Keys.Should().Equal("Database");
     }
 
     [Fact]
@@ -57,9 +83,9 @@ public sealed class PackageTests
         var types = Assembly.Load(package).GetTypes();
 
         types.Should().NotBeEmpty();
-        foreach (var method in types.Where(type => !type.ContainsGenericParameters).SelectMany(MethodsOf))
+        foreach (var method in types.SelectMany(MethodsOf))
         {
-            var load = () => RuntimeHelpers.PrepareMethod(method.MethodHandle);
+            var load = () => RuntimeHelpers.PrepareMethod(method.MethodHandle, [.. TypeParametersOf(method).Select(FittingType)]);
             load.Should().NotThrow("{0}.{1} must load", method.DeclaringType, method.Name);
         }
     }
@@ -73,6 +99,13 @@ public sealed class PackageTests
         RestoredPackages.FindMissingReferences(package).Should().BeEmpty();
     }
 
+    private static IHost BuildHost(string environment)
+    {
+        var builder = Host.CreateApplicationBuilder([$"--environment={environment}"]);
+        builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
+        return builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50")).Build();
+    }
+
     private static IConfigurationRoot Build(params KeyValuePair<string, string?>[] values) => new ConfigurationBuilder()
         .AddInMemoryCollection(values)
         .AddExpressions(ExpressionMode.Expand, o => o
@@ -83,6 +116,22 @@ public sealed class PackageTests
 
     private static IEnumerable<MethodBase> MethodsOf(Type type) => type.GetMethods(Declared)
         .Concat<MethodBase>(type.GetConstructors(Declared))
-        .Where(method => !method.IsAbstract && !method.ContainsGenericParameters
-            && (method.Attributes & MethodAttributes.PinvokeImpl) == 0);
+        .Where(method => !method.IsAbstract && (method.Attributes & MethodAttributes.PinvokeImpl) == 0
+            && !(method.ContainsGenericParameters && IsPolyfill(type)));
+
+    // The build for .NET Standard has this code of another package, and its generic methods need special type arguments.
+    private static bool IsPolyfill(Type type) => type.Namespace?.Split('.')[0] is "Polyfills" or "System";
+
+    private static IEnumerable<Type> TypeParametersOf(MethodBase method) => method.DeclaringType!.GetGenericArguments()
+        .Concat(method.IsGenericMethodDefinition ? method.GetGenericArguments() : []);
+
+    // A class or an interface fits its own constraint, but an abstract one does not fit new().
+    private static RuntimeTypeHandle FittingType(Type parameter)
+    {
+        var attributes = parameter.GenericParameterAttributes;
+        var type = attributes.HasFlag(GenericParameterAttributes.NotNullableValueTypeConstraint) ? typeof(int)
+            : attributes.HasFlag(GenericParameterAttributes.DefaultConstructorConstraint) ? typeof(GitExtension)
+            : parameter.GetGenericParameterConstraints().FirstOrDefault() ?? typeof(string);
+        return type.TypeHandle;
+    }
 }

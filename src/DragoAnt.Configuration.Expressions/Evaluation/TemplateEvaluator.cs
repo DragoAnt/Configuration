@@ -217,7 +217,7 @@ internal sealed class TemplateEvaluator(
         if (part.Name == Names.Preset)
             throw Errors.NoPreset(place, options.PresetKey!);
         if (!Names.ReadsKey(part.Name))
-            throw Errors.NoValue(place, FindNearOfReads(part, result, origin));
+            throw Errors.NoValue(place);
         if (HidesArguments(part))
             throw Errors.HiddenKeyNotSet(place);
 
@@ -226,25 +226,6 @@ internal sealed class TemplateEvaluator(
         var description = name is null ? null : registry.FindVariable(name)?.Description;
         var near = name is null || part.Name != Names.Var ? null : FindNearVariable(name, origin);
         throw Errors.KeyNotSet(place, key, description, near);
-    }
-
-    /// <summary>The variable that a function probably meant when it read one that is not set.</summary>
-    private string? FindNearOfReads(ExpressionPart part, Result result, Origin origin)
-    {
-        if (HidesArguments(part))
-            return null;
-
-        foreach (var key in result.Settings.Select(options.Section.KeyOf))
-        {
-            if (options.Section.FindVariable(key) is { } name
-                && origin.Values.ReadFinal(key).Text is null
-                && FindNearVariable(name, origin) is { } near)
-            {
-                return near;
-            }
-        }
-
-        return null;
     }
 
     // A declared name is right: only its value is missing. A source can have the name itself with null.

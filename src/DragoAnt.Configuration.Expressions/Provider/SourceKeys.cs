@@ -1,3 +1,4 @@
+using DragoAnt.Configuration.Expressions.Hosting;
 using DragoAnt.Configuration.Expressions.Presets;
 using Microsoft.Extensions.Configuration;
 
@@ -10,10 +11,10 @@ internal static class SourceKeys
     public static IEnumerable<string> Of(IConfigurationProvider provider) =>
         Walk(ChildrenOf(provider, null), key => ChildrenOf(provider, key));
 
-    /// <summary>The keys of the section that have no keys below them, without the path of the section.</summary>
-    public static IEnumerable<string> LeavesIn(IConfigurationProvider provider, string section) =>
+    /// <summary>The keys below the section that have a text, without the path of the section.</summary>
+    public static IEnumerable<string> WithTextIn(IConfigurationProvider provider, string section) =>
         Walk(ChildrenOf(provider, section), key => ChildrenOf(provider, key))
-            .Where(key => PresetSection.Children(provider, key).Count == 0)
+            .Where(key => NameCheck.TryGet(provider, key, out var text) && text is not null)
             .Select(key => key[(section.Length + 1)..]);
 
     /// <summary>Says if a key is the section itself or below it.</summary>

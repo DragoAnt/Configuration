@@ -1,4 +1,5 @@
 using DragoAnt.Configuration.Expressions.Evaluation;
+using DragoAnt.Configuration.Expressions.Hosting;
 using DragoAnt.Configuration.Expressions.Parsing;
 using DragoAnt.Configuration.Expressions.Presets;
 using Microsoft.Extensions.Configuration;
@@ -21,10 +22,12 @@ internal sealed class SourceValues(
         get
         {
             var vars = options.Section.Vars;
-            var names = Providers.SelectMany(provider => SourceKeys.LeavesIn(provider, vars));
-            return preset is null
-                ? names
-                : names.Concat(ProvidersBefore.SelectMany(provider => SourceKeys.LeavesIn(provider, Presets.KeyOf(preset.Name, vars))));
+            var names = Providers.SelectMany(provider => SourceKeys.WithTextIn(provider, vars));
+            if (preset is not null)
+                names = names.Concat(ProvidersBefore.SelectMany(provider => SourceKeys.WithTextIn(provider, Presets.KeyOf(preset.Name, vars))));
+
+            var usage = VariableUsage.In(options.Section, Providers);
+            return names.Where(name => !usage.Hides(name));
         }
     }
 

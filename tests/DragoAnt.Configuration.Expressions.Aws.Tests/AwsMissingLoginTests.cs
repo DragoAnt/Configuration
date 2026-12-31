@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Amazon.Runtime;
 using Amazon.Runtime.CredentialManagement;
 
@@ -69,6 +70,34 @@ public sealed class AwsMissingLoginTests
             .Should().BeFalse();
         AwsReader.Fail("aws-secret(contoso)", x => (x.ServiceUrl, x.Profile, x.HasSsoToken) = (aws.Url, "contoso-sso", failing)).Should()
             .EndWith("#function-stopped");
+    }
+
+    [Fact]
+    public void A_check_of_the_login_that_hangs_ends_at_the_timeout()
+    {
+        using var aws = Text();
+        using var end = new ManualResetEventSlim();
+        using var started = new ManualResetEventSlim();
+        var time = Stopwatch.StartNew();
+        try
+        {
+            AwsReader.Fail("aws-secret(contoso)", x =>
+            {
+                (x.ServiceUrl, x.Profile, x.FunctionTimeout) = (aws.Url, "contoso-sso", TimeSpan.FromSeconds(3));
+                x.HasSsoToken = _ =>
+                {
+                    started.Set();
+                    return end.Wait(TimeSpan.FromMinutes(1));
+                };
+            }).Should().Contain("took longer than 3 s.").And.Contain("Fix: check what the function waits for").And.EndWith("#timeout");
+        }
+        finally
+        {
+            end.Set();
+        }
+
+        time.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "the check itself waits longer");
+        started.IsSet.Should().BeTrue("the time must end in the check, not before it");
     }
 
     [Theory]

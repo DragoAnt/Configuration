@@ -251,9 +251,9 @@ internal static partial class Errors
         $"write {expected}; quote an argument that has a comma, like 'a, b'.",
         "argument-count");
 
-    public static ExpressionException NoValue(ErrorPlace place, string? nearVariable) => InExpression(
+    public static ExpressionException NoValue(ErrorPlace place) => InExpression(
         place,
-        $"has no value.{(nearVariable is null ? "" : $" A variable that the function reads is not set.{DidYouMean(nearVariable)}")}",
+        "has no value.",
         "set the value where the function reads it, or add a fallback with ??.",
         "no-value");
 

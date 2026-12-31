@@ -55,7 +55,8 @@ public sealed class GitTicketProjectsTests
 
     [Theory]
     [InlineData(TicketStyle.Number, "123-login", "123")]
-    [InlineData(TicketStyle.Scope, "feat(ABC-50)", "ABC-50")]
+    [InlineData(TicketStyle.Scope, "fix(#123)", "123")]
+    [InlineData(TicketStyle.Scope, "fix(utf-8)", "dev")]
     [InlineData(TicketStyle.Number | TicketStyle.Scope, "release/beta-1", "dev")]
     public void The_other_styles_need_no_projects(TicketStyle styles, string branch, string ticket) =>
         Read(branch, git => git.TicketStyles = styles).Should().Be(ticket);

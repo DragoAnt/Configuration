@@ -259,7 +259,7 @@ No setup. The repository is found from the content root upwards.
 }
 ```
 
-- `~{ticket}` is the id of the task in the branch: `feature/ABC-50-login` gives `ABC-50`. Set the projects of the team, `git.TicketProjects = ["ABC"]`. Without them it is the error `ticket-settings`, and `??` does not hide it. For `123-login` or `#123` set `git.TicketStyles = TicketStyle.Number`, for `feat(ABC-50)` `TicketStyle.Scope`, for anything else `git.TicketPattern = "task_(?<ticket>[0-9]+)"`.
+- `~{ticket}` is the id of the task in the branch: `feature/ABC-50-login` gives `ABC-50`. Set the projects of the team, `git.TicketProjects = ["ABC"]`. Without them it is the error `ticket-settings`, and `??` does not hide it. For `123-login` or `#123` set `git.TicketStyles = TicketStyle.Number`, for `fix(#123)` `TicketStyle.Scope`, which finds `feat(ABC-50)` only with `ABC` in `TicketProjects`, for anything else `git.TicketPattern = "task_(?<ticket>[0-9]+)"`.
 - Do not set `git.TicketFromCommit = true` without being asked: after a merge or on a shared branch the last commit can belong to another ticket.
 - `~{worktree}` has no value in the main checkout. `~{port(5000)}` gives 5000 there, and another port in each worktree, always the same one for the same name.
 - The key `ConfigurationExpressions:GitBranch` wins over the repository. Use it in a container or in CI, where there is no branch, as the variable `ConfigurationExpressions__GitBranch`. Without a host, add the environment variables as a source before the expressions.

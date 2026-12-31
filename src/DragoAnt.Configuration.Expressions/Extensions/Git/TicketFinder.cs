@@ -101,16 +101,11 @@ internal sealed class TicketFinder
                 continue;
             for (var match = expression.Match(text); match.Success; match = match.NextMatch())
             {
-                if (match.Groups[ProjectGroup] is not { Success: true } project || IsAllowed(project.Value))
+                if (match.Groups[ProjectGroup] is not { Success: true } project || _projects.Contains(project.Value))
                     return match.Groups[TicketGroup].Value;
             }
         }
 
         return null;
     }
-
-    // Without projects only a key in the brackets of a scope comes here.
-    private bool IsAllowed(string project) => _projects.Count > 0
-        ? _projects.Contains(project)
-        : project.Length is >= 2 and <= 10 && project.All(char.IsAsciiLetter);
 }

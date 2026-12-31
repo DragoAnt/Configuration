@@ -23,27 +23,17 @@ public sealed class NearVariableTests
     public void A_similar_variable_that_is_only_declared_is_named() =>
         Fail(o => o.AddVar("Db:Host", "the server"), "~{var(Db:Hots)}").Message.Should().Contain("Did you mean Db:Host?");
 
-    [Fact]
-    public void A_function_that_reads_a_variable_gets_the_suggestion_too()
+    // The variable can be optional, and its name can come from a secret, so the error of a function says nothing about it.
+    [Theory]
+    [InlineData("~{read(Domian)}")]
+    [InlineData("~{own}")]
+    public void A_function_that_reads_a_variable_gets_no_suggestion(string text)
     {
-        var set = Fail(_ => { }, "~{read(Domian)}", ($"{Vars}:Domain", Secret));
-        var declared = Fail(o => o.AddVar("Domain", "the domain").AddFunc("own", ctx => ctx.ReadVariable("Domian")), "~{own}");
+        var error = Fail(o => o.AddFunc("own", ctx => ctx.ReadVariable("Domian")), text, ($"{Vars}:Domain", Secret));
 
-        foreach (var error in new[] { set, declared })
-        {
-            error.Code.Should().Be("no-value");
-            error.Message.Should().Contain("has no value. A variable that the function reads is not set. Did you mean Domain?").And
-                .NotContain(Secret);
-        }
+        error.Code.Should().Be("no-value");
+        error.Message.Should().Contain("has no value.").And.NotContain(Suggestion).And.NotContain(Secret);
     }
-
-    [Fact]
-    public void A_function_whose_variable_is_set_gets_no_suggestion() =>
-        Fail(
-            o => o.AddFunc("own", ctx => ctx.ReadVariable("Host") is null ? "" : null),
-            "~{own}",
-            ($"{Vars}:Host", "x"),
-            ($"{Vars}:Hosts", "x")).Message.Should().Contain("has no value.").And.NotContain(Suggestion);
 
     [Theory]
     [InlineData("~{var(Queue)}")]
@@ -61,6 +51,26 @@ public sealed class NearVariableTests
     [InlineData("~{read(~{secret})}")]
     public void A_name_that_can_be_a_secret_gets_no_suggestion(string text) =>
         Fail(_ => { }, text, ($"{Vars}:hunter4", "x")).Message.Should().NotContain(Suggestion).And.NotContain("hunter");
+
+    [Theory]
+    [InlineData("Other", "~{var('hunter4')}")]
+    [InlineData("Other", "~{config('ConfigurationExpressions:Vars:hunter4')}")]
+    [InlineData("Other", "~{read('hunter4')}")]
+    [InlineData("Other", "~{var('hunter4')")]
+    [InlineData($"{Stage}:Other", "~{var('hunter4')}")]
+    public void A_name_that_another_value_has_only_in_quotes_is_not_suggested(string key, string text) =>
+        Fail(_ => { }, "~{var(hunter3)}", ($"{Vars}:hunter4", "x"), (key, text)).Message.Should()
+            .NotContain(Suggestion).And.NotContain("hunter4");
+
+    [Fact]
+    public void A_name_that_another_value_has_also_without_quotes_is_suggested() =>
+        Fail(_ => { }, "~{var(Domian)}", ($"{Vars}:Domain", "x"), ("Quoted", "~{var('Domain')}"), ("Plain", "~{var(Domain)}"))
+            .Message.Should().Contain("Did you mean Domain?");
+
+    [Fact]
+    public void A_variable_with_keys_below_it_is_suggested() =>
+        Fail(_ => { }, "~{var(Domian)}", ($"{Vars}:Domain", "x"), ($"{Vars}:Domain:Port", "5"))
+            .Message.Should().Contain("Did you mean Domain?");
 
     [Fact]
     public void A_declared_name_is_right_so_it_gets_no_suggestion() =>

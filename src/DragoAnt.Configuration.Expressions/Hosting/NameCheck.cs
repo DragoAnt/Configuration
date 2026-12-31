@@ -104,7 +104,7 @@ internal sealed class NameCheck
     }
 
     // An inner configuration hides the names of its files. One with its own expressions has its own names.
-    private static IEnumerable<IConfigurationProvider> SourcesOf(IEnumerable<IConfigurationProvider> providers) =>
+    internal static IEnumerable<IConfigurationProvider> SourcesOf(IEnumerable<IConfigurationProvider> providers) =>
         providers.SelectMany(provider => provider switch
         {
             ExpressionConfigurationProvider => [],

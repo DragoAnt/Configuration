@@ -35,4 +35,15 @@ public sealed class SampleTests
         project.Descendants("ExpressionsVersion").Should().ContainSingle()
             .Which.Attribute("Condition")?.Value.Should().Be("'$(ExpressionsVersion)' == ''");
     }
+
+    [Fact]
+    public void The_samples_use_the_version_of_the_repository()
+    {
+        var version = XDocument.Parse(Repository.Read("Directory.Version.props")).Descendants("VersionPrefix").Single().Value;
+        var defaults = Repository.FindFiles("samples", "*.csproj")
+            .SelectMany(path => XDocument.Parse(Repository.Read(path)).Descendants("ExpressionsVersion"))
+            .Select(each => each.Value);
+
+        defaults.Should().NotBeEmpty().And.AllBe(version);
+    }
 }

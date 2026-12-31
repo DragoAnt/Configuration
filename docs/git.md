@@ -89,7 +89,7 @@ It has no value when the name has no ticket, and in the same cases as [`~{branch
 | `TicketPattern` | [your own regular expression](#ticket-pattern) in place of the two above |
 | `TicketFromCommit` | also reads the [last commit](#ticket-from-the-last-commit); off by default |
 
-**Set `TicketProjects`.** Without it `~{ticket}` is an [error](errors.md#ticket-settings), because `release/beta-1` would have the ticket `beta-1`. `??` does not hide it. `Number`, `Scope` and `TicketPattern` work without it, but then `Scope` takes any 2 to 10 letters for a project.
+**Set `TicketProjects`.** Without it `~{ticket}` is an [error](errors.md#ticket-settings), because `release/beta-1` would have the ticket `beta-1`. `??` does not hide it. `Number`, `Scope` and `TicketPattern` work without it, but then `Scope` finds only numbers.
 
 `TicketStyle.Key`, for Jira, YouTrack and Linear. The id is at the start of the name or after a `/`, and no letter or digit follows it:
 
@@ -107,13 +107,13 @@ It has no value when the name has no ticket, and in the same cases as [`~{branch
 | `123-login`, `feature/123-login`, `#123`, `gh-123` | `123` |
 | `feature/123`, `release/1.2`, `release/2026-12`, `main` | no value |
 
-`TicketStyle.Scope`, for Conventional Commits. The id is a key or a number in the brackets:
+`TicketStyle.Scope`, for Conventional Commits. The id is a number in the brackets, or a key of one of the `TicketProjects`:
 
 | Branch or commit | `~{ticket}` |
 | --- | --- |
-| `feat(ABC-50)`, `feat(ABC-50): add the login` | `ABC-50` |
 | `fix(#123)`, `fix(123)` | `123` |
-| `feat(login): add the page` | no value |
+| `feat(ABC-50)`, `feat(ABC-50): add the login` | `ABC-50`, and no value without the project `ABC` |
+| `fix(utf-8)`, `feat(login): add the page` | no value |
 
 Several styles are allowed: `git.TicketStyles = TicketStyle.Key | TicketStyle.Number`. The first one in the order `Key`, `Number`, `Scope` wins, not the first one in the name.
 

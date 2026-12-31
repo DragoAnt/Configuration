@@ -467,8 +467,6 @@ For `~{preset}` the error names the key that chooses the [preset](presets.md), b
 
 For `~{keyring-user(my-db)}` the error has the command that stores the entry, with `NAME` for the name of the entry. The expression in the error shows this name as you wrote it, but never a quoted or computed one.
 
-When your function reads a variable with [`ctx.ReadVariable`](functions.md#context) that is not set, and a similar one exists, the error adds `Did you mean Domain?`.
-
 A key that `config` or `var` does not find is another error, [Key not set](#key-not-set).
 
 ## Key not set
