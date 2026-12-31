@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <MicrosoftVersion>10.0.16</MicrosoftVersion>
+    <MicrosoftVersion>11.0.1</MicrosoftVersion>
     <MicrosoftVersion Condition="'$(TargetFramework)' == 'net11.0'">11.0.1</MicrosoftVersion>
     <!-- What the packages ask for: an application may have an older patch. The tests use the newest one, and so does System.Text.Json: its old patches are vulnerable. -->
     <LowestMicrosoftVersion>10.0.0</LowestMicrosoftVersion>
