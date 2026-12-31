@@ -28,3 +28,26 @@ jobs:
         10.0.x
         11.0.x
       pack: true
+
+  samples:
+    name: Samples with the packed package
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VERSION: 0.0.0-ci.${{ github.run_number }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+
+      - name: Pack
+        run: dotnet pack src/DragoAnt.Configuration.Expressions -c Release -p:Version="$VERSION" -o "$RUNNER_TEMP/packages"
+
+      - name: Check the samples
+        run: dotnet run samples/check.cs -- "$VERSION" "$RUNNER_TEMP/packages" --docker

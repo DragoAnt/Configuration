@@ -1,0 +1,21 @@
+<Project>
+
+  <!-- MSBuild reads the nearest file with this name, so the build settings of the repository do not reach the samples. -->
+  <PropertyGroup>
+    <ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets>
+    <ImportDirectoryPackagesProps>false</ImportDirectoryPackagesProps>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <ExpressionsVersion Condition="'$(ExpressionsVersion)' == ''">0.1.0-beta.2</ExpressionsVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Without it NuGet takes a newer package when this version is missing. -->
+    <WarningsAsErrors>$(WarningsAsErrors);NU1603</WarningsAsErrors>
+  </PropertyGroup>
+
+</Project>
