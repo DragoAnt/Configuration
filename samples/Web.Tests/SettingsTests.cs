@@ -1,6 +1,6 @@
+using DragoAnt.Configuration.Expressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Logging;
 
 namespace Web.Tests;
 
@@ -27,14 +27,10 @@ public sealed class SettingsTests
     [Fact]
     public async Task Production_does_not_start_with_an_expression()
     {
-        using var log = new StartErrorLog();
-        await using var factory = Create("Production", ("Database", "retail-~{branch}"))
-            .WithWebHostBuilder(builder => builder.ConfigureLogging(logging => logging.AddProvider(log)));
+        await using var factory = Create("Production", ("Database", "retail-~{branch}"));
 
-        // The exception of CreateClient can be an ObjectDisposedException, so the test reads the error from the log.
-        Record.Exception(factory.CreateClient).Should().NotBeNull();
+        var error = factory.Invoking(it => it.CreateClient()).Should().Throw<ExpressionException>().Which;
 
-        var error = await log.Error.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         error.Code.Should().Be("not-local");
         error.Keys.Should().Equal("Database");
     }

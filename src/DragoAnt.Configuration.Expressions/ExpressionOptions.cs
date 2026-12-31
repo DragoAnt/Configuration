@@ -27,7 +27,8 @@ public sealed partial class ExpressionOptions
 
     /// <summary>The host environments where expressions are replaced: only <c>Development</c> by default.</summary>
     /// <remarks>
-    /// Upper and lower case do not matter. In every other environment an expression is an error. Without a host the list does not count:
+    /// Upper and lower case do not matter. In every other environment an expression is an error. With an <see cref="ExpressionMode"/> in the
+    /// call the list does not count:
     /// <see href="https://dragoant.github.io/Configuration/environments/#add-a-local-environment"/>
     /// </remarks>
     /// <example><code>o.LocalEnvironments.Add("Local");</code></example>
@@ -35,8 +36,8 @@ public sealed partial class ExpressionOptions
 
     /// <summary>The folder where the git repository and relative paths are looked for, and where commands run.</summary>
     /// <remarks>
-    /// On a host it is the content root of the host by default. Without a host it is null, and a function that needs it fails.
-    /// It must be an absolute path: <see href="https://dragoant.github.io/Configuration/environments/#content-root"/>
+    /// By default it is the content root of the host. Without a host it is the base path of the configuration builder, or the current folder.
+    /// With an <see cref="ExpressionMode"/> in the call it is null, and a function that needs it fails. It must be an absolute path: <see href="https://dragoant.github.io/Configuration/environments/#content-root"/>
     /// </remarks>
     /// <example><code>o.ContentRoot = AppContext.BaseDirectory;</code></example>
     public string? ContentRoot { get; set; }
@@ -52,8 +53,8 @@ public sealed partial class ExpressionOptions
 
     /// <summary>Where the log goes; null by default.</summary>
     /// <remarks>
-    /// With null, the entries wait for the start of the host and go to its log; without a host they stay in memory.
-    /// A factory that is set here wins over the host: <see href="https://dragoant.github.io/Configuration/logging/#without-a-host"/>
+    /// With null, the entries wait in memory. After a call of <c>AddConfigurationExpressions</c> on the host builder they go to the log of the
+    /// host at its start. A call on the configuration builder does not know this log, so set a factory there to see the warnings. A factory that is set here wins over the host: <see href="https://dragoant.github.io/Configuration/logging/#without-a-host"/>
     /// </remarks>
     /// <example><code>o.LoggerFactory = LoggerFactory.Create(logging => logging.AddConsole());</code></example>
     public ILoggerFactory? LoggerFactory { get; set; }

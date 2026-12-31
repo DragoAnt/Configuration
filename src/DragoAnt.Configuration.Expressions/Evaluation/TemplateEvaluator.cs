@@ -3,7 +3,11 @@ using DragoAnt.Configuration.Expressions.Registration;
 
 namespace DragoAnt.Configuration.Expressions.Evaluation;
 
-internal sealed record EvaluationSettings(ExpressionMode Mode, string? EnvironmentName);
+internal sealed record EvaluationSettings(ExpressionMode Mode, string? EnvironmentName)
+{
+    /// <summary>All environments that must be local, or none when the program has passed the mode.</summary>
+    public IReadOnlyList<string> Environments { get; init; } = [];
+}
 
 /// <summary>A key that config() or var() got from another expression; it can be a secret, so an error shows the other two.</summary>
 internal readonly record struct ComputedRead(string ComputedKey, string Key, string Expression);

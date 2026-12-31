@@ -144,7 +144,7 @@ internal static partial class Errors
 
     public static ExpressionException ContentRootNotSet() => InContext(new(
         "the content root is not set.",
-        "set o.ContentRoot to the folder of the project, or add the expressions on the host builder.",
+        "set o.ContentRoot to the folder of the project, or call AddExpressions without a mode, which finds it.",
         "content-root"));
 
     public static ExpressionException ContentRootMissing(string folder) => InContext(new(

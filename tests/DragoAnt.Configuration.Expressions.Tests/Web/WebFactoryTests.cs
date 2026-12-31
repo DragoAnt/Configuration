@@ -65,6 +65,32 @@ public sealed class WebFactoryTests : IDisposable
         error.Keys.Should().Equal("ConnectionStrings:Main", "Contoso:Db");
     }
 
+    [Fact]
+    public async Task The_call_on_the_configuration_finds_the_environment_of_the_factory()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        await using var factory = WithCallOnConfiguration("Development");
+        using var client = factory.CreateClient();
+
+        (await client.GetStringAsync("/db", cancellation)).Should().Be("hunter2 x 1");
+    }
+
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Staging")]
+    public async Task The_check_after_Build_stops_the_start_in_another_environment_of_the_factory(string environment)
+    {
+        await using var factory = WithCallOnConfiguration(environment);
+
+        var error = factory.Invoking(it => it.CreateClient()).Should().Throw<ExpressionException>().Which;
+
+        error.Keys.Should().Equal("ConnectionStrings:Main");
+        error.Message.Should().Contain($"in the environment '{environment}'");
+    }
+
+    private WebApplicationFactory<Program> WithCallOnConfiguration(string environment) => _factory.WithWebHostBuilder(builder =>
+        builder.UseEnvironment(environment).UseSetting("Call", "configuration"));
+
     // CreateClient can throw an ObjectDisposedException instead: the application disposes its host while the factory still asks it for a service.
     private static async Task<ExpressionException> FailStart(WebApplicationFactory<Program> failing)
     {

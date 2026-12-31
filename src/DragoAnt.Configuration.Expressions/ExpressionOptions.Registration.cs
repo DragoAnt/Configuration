@@ -9,12 +9,30 @@ public sealed partial class ExpressionOptions
 {
     internal static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 
-    internal bool IsLocal(string environmentName) =>
-        ExpandsEverywhere || LocalEnvironments.Contains(environmentName);
+    /// <summary>The content root that a call without a host has found; a later call on the host knows it better.</summary>
+    internal string? FoundContentRoot { get; private set; }
 
-    /// <summary>The mode of a host in this environment.</summary>
-    internal EvaluationSettings SettingsOf(string environmentName) =>
-        new(IsLocal(environmentName) ? ExpressionMode.Expand : ExpressionMode.Reject, environmentName);
+    /// <summary>The mode in these environments: an expression is replaced only when all of them are local.</summary>
+    internal EvaluationSettings SettingsOf(IReadOnlyList<string> environments)
+    {
+        var strictest = environments.FirstOrDefault(name => !ExpandsEverywhere && !LocalEnvironments.Contains(name));
+        return new(strictest is null ? ExpressionMode.Expand : ExpressionMode.Reject, strictest ?? environments[0])
+        {
+            Environments = environments,
+        };
+    }
+
+    internal void UseFoundContentRoot(string path)
+    {
+        FoundContentRoot = path;
+        ContentRoot ??= path;
+    }
+
+    internal void UseContentRootOfHost(string path)
+    {
+        if (ContentRoot is null || ReferenceEquals(ContentRoot, FoundContentRoot))
+            ContentRoot = path;
+    }
 
     internal void Apply(Action<ExpressionOptions> configure)
     {

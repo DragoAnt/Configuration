@@ -34,7 +34,10 @@ public sealed class PackageTests
     public async Task A_host_in_development_replaces_an_expression()
     {
         var token = TestContext.Current.CancellationToken;
-        using var host = BuildHost("Development");
+        var builder = CreateHostBuilder("Development");
+        builder.Configuration.AddExpressions(o => o.AddFunc("stand", _ => "abc-50"));
+        using var host = builder.Build();
+        host.Services.GetRequiredService<IConfiguration>().VerifyExpressions();
 
         await host.StartAsync(token);
 
@@ -45,7 +48,7 @@ public sealed class PackageTests
     [Fact]
     public async Task An_expression_stops_the_start_of_a_host_in_production()
     {
-        using var host = BuildHost("Production");
+        using var host = CreateHostBuilder("Production").AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50")).Build();
 
         var start = () => host.StartAsync(TestContext.Current.CancellationToken);
 
@@ -99,11 +102,11 @@ public sealed class PackageTests
         RestoredPackages.FindMissingReferences(package).Should().BeEmpty();
     }
 
-    private static IHost BuildHost(string environment)
+    private static HostApplicationBuilder CreateHostBuilder(string environment)
     {
         var builder = Host.CreateApplicationBuilder([$"--environment={environment}"]);
         builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
-        return builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50")).Build();
+        return builder;
     }
 
     private static IConfigurationRoot Build(params KeyValuePair<string, string?>[] values) => new ConfigurationBuilder()

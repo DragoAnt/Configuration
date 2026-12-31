@@ -5,12 +5,12 @@ using DragoAnt.Configuration.Expressions.Provider;
 
 namespace Microsoft.Extensions.Configuration;
 
-/// <summary>Adds expressions to a configuration without a host, and checks its values.</summary>
+/// <summary>Adds expressions to a configuration, and checks its values.</summary>
 /// <remarks><see href="https://dragoant.github.io/Configuration/builder/#call-it-once-and-last"/></remarks>
-/// <example><code>builder.AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
+/// <example><code>builder.AddExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
 public static class ExpressionConfigurationExtensions
 {
-    /// <summary>Replaces expressions in the values of all sources that were added before; call it after the last source.</summary>
+    /// <summary>Replaces expressions in the mode that the program chooses, whatever the environment is; call it after the last source.</summary>
     /// <remarks>
     /// A second call adds to the first: its functions and settings count for all values, its mode replaces the first one, and the sources
     /// in between are replaced too. A setting that it does not name keeps its value. When the call throws, nothing of it is added.
@@ -24,31 +24,51 @@ public static class ExpressionConfigurationExtensions
         Action<ExpressionOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
-        return AddExpressions(builder, configure, _ => new(mode, null));
+        return AddExpressions(builder, configure, (_, _) => new(mode, null));
     }
 
-    /// <summary>Adds to an earlier call and keeps its mode, its environment and its settings; the sources in between are replaced too.</summary>
+    /// <summary>Replaces expressions in a local environment, and finds the environment by itself; call it after the last source.</summary>
     /// <remarks>
-    /// Call it after a source that comes later, such as a source of a test. Without an earlier call it is an error. When the call throws,
-    /// nothing of it is added: <see href="https://dragoant.github.io/Configuration/builder/#call-it-once-and-last"/>
+    /// In an application this is the main call, on <c>builder.Configuration</c>. In an environment that is not local, an expression is an
+    /// error when its key is read; call <see cref="VerifyExpressions"/> after <c>Build()</c> to find all mistakes at once.
+    /// The environment and the content root come from the host. Without a host the environment is the key <c>environment</c> in memory, on the
+    /// command line or in variables with a prefix, then <c>DOTNET_ENVIRONMENT</c> and <c>ASPNETCORE_ENVIRONMENT</c>, where both must be local,
+    /// and otherwise <c>Production</c>.
+    /// The log of the host is not known here: set <see cref="ExpressionOptions.LoggerFactory"/>, or the entries, also the warnings, stay in
+    /// memory until a later call sets it or adds the host. After an earlier call it adds to it and keeps its mode, its environment and its
+    /// settings, and the sources in between are replaced too. When the call throws, nothing of it is added:
+    /// <see href="https://dragoant.github.io/Configuration/builder/#call-it-once-and-last"/>
     /// </remarks>
-    /// <example><code>builder.AddExpressions(_ => { });</code></example>
+    /// <example><code>builder.AddExpressions(o => o.AddExtension&lt;GitExtension&gt;());</code></example>
     public static IConfigurationBuilder AddExpressions(this IConfigurationBuilder builder, Action<ExpressionOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(configure);
 
-        var first = builder.Sources.OfType<ExpressionConfigurationSource>().FirstOrDefault() ?? throw Errors.FirstCallMissing();
+        if (FindSource(builder) is not null)
+        {
+            return AddExpressions(
+                builder,
+                configure,
+                (options, earlier) => earlier.Environments.Count > 0 ? options.SettingsOf(earlier.Environments) : earlier);
+        }
+
+        var host = FoundHost.In(builder);
         return AddExpressions(
             builder,
-            configure,
-            options => first.Settings.EnvironmentName is { } environment ? options.SettingsOf(environment) : first.Settings);
+            options =>
+            {
+                options.UseFoundContentRoot(host.ContentRoot);
+                configure(options);
+            },
+            (options, _) => options.SettingsOf(host.EnvironmentNames));
     }
 
     /// <summary>Reads all values once and throws one <see cref="ExpressionException"/> that has every wrong key.</summary>
     /// <remarks>
-    /// It runs the functions of all values. A host does the same at its start. A section, or a configuration without expressions, is an error:
-    /// <see href="https://dragoant.github.io/Configuration/builder/#verify"/>
+    /// Call it after <c>Build()</c>; it also checks the sources that were added after the expressions. It runs the functions of all values.
+    /// With <c>AddConfigurationExpressions</c> the host does the same at its start. A section, or a configuration without expressions, is an
+    /// error: <see href="https://dragoant.github.io/Configuration/builder/#verify"/>
     /// </remarks>
     /// <example><code>configuration.VerifyExpressions();</code></example>
     public static void VerifyExpressions(this IConfiguration configuration)
@@ -75,14 +95,14 @@ public static class ExpressionConfigurationExtensions
     internal static IConfigurationBuilder AddExpressions(
         IConfigurationBuilder builder,
         Action<ExpressionOptions> configure,
-        Func<ExpressionOptions, EvaluationSettings> settings)
+        Func<ExpressionOptions, EvaluationSettings, EvaluationSettings> settings)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
         var sources = builder.Sources;
-        var source = sources.OfType<ExpressionConfigurationSource>().FirstOrDefault() ?? new ExpressionConfigurationSource();
+        var source = FindSource(builder) ?? new ExpressionConfigurationSource();
         source.Options.Apply(configure);
-        source.Settings = settings(source.Options);
+        source.Settings = settings(source.Options, source.Settings);
 
         // ConfigurationManager loads every source again after a Remove, and values that were set in code are lost; so there the old entry stays.
         if (builder is not IConfigurationRoot)
@@ -95,4 +115,7 @@ public static class ExpressionConfigurationExtensions
             sources.Add(source);
         return builder;
     }
+
+    private static ExpressionConfigurationSource? FindSource(IConfigurationBuilder builder) =>
+        builder.Sources.OfType<ExpressionConfigurationSource>().FirstOrDefault();
 }

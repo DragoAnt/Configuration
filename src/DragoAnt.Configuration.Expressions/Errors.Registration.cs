@@ -129,11 +129,6 @@ internal static partial class Errors
         "call AddConfigurationExpressions on the host builder or AddExpressions on the configuration builder.",
         "expressions-missing");
 
-    public static ExpressionException FirstCallMissing() => InCall(
-        "AddExpressions without a mode adds to an earlier call, and there is none.",
-        "call AddConfigurationExpressions on the host builder before it, or pass a mode such as ExpressionMode.Expand.",
-        "expressions-missing");
-
     public static ExpressionException NotTheRoot() => InCall(
         "VerifyExpressions got a part of a configuration.",
         "call it on the root, which is the result of Build(), and not on a section.",

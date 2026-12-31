@@ -5,8 +5,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Microsoft.Extensions.Hosting;
 
-/// <summary>Adds expressions to the configuration of a host.</summary>
-/// <remarks><see href="https://dragoant.github.io/Configuration/host/#what-the-call-does"/></remarks>
+/// <summary>Adds expressions to the configuration of a host, with a check at its start and its log.</summary>
+/// <remarks>
+/// An earlier call of <c>AddExpressions</c> on the configuration builder counts too, and the stricter environment wins:
+/// <see href="https://dragoant.github.io/Configuration/host/#what-the-call-does"/>
+/// </remarks>
 /// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
 public static class ExpressionHostExtensions
 {
@@ -64,9 +67,9 @@ public static class ExpressionHostExtensions
             configuration,
             options =>
             {
-                options.ContentRoot ??= environment.ContentRootPath;
+                options.UseContentRootOfHost(environment.ContentRootPath);
                 configure(options);
             },
-            options => options.SettingsOf(name));
+            (options, earlier) => options.SettingsOf([name, .. earlier.Environments.Except([name], StringComparer.OrdinalIgnoreCase)]));
     }
 }

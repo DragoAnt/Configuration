@@ -17,6 +17,11 @@ The first stable version.
 
 New and fixed:
 
+- `builder.Configuration.AddExpressions(o => o.AddExtension<GitExtension>())` is now the main call of an application, in the same place as `AddUserSecrets`. It finds the environment and the content root by itself: it replaces expressions in a local environment, and in every other one an expression is an error when its key is read. Call `app.Configuration.VerifyExpressions()` after `Build()` to find all mistakes before the start.
+    - The environment is the one that the host has read. The key `environment` in `appsettings.json` and a variable `ENVIRONMENT` do not change it. Without a host it is the key `environment` of a source in memory, of the command line or of variables with a prefix, then `DOTNET_ENVIRONMENT` and `ASPNETCORE_ENVIRONMENT`, and otherwise `Production`. When both variables are set, both must be local.
+    - The content root is the one of the host. Without a host it is the base path of the configuration builder, or the current folder.
+    - Before, this call without an earlier one was the error `expressions-missing`. After an earlier call it still adds to it.
+    - `AddConfigurationExpressions` stays, and adds the check at the start and the log of the host. Both calls work together in any order: there is one check, and the stricter environment wins.
 - `WebApplication.CreateBuilder(args).AddConfigurationExpressions(o => ...).Build()` compiles, and so does the same chain with `Host.CreateApplicationBuilder(args)`.
 - The error for a variable that is not set names a similar one: `Did you mean Domain?`. This works for `~{var(Domian)}`.
 - `ExpressionException` has its id also in `Data["Code"]`, like the exceptions of .NET that the package throws.

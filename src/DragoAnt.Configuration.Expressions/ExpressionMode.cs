@@ -2,7 +2,7 @@ namespace DragoAnt.Configuration.Expressions;
 
 /// <summary>What happens to an expression in a configuration value.</summary>
 /// <remarks>
-/// A host chooses the mode from its environment; without a host you pass it:
+/// The environment chooses the mode; pass one only when your program decides by itself:
 /// <see href="https://dragoant.github.io/Configuration/environments/#modes"/>
 /// </remarks>
 /// <example><code>var mode = isLocal ? ExpressionMode.Expand : ExpressionMode.Reject;</code></example>

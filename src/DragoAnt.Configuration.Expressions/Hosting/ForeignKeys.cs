@@ -8,9 +8,6 @@ namespace DragoAnt.Configuration.Expressions.Hosting;
 /// <summary>The keys that only the whole environment of the process has; people outside of the application can write their values.</summary>
 internal sealed class ForeignKeys
 {
-    private const string EnvironmentProvider =
-        "Microsoft.Extensions.Configuration.EnvironmentVariables.EnvironmentVariablesConfigurationProvider";
-
     private readonly PresetSection _presets;
     private readonly Dictionary<string, List<string>> _foreign = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _known = new(StringComparer.OrdinalIgnoreCase);
@@ -43,25 +40,7 @@ internal sealed class ForeignKeys
     /// <summary>A quick answer without a look at all keys: only these values can be foreign.</summary>
     public static bool CanHave(string key, object? provider) =>
         !key.Contains(':', StringComparison.Ordinal)
-        && (provider is ChainedConfigurationProvider || (provider is IConfigurationProvider source && IsWholeEnvironment(source)));
-
-    private static bool IsWholeEnvironment(IConfigurationProvider provider)
-    {
-        for (var type = provider.GetType(); type is not null; type = type.BaseType)
-        {
-            if (type.FullName == EnvironmentProvider)
-                return TellsItsPrefix(type) && !HasPrefix($"{provider}");
-        }
-
-        return false;
-    }
-
-    // Before version 6 the text never has the prefix. Then no key is foreign, because a key with a prefix must be replaced.
-    private static bool TellsItsPrefix(Type type) => type.Assembly.GetName().Version is { Major: >= 6 };
-
-    // Only the text tells the prefix without a private member or a package reference, and it can also have an empty one.
-    private static bool HasPrefix(string text) =>
-        text.Contains(" Prefix: '", StringComparison.Ordinal) && !text.EndsWith(" Prefix: ''", StringComparison.Ordinal);
+        && (provider is ChainedConfigurationProvider || (provider is IConfigurationProvider source && SourceKind.IsWholeEnvironment(source)));
 
     private IEnumerable<IConfigurationProvider> SourcesOf(IEnumerable<IConfigurationProvider> providers)
     {
@@ -92,7 +71,7 @@ internal sealed class ForeignKeys
 
     private void Read(IConfigurationProvider provider)
     {
-        var isEnvironment = IsWholeEnvironment(provider);
+        var isEnvironment = SourceKind.IsWholeEnvironment(provider);
         foreach (var key in SourceKeys.Of(provider))
         {
             if (NameCheck.TryGet(provider, key, out var text))
