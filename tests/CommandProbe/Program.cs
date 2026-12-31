@@ -88,7 +88,7 @@ switch (args)
         return 0;
 
     case ["flood", var code, var processIdFile]:
-        Process.Start(Environment.ProcessPath!, ["pour", processIdFile]).Dispose();
+        Process.Start(Environment.ProcessPath!, ["pour", $"{Environment.ProcessId}", processIdFile]).Dispose();
         return int.Parse(code, CultureInfo.InvariantCulture);
 
     case ["fill", var name, var count, var processIdFile]:
@@ -103,7 +103,9 @@ switch (args)
         SleepForLong();
         return 0;
 
-    case ["pour", var processIdFile]:
+    case ["pour", var floodId, var processIdFile]:
+        // While the parent runs, too much output stops the whole tree, and this process could not write its id.
+        WaitForEnd(int.Parse(floodId, CultureInfo.InvariantCulture));
         var block = CreateMegabyte();
         using (var output = Console.OpenStandardOutput())
         using (var error = Console.OpenStandardError())
@@ -130,6 +132,19 @@ static int Sleep(string processIdFile)
 
 // Much longer than any wait of the tests, so an end always means that somebody stopped it.
 static void SleepForLong() => Thread.Sleep(TimeSpan.FromMinutes(10));
+
+static void WaitForEnd(int id)
+{
+    try
+    {
+        using var process = Process.GetProcessById(id);
+        process.WaitForExit();
+    }
+    catch (ArgumentException)
+    {
+        // It has already ended.
+    }
+}
 
 static void WriteProcessId(string file) =>
     File.WriteAllText(file, Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
