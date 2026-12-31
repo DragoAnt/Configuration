@@ -6,6 +6,9 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
     private const string Plain = "plain";
     private const string Secret = "secret?";
 
+    // A build that fails ends with 1.
+    private const int Found = 3;
+
     // Each part of it is looked for too, so no part may be in a usual word.
     private const string Marker = "zqxjkvbw";
 
@@ -87,7 +90,7 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
 
         ShouldBe(
             result,
-            1,
+            Found,
             ("ConfigurationExpressions:Preset", Plain),
             ("ConfigurationExpressions:GitBranch", Plain),
             ("ConfigurationExpressions:Vars:Server", Plain),
@@ -138,7 +141,59 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
             ["Escaped"] = "~{{keyring(contoso)}",
         };
 
-        ShouldBe(await check.RunOnValues(values), 1, [.. values.Keys.Select(key => (key, Secret))]);
+        ShouldBe(await check.RunOnValues(values), Found, [.. values.Keys.Select(key => (key, Secret))]);
+    }
+
+    [Fact]
+    public async Task A_short_word_for_a_secret_is_found()
+    {
+        string[] keys =
+        [
+            "Pw", "pw", "SftpPw", "SFTPPw", "db_pw", "DBPW", "userpw", "Pw2", "Pin", "PIN", "UserPin", "PinCode", "door-pin",
+        ];
+        var values = keys.ToDictionary(key => $"Sftp:{key}", _ => "4821");
+        values["Pair"] = "Server=localhost;Pin=4821";
+
+        ShouldBe(await check.RunOnValues(values), Found, [.. values.Keys.Select(key => (key, Secret))]);
+    }
+
+    [Fact]
+    public async Task A_usual_word_with_the_letters_of_a_short_word_is_plain()
+    {
+        string[] keys =
+        [
+            "Spin", "SpinCount", "SPIN", "Pinned", "Mapping", "Shipping", "Ping", "Pinterest", "Opinion", "Pipeline", "HttpWebhook",
+            "TopWindow", "MapWidth", "http_webhook",
+        ];
+
+        ShouldBe(await check.RunOnValues(keys.ToDictionary(key => key, _ => "4821")), 0, [.. keys.Select(key => (key, Plain))]);
+    }
+
+    [Fact]
+    public async Task A_key_with_letters_that_are_not_ascii_can_have_a_secret()
+    {
+        var result = await check.RunOnText("""
+            {
+              // пароль: hunter2
+              "пароль": "Winter2026",
+              "密码": 4821,
+              "contraseña": "~{keyring(contoso)}",
+              "größe": "",
+              "用户": { "hunter2": "contoso" },
+              "City": "Zürich"
+            }
+            """);
+
+        ShouldBe(
+            result,
+            Found,
+            ("пароль", Secret),
+            ("密码", Secret),
+            ("contraseña", Expression),
+            ("größe", Plain),
+            ("用户:<name>", Secret),
+            ("City", Plain),
+            ("comment in line 2", Secret));
     }
 
     [Theory]
@@ -149,7 +204,7 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
     [InlineData("Password", "true")]
     [InlineData("Db", "Server=localhost;Password=true")]
     public async Task A_password_that_looks_like_another_part_is_found(string key, string value) =>
-        ShouldBe(await check.RunOnValues(new Dictionary<string, string> { [key] = value }), 1, (key, Secret));
+        ShouldBe(await check.RunOnValues(new Dictionary<string, string> { [key] = value }), Found, (key, Secret));
 
     [Fact]
     public async Task A_name_that_can_be_a_secret_is_not_shown()
@@ -167,7 +222,7 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
 
         ShouldBe(
             result,
-            1,
+            Found,
             ("ApiKeys:<name>", Secret),
             ("ApiKeys:<name>", Plain),
             ("Partners:<name>", Secret),
@@ -193,7 +248,7 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
 
         ShouldBe(
             result,
-            1,
+            Found,
             ("$schema", Plain),
             ("ConnectionStrings:Main", Secret),
             ("Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command", Plain),
@@ -201,11 +256,11 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
     }
 
     [Fact]
-    public async Task One_possible_secret_is_enough_for_exit_code_1()
+    public async Task One_possible_secret_is_enough_for_exit_code_3()
     {
-        var result = await check.RunOnText("""{ "Port": 1, "Pin": { "Password": 1234 }, "Name": "~{user}" }""");
+        var result = await check.RunOnText("""{ "Port": 1, "Door": { "Password": 1234 }, "Name": "~{user}" }""");
 
-        ShouldBe(result, 1, ("Port", Plain), ("Pin:Password", Secret), ("Name", Expression));
+        ShouldBe(result, Found, ("Port", Plain), ("Door:Password", Secret), ("Name", Expression));
     }
 
     [Fact]
@@ -215,7 +270,7 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
 
         var result = await check.RunOnText("{\n  \"Db\": \"dev\",\n  // \"Password\": \"abc\"\n}");
 
-        ShouldBe(result, 1, ("Db", Plain), ("comment in line 3", Secret));
+        ShouldBe(result, Found, ("Db", Plain), ("comment in line 3", Secret));
     }
 
     [Fact]
@@ -246,7 +301,7 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
 
         var result = await check.RunOnText($"{{\n{string.Join('\n', comments.Select(comment => $"// {comment}"))}\n}}");
 
-        ShouldBe(result, 1, [.. comments.Select((_, index) => ($"comment in line {index + 2}", Secret))]);
+        ShouldBe(result, Found, [.. comments.Select((_, index) => ($"comment in line {index + 2}", Secret))]);
     }
 
     [Fact]
@@ -270,7 +325,7 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
         var longer = await check.RunOnText(WithMarker($"{Marker} {Marker}"));
         var broken = await check.RunOnText($$"""{ "Password": "{{Marker}}", "Db": {{Marker}} }""");
 
-        result.ExitCode.Should().Be(1);
+        result.ExitCode.Should().Be(Found);
         broken.ExitCode.Should().Be(2);
         LinesOf(longer).Should().Equal(LinesOf(result));
         LinesOf(result).Should().Contain($"Password: {Secret}").And.Contain($"Name: {Plain}").And.Contain($"Expression: {Expression}");
@@ -322,6 +377,20 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
         noFile.Error.Should().Contain("does not exist").And.Contain(Path.Combine(folder, "Microsoft", "UserSecrets", "contoso-missing"));
         noProject.ExitCode.Should().Be(2);
         noProject.Error.Should().Contain("project");
+    }
+
+    [Fact]
+    public async Task Every_letter_of_a_path_and_a_name_is_shown()
+    {
+        var file = check.Write("""{ "做好事": 1 }""", "做好事", "secrets.json");
+        var missing = Path.Combine(Path.GetDirectoryName(file)!, "missing.json");
+
+        var result = await SecretsCheck.Run([file]);
+        var noFile = await SecretsCheck.Run([missing]);
+
+        ShouldBe(result, Found, ("做好事", Secret));
+        result.Output.Should().Contain($"File: {file}");
+        noFile.Error.Should().Contain(missing);
     }
 
     private static string WithMarker(string marker) => $$"""

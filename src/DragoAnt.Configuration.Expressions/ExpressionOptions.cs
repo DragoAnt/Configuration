@@ -10,7 +10,7 @@ namespace DragoAnt.Configuration.Expressions;
 /// When the call throws, nothing of it is added:
 /// <see href="https://dragoant.github.io/Configuration/functions/#add-a-function"/>
 /// </remarks>
-/// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
+/// <example><code>builder.Configuration.AddExpressions(o => o.AddFunc("stand", ctx => "abc-50")); // must be last</code></example>
 public sealed partial class ExpressionOptions
 {
     private string? _schema;
@@ -25,18 +25,28 @@ public sealed partial class ExpressionOptions
         AddExtension<TextFormatsExtension>();
     }
 
-    /// <summary>The host environments where expressions are replaced: only <c>Development</c> by default.</summary>
+    /// <summary>The environments where expressions are replaced: only <c>Development</c> by default.</summary>
     /// <remarks>
-    /// Upper and lower case do not matter. In every other environment an expression is an error. Without a host the list does not count:
+    /// Upper and lower case do not matter. In every other environment an expression is an error. With an <see cref="ExpressionMode"/> in the
+    /// call the list does not count:
     /// <see href="https://dragoant.github.io/Configuration/environments/#add-a-local-environment"/>
     /// </remarks>
     /// <example><code>o.LocalEnvironments.Add("Local");</code></example>
     public ISet<string> LocalEnvironments { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Development" };
 
+    /// <summary>The name of the environment; null by default, so <c>AddExpressions</c> finds it.</summary>
+    /// <remarks>
+    /// Set it when the program changes the environment or the sources of its host. It wins over what is found, but in a call of
+    /// <c>AddConfigurationExpressions</c> the environment of the host must be local too. With an <see cref="ExpressionMode"/> in the call it
+    /// does not count: <see href="https://dragoant.github.io/Configuration/environments/#say-the-environment-yourself"/>
+    /// </remarks>
+    /// <example><code>builder.Configuration.AddExpressions(o => o.EnvironmentName = builder.Environment.EnvironmentName);</code></example>
+    public string? EnvironmentName { get; set; }
+
     /// <summary>The folder where the git repository and relative paths are looked for, and where commands run.</summary>
     /// <remarks>
-    /// On a host it is the content root of the host by default. Without a host it is null, and a function that needs it fails.
-    /// It must be an absolute path: <see href="https://dragoant.github.io/Configuration/environments/#content-root"/>
+    /// By default it is the content root of the host. Without a host it is the base path of the configuration builder, or the current folder.
+    /// With an <see cref="ExpressionMode"/> in the call it is null, and a function that needs it fails. It must be an absolute path: <see href="https://dragoant.github.io/Configuration/environments/#content-root"/>
     /// </remarks>
     /// <example><code>o.ContentRoot = AppContext.BaseDirectory;</code></example>
     public string? ContentRoot { get; set; }
@@ -52,8 +62,9 @@ public sealed partial class ExpressionOptions
 
     /// <summary>Where the log goes; null by default.</summary>
     /// <remarks>
-    /// With null, the entries wait for the start of the host and go to its log; without a host they stay in memory.
-    /// A factory that is set here wins over the host: <see href="https://dragoant.github.io/Configuration/logging/#without-a-host"/>
+    /// <c>AddExpressions</c> does not know the log of the host, so set a factory to see the warnings; with null the entries wait in memory.
+    /// After a call of <c>AddConfigurationExpressions</c> on the host builder they go to the log of the host at its start. A factory that is
+    /// set here wins over the host: <see href="https://dragoant.github.io/Configuration/logging/#set-the-log-yourself"/>
     /// </remarks>
     /// <example><code>o.LoggerFactory = LoggerFactory.Create(logging => logging.AddConsole());</code></example>
     public ILoggerFactory? LoggerFactory { get; set; }
@@ -64,7 +75,7 @@ public sealed partial class ExpressionOptions
     /// </summary>
     /// <remarks>
     /// With false, your own format can have one of these names, and a value that uses a missing one is an error.
-    /// The order of the lines does not matter. A second call of <c>AddConfigurationExpressions</c> can change it, for all values:
+    /// The order of the lines does not matter. A second call of <c>AddExpressions</c> can change it, for all values:
     /// <see href="https://dragoant.github.io/Configuration/formats/#switch-the-standard-formats-off"/>
     /// </remarks>
     /// <example><code>o.UseTextFormats = false;</code></example>
@@ -77,7 +88,7 @@ public sealed partial class ExpressionOptions
     /// <summary>Has the standard formats <c>conn</c>, <c>json</c> and <c>url</c>; true by default.</summary>
     /// <remarks>
     /// With false, nothing protects the text around a value: a <c>;</c> in a password can change a connection string.
-    /// The order of the lines does not matter. A second call of <c>AddConfigurationExpressions</c> can change it, for all values:
+    /// The order of the lines does not matter. A second call of <c>AddExpressions</c> can change it, for all values:
     /// <see href="https://dragoant.github.io/Configuration/formats/#switch-the-standard-formats-off"/>
     /// </remarks>
     /// <example><code>o.UseEscapeFormats = false;</code></example>
@@ -132,7 +143,7 @@ public sealed partial class ExpressionOptions
 
     internal FunctionRegistry Registry { get; } = new();
 
-    /// <summary>Replaces expressions in every host environment, not only in the local ones.</summary>
+    /// <summary>Replaces expressions in every environment, not only in the local ones.</summary>
     /// <remarks>
     /// Then everybody who can write a configuration source can run your functions, also in production. It cannot be undone by a later call:
     /// <see href="https://dragoant.github.io/Configuration/environments/#add-a-local-environment"/>

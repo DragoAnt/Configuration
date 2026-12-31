@@ -69,7 +69,7 @@ public sealed class GitReftableTests : IDisposable
 
         TestRepository.WriteHead(folder, TestRepository.ReftableHead);
         GitHeadReader.ReadBranch(folder, Ask).Should().Be("answer");
-        asked.Should().Equal(Path.Combine(folder, ".git"));
+        asked.Should().Equal(Path.Combine(RealPath.Of(folder), ".git"));
 
         string Ask(string gitFolder)
         {

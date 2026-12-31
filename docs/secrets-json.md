@@ -64,21 +64,25 @@ The file is here. Create it, when it does not exist:
 
 `ConfigurationExpressions` is the [section of the package](variables.md#the-section-of-the-package). A [variable](variables.md) or a value of a [preset](presets.md#change-one-value-on-one-machine) that you change here counts only on this machine. A variable with a typo in its name is an [error at the start](errors.md#unused-variable) that shows the right name. When several projects have the same `UserSecretsId`, one of them does not know the variables of the other: set [`o.AllowUnusedVars = true`](variables.md#check-of-the-names) there.
 
-**4. Add the extensions** in `Program.cs`. `CreateBuilder` has already added `secrets.json`, so the expressions come after it:
+**4. Add the extensions** in `Program.cs`. `CreateBuilder` has already added the settings files, `secrets.json` and the environment variables, so the expressions come after them:
 
 <!-- no-run: needs a web host and an entry in the keyring -->
 ```csharp
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddExtension<KeyringExtension>()
-    .AddExtension<GitExtension>());
+    .AddExtension<GitExtension>()); // must be last: values added below are not replaced
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.MapGet("/", () => "ok");
 app.Run();
 ```
+
+`VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read.
 
 **5. Run the [check](#the-check).** When it says 0, let the agent work with the file.
 
@@ -116,20 +120,24 @@ A part of a key can be a secret too. A part that looks like one, or that stands 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | no `secret?`: a tool or an agent may open the file |
-| 1 | at least one `secret?`: do not open it |
 | 2 | the file cannot be read, or it does not exist yet |
+| 3 | at least one `secret?`: do not open it |
 
-- **It decides on the safe side.** Plain text is `secret?` when the key has a word such as `Password`, `Token`, `Key` or `ConnectionString`, also when it is harmless. A plain connection string without a password belongs in `appsettings.Development.json`.
+With another exit code the check did not run: 1 is a build that failed. Do not open the file then.
+
+- **It decides on the safe side.** Plain text is `secret?` when the key has a word such as `Password`, `Pin`, `Token`, `Key` or `ConnectionString`, also when it is harmless. A plain connection string without a password belongs in `appsettings.Development.json`.
+- **The words are English.** So plain text is `secret?` too when the key has a letter that is not ASCII, such as `пароль` or `größe`, and a part of the key below it is shown as `<name>`.
 - **A text after `??` counts too.** `~{keyring(smtp) ?? abc}` has a plain secret.
 - **A comment counts too**, because who opens the file reads it.
-- **It is a guess.** A short password under a key such as `Note` looks like a name, and so does a secret in the argument of a function. A short secret that is a key itself is shown, unless the name above it says that it is one. Look at your own file once before you give it to an agent.
+- **It is a guess.** A short password under a key such as `Note` or `Auth` looks like a name, and so does a secret in the argument of a function. A short secret that is a key itself is shown, unless the name above it says that it is one. Look at your own file once before you give it to an agent.
 
 ## Which value wins
 
 - `secrets.json` wins over `appsettings.json` and `appsettings.Development.json`. An environment variable, also from `launchSettings.json`, and the command line win over `secrets.json`.
 - A standard host, such as `WebApplication.CreateBuilder` or `Host.CreateApplicationBuilder`, loads the file only in the environment `Development`, and only for a project with a `UserSecretsId`.
-- Without a standard host, add the file yourself with `AddUserSecrets<Program>()`, before `AddExpressions`.
-- `AddConfigurationExpressions` comes after `secrets.json`. A source with an expression that is added later is an [error](errors.md#later-source).
+- Without a standard host, add the file yourself with `AddUserSecrets<Program>()`, before `AddExpressions`: see [The configuration builder](builder.md).
+- With a standard host, do not call `AddUserSecrets` again. A second one would win over the environment variables and the command line.
+- `AddExpressions` comes after `secrets.json`. A source with an expression that is added later is an [error](errors.md#later-source).
 
 ## What stays forbidden
 

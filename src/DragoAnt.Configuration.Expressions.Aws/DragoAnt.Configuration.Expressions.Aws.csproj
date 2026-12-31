@@ -2,14 +2,15 @@
 
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>AWS for expressions in .NET configuration values: write ~{aws-secret(name)} or ~{aws-param(name)} in appsettings.json, and the value comes from AWS Secrets Manager or Parameter Store when it is read. It uses the login of the AWS CLI.</Description>
-    <PackageTags>$(PackageTags);configuration;appsettings;placeholder;expressions;secrets;aws;secrets-manager;parameter-store;ssm</PackageTags>
+    <Description>AWS for expressions in .NET configuration values: write ~{aws-secret(name)} or ~{aws-param(name)} in secrets.json or appsettings.Development.json, and the value comes from AWS Secrets Manager or Parameter Store when it is read. It uses the login of the AWS CLI, from aws login or aws sso login.</Description>
+    <PackageTags>$(PackageTags);configuration;appsettings;connection-string;placeholder;expressions;secrets;aws;secrets-manager;aws-secrets-manager;parameter-store;ssm</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- 4.0 on purpose: 4.1 brings System.IO.Hashing 11, which warns in every build for .NET 9 and older. The SDK loads SSO, SSOOIDC and SecurityToken by name. -->
+    <!-- 4.0 on purpose: 4.1 brings System.IO.Hashing 11, which warns in every build for .NET 9 and older. The SDK loads Signin, SSO, SSOOIDC and SecurityToken by name. -->
     <PackageReference Include="AWSSDK.SecretsManager" Version="4.0.100.26" />
     <PackageReference Include="AWSSDK.SecurityToken" Version="4.0.101.11" />
+    <PackageReference Include="AWSSDK.Signin" Version="4.0.103.1" />
     <PackageReference Include="AWSSDK.SimpleSystemsManagement" Version="4.0.105.1" />
     <PackageReference Include="AWSSDK.SSO" Version="4.0.100.27" />
     <PackageReference Include="AWSSDK.SSOOIDC" Version="4.0.100.26" />

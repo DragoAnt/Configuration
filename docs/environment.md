@@ -15,11 +15,11 @@ builder.Configuration.AddInMemoryCollection(
     new("Main", "Server=db;Password=~{file(db.txt) | conn}"),
     new("Name", "~{env(CONTOSO_DB_NAME) ?? dev}"),
 ]);
-builder.AddConfigurationExpressions(o =>
+builder.Configuration.AddExpressions(o =>
 {
     o.ContentRoot = project;
     o.AddExtension<EnvironmentExtension>();
-});
+}); // must be last: values added below are not replaced
 
 Console.WriteLine(builder.Configuration["Main"]);
 // Server=db;Password="ab;cd"
@@ -66,6 +66,8 @@ Keep a file with a password out of git.
 ## user
 
 `~{user}` is the name of the user who runs the application. A name can have a space, so write `User ID=~{user | conn}` in a connection string.
+
+A user id without a name, as in a container that runs with any id, has no value: `~{user ?? app}`.
 
 ## machine
 

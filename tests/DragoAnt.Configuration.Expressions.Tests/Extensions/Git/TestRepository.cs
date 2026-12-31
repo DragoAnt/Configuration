@@ -17,7 +17,7 @@ internal sealed class TestRepository(bool hasShortPath = false) : IDisposable
         "-c", "maintenance.auto=false",
     ];
 
-    private readonly TempFolder _temp = new(hasShortPath);
+    private readonly TempFolder _temp = CreateTemp(hasShortPath);
     private readonly List<LocalValues<GitExtension>> _values = [];
 
     public string Main => Folder("main");
@@ -86,6 +86,10 @@ internal sealed class TestRepository(bool hasShortPath = false) : IDisposable
         Assert.SkipWhen(version < new Version(2, 45), "This git is older than 2.45, which brought reftable.");
     }
 
+    /// <summary>For a test whose folder must have no repository above it.</summary>
+    public void SkipInsideRepository() =>
+        Assert.SkipWhen(IsInRepository(_temp.Path), "The temp folder is inside a repository, so every folder in it belongs to one.");
+
     public void Dispose()
     {
         _values.ForEach(values => values.Dispose());
@@ -94,6 +98,31 @@ internal sealed class TestRepository(bool hasShortPath = false) : IDisposable
         foreach (var file in new DirectoryInfo(_temp.Path).EnumerateFiles("*", SearchOption.AllDirectories))
             file.IsReadOnly = false;
         _temp.Dispose();
+    }
+
+    // Inside a repository, a detached HEAD ends the search here, with the same answer as without a repository.
+    private static TempFolder CreateTemp(bool hasShortPath)
+    {
+        var temp = new TempFolder(hasShortPath);
+        if (IsInRepository(temp.Path))
+        {
+            Directory.CreateDirectory(Path.Combine(temp.Path, ".git"));
+            WriteHead(temp.Path, new string('a', 40));
+        }
+
+        return temp;
+    }
+
+    private static bool IsInRepository(string folder)
+    {
+        for (var parent = Path.GetDirectoryName(folder); parent is not null; parent = Path.GetDirectoryName(parent))
+        {
+            var git = Path.Combine(parent, ".git");
+            if (Directory.Exists(git) || File.Exists(git))
+                return true;
+        }
+
+        return false;
     }
 
     private static string? TryGit(string folder, params string[] arguments) =>

@@ -27,12 +27,16 @@ kubectl config set-context --current --namespace=abc-50
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o.AddExtension<KubernetesExtension>());
+builder.Configuration.AddExpressions(o => o.AddExtension<KubernetesExtension>()); // must be last: values added below are not replaced
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.MapGet("/", () => "ok");
 app.Run();
 ```
+
+`VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read.
 
 A context without a namespace gives `default`, the same as `kubectl` uses.
 

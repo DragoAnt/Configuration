@@ -26,6 +26,7 @@ ExpressionMode.Expand = 1
 
 sealed class ExpressionOptions in DragoAnt.Configuration.Expressions
 public ISet<string> ExpressionOptions.LocalEnvironments { get; }
+public string? ExpressionOptions.EnvironmentName { get; set; }
 public string? ExpressionOptions.ContentRoot { get; set; }
 public TimeSpan ExpressionOptions.FunctionTimeout { get; set; }
 public ILoggerFactory? ExpressionOptions.LoggerFactory { get; set; }

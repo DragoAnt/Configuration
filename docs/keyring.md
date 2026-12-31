@@ -30,6 +30,8 @@ Linux needs the command `secret-tool` and a running keyring:
 | Fedora | `sudo dnf install libsecret` |
 | Alpine | `apk add libsecret` |
 
+A session without a language, such as `LC_ALL=C`, works too: a name and a login can have any letter.
+
 ## Log in
 
 The keyring is normally open when you are logged in to the desktop. When it is locked, you get an error:
@@ -66,12 +68,16 @@ The tests of this library write entries with the interface of Windows, with `sec
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o.AddExtension<KeyringExtension>());
+builder.Configuration.AddExpressions(o => o.AddExtension<KeyringExtension>()); // must be last: values added below are not replaced
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.MapGet("/", () => "ok");
 app.Run();
 ```
+
+`VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read.
 
 An entry that does not exist has no value, so `??` works: `~{keyring(my-db) ?? dev}`. A locked keyring is an error, and `??` hides it only with [`FallbackOnFailure`](functions.md#fallbacks).
 

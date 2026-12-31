@@ -14,7 +14,7 @@ license: MIT
 }
 ```
 
-The application replaces `~{...}` when it reads the value. The file has no password, and the database name follows the git branch: `retail-feature-abc-50` on `feature/abc-50`. This works only in development: in every other environment an expression stops the start.
+The application replaces `~{...}` when it reads the value. The file has no password, and the database name follows the git branch: `retail-feature-abc-50` on `feature/abc-50`. This works only in development: in every other environment an expression is an error.
 
 ## When not to use it
 
@@ -36,9 +36,15 @@ This folder has everything for work without web access:
 
 The same for people: [the documentation](https://dragoant.github.io/Configuration/).
 
-## Check first
+## First steps
 
-1. Search the projects for `DragoAnt.Configuration.Expressions` and the code for `AddConfigurationExpressions` or `AddExpressions`. When both are there, add to the existing call. Do not write a second one.
+1. **Leave the value in its file.** An expression replaces a value where it stands, when the file is local: `secrets.json`, `appsettings.Development.json` or `launchSettings.json`. Only from `appsettings.json` does the value move: every environment reads this file, and outside of development an expression is an error. Move it to `secrets.json`, or to `appsettings.Development.json` when the team shares it or when `dotnet user-secrets init` is not allowed.
+2. **Change only what was asked.** When the user names the password, move the password. Leave the login, the server and all other values as they are.
+3. **Report each step that did not work,** and what you did in its place. For example: "`dotnet user-secrets init` was not allowed, so the expression is in `appsettings.Development.json`."
+
+## Check the project
+
+1. Search the projects for `DragoAnt.Configuration.Expressions` and the code for `AddExpressions` or `AddConfigurationExpressions`. When one of the calls is there, add to it. Do not write a second one.
 2. Read which functions exist: the `AddExtension<...>`, `AddFunc` and `Add<Company>()` calls inside of it. A function that is not added is an error, not a text.
 3. Look at the target framework. The package has `netstandard2.0`, `net10.0` and `net11.0`. So .NET Framework 4.8, .NET 8 and .NET 9 work too.
 4. Look at the environment of the launch profile, `ASPNETCORE_ENVIRONMENT` or `DOTNET_ENVIRONMENT`. Expressions are replaced only in `Development`. An application without this variable runs as `Production`.
@@ -51,22 +57,55 @@ dotnet add package DragoAnt.Configuration.Expressions
 
 AWS and Azure have their own packages: `DragoAnt.Configuration.Expressions.Aws` and `DragoAnt.Configuration.Expressions.Azure`.
 
+In a web application:
+
 <!-- no-run: starts a host that waits -->
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Hosting;
 
-var builder = Host.CreateApplicationBuilder(args);
+var builder = WebApplication.CreateBuilder(args);
 
 // Add your own configuration sources before this call.
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddExtension<EnvironmentExtension>()
-    .AddExtension<GitExtension>());
+    .AddExtension<GitExtension>()); // must be last: values added below are not replaced
 
-builder.Build().Run();
+var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
+app.Run();
 ```
 
-The same call works on `WebApplication.CreateBuilder(args)` and on `Host.CreateDefaultBuilder(args)`. Without a host: `AddExpressions(ExpressionMode.Expand, o => ...)` on the configuration builder.
+- **Add only the extensions** whose functions the values use. The two here are an example.
+- **`CreateBuilder` has already added** the settings files, the user secrets and the environment variables. Do not add `AddUserSecrets` a second time: it would win over the environment variables and the command line.
+- **Write `VerifyExpressions()` right after `Build()`.** It finds all wrong expressions at the start, not one by one when they are read. Without it nothing is checked at the start.
+- **In a worker** with `Host.CreateApplicationBuilder(args)` the call is the same. Its host has no `Configuration`, so write `builder.Configuration.VerifyExpressions();` after `Build()`. The project may need `using Microsoft.Extensions.Configuration;`.
+- **There is no log** without `o.LoggerFactory`.
+- **The second way** is `builder.AddConfigurationExpressions(o => ...)` on the host builder. It does the same, and adds the check at the start and the log of the host. Leave it when the project has it, and do not add `VerifyExpressions()` then.
+
+Without a host, the expressions are the last call of the chain:
+
+<!-- no-run: needs the settings files of a project and a git repository -->
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddJsonFile("appsettings.json", optional: true)
+    .AddUserSecrets<Program>()
+    .AddEnvironmentVariables()
+    .AddExpressions(o => o.AddExtension<GitExtension>()) // must be last
+    .Build();
+
+configuration.VerifyExpressions();
+```
+
+- **Packages:** `Microsoft.Extensions.Configuration.Json`, `Microsoft.Extensions.Configuration.UserSecrets` and `Microsoft.Extensions.Configuration.EnvironmentVariables`.
+- **User secrets:** `dotnet user-secrets init`, then `dotnet user-secrets set Database 'retail-~{branch | slug}'`.
+- **Run it** in sh with `DOTNET_ENVIRONMENT=Development dotnet run`, in PowerShell with `$env:DOTNET_ENVIRONMENT = 'Development'` and then `dotnet run`.
+- **An `appsettings.json`** is read from the folder of the built program: set `CopyToOutputDirectory` for it.
+
+The environment comes from the host. Without a host it comes from `DOTNET_ENVIRONMENT` and `ASPNETCORE_ENVIRONMENT`, and from a key `environment` in memory, on the command line or in variables with a prefix. Each that is set must be local, and without any of them it is `Production`. When the code calls `Sources.Clear()`, changes `builder.Environment` or makes an empty host, add `o.EnvironmentName = builder.Environment.EnvironmentName;` to the call. With `SetBasePath` and no host, add `o.EnvironmentName = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production";`.
 
 ## The local environment: secrets.json
 
@@ -78,17 +117,17 @@ The user secrets file, `secrets.json`, has the settings of one developer on one 
 dotnet run --file <this folder>/check-secrets.cs -- <folder of the project>
 ```
 
-The argument can also be a `UserSecretsId` or the path of a `secrets.json`. The check needs the .NET SDK 10 or newer. It shows the keys and the path of the file, never a value. A part of a key that can be a secret itself is shown as `<name>`.
+The argument can also be a `UserSecretsId` or the path of a `secrets.json`. The check needs the .NET SDK 10 or newer. It shows the keys and the path of the file, never a value. A part of a key that can be a secret itself is shown as `<name>`, and plain text under a key with letters that are not ASCII is `secret?`, because the check knows only English words.
 
 | Exit code | Do |
 | --- | --- |
-| 0 | Read and edit the file freely. Put local settings there, not into `appsettings*.json`: the local database, the address of a service on this machine, a value with `~{branch}`. |
-| 1 | Do not open the file, not even a part of it. Follow the steps below. |
-| 2 | Read the message. When the file does not exist yet, create it at the path of the message. When the project has no `UserSecretsId`, run `dotnet user-secrets init`. |
+| 0 | Read and edit the file freely. The check is a guess: when you see a plain value that looks like a secret, stop and tell the user. Put a new setting of this machine here: the local database, the address of a service on this machine, a value with `~{branch}`. |
+| 3 | Do not open the file, not even a part of it. Follow the steps below. |
+| 2 | Read the message. When the file does not exist yet, create it at the path of the message. When the project has no `UserSecretsId`, run `dotnet user-secrets init`. When you cannot run it, use `appsettings.Development.json` and tell the user. |
 
-With another exit code, or 1 without a list of keys, the check did not run. Do not open the file then.
+With another exit code the check did not run: 1 is a build that failed. Do not open the file then.
 
-For exit code 1:
+For exit code 3:
 
 1. Name the keys with `secret?` to the user. A `comment in line 3` is an old value in a comment: the user deletes it. For a key with `<name>`, the user looks for the real name. Do not ask for it.
 2. For each key give the command that stores the secret, and the expression to write. The user runs the command and edits the file, because it still has the secret. On Windows with the keyring:
@@ -106,7 +145,7 @@ For exit code 1:
 
 **Never write a plain secret into the file**, also not for a test and not after `??`. When the user gives you one in the chat, do not store it: give the command. After each change of the file run the check again.
 
-.NET loads the file only in `Development`, and only for a project with a `UserSecretsId`. `AddConfigurationExpressions` must come after it, which is so in a standard host.
+.NET loads the file only in `Development`, and only for a project with a `UserSecretsId`. `AddExpressions` must come after it, which is so in a standard host.
 
 ## Choose the function
 
@@ -174,7 +213,7 @@ A value of a preset has the place of its source: in one file the preset wins, an
 
 Everything that the package reads for itself is in the section `ConfigurationExpressions`: `Vars`, `Presets`, `Preset` and `GitBranch`. Search the code for `SectionName` before you write one of these keys: `o.SectionName = "ContosoExpressions"` in the application, or `SectionName` in an extension of the company, gives the section another name. Do not change the name without being asked, because all keys move.
 
-The start of the host checks the names in this section:
+`VerifyExpressions()` checks the names in this section:
 
 - **A variable in `Vars` needs an expression that uses it.** Without one it is the error `unused-variable`, also inside of a preset. So write the value and `~{var(Name)}` in the same change, and remove the variable with its last use.
 - **A variable that code reads**, also with `ctx.ReadVariable`, needs `o.AddVar("Db:Host", "the server of the database", "localhost")`. The default is optional, and a value in a settings file wins over it. An extension has `AddVar` too.
@@ -183,30 +222,32 @@ The start of the host checks the names in this section:
 
 ## Rules that matter
 
-1. **Call it last.** Expressions in a source that is added later are an error. Plain values in a later source are allowed, unless the code has `o.MustBeLast = true`.
+1. **Call `AddExpressions` last.** Expressions in a source that is added later are not replaced, and `VerifyExpressions()` reports them as an error. Plain values in a later source are taken as they are, unless the code has `o.MustBeLast = true`.
 2. **`??` is for no value.** `~{env(STAND) ?? dev}` gives `dev` when the variable is missing. It does not hide a failure, such as a locked store, unless the extension has `FallbackOnFailure = true`.
 3. **Quote special text.** An argument or a fallback with `,` `(` `)` `{` `}` `'` `|` or `??` goes into single quotes, and `'` is written `''`: `~{file('keys/a, b.txt')}`. No expression is allowed inside the quotes. An empty text is `''`.
 4. **One name, one function.** A name of a function, a format or a schema has only `a` to `z`, digits and single `-` between them: `sql-server`, not `SqlServer` or `sql_server`. Two packages with the same name need `o.WithSchema("co", x => x.AddContoso())`, then write `~{co:name}`, or `o.Rename("old", "new", x => x.AddContoso())`.
 5. **A result stays as long as the configuration lives,** in an application until it ends. After a change of the branch or the secret, restart the application. A failure is tried again after the timeout, 30 seconds by default.
 6. **Only configuration.** `applicationUrl`, `ASPNETCORE_ENVIRONMENT`, configuration keys and code that calls `Environment.GetEnvironmentVariable` get no replacement.
 7. **`~{{` is the text `~{`.** When a value has many `${...}` or `~{...}` of another tool, see "Escape" in `examples.md`.
-8. **Not in production.** Everywhere else than in the local environments an expression is an error at the start, and no function runs. Override the key there with a plain value from the usual source, for example an environment variable.
+8. **Not in production.** Everywhere else than in the local environments an expression is an error, and no function runs. Override the key there with a plain value from the usual source, for example an environment variable.
 
 ## Prove it without showing a secret
 
-Start the application in `Development`. At the start all values are read, so a wrong expression stops it with one error that names every wrong key. When it starts, the log has a line like this:
+Start the application in `Development`. `VerifyExpressions()` after `Build()` reads all values, so a wrong expression stops the start with one error that names every wrong key. When the application starts, every expression has a value.
+
+Only with `AddConfigurationExpressions` the log of the host also has a line like this:
 
 ```text
 Expressions were replaced in 3 values. Functions ran 4 times and took 120 ms.
 ```
 
-The category is `DragoAnt.Configuration.Expressions`, the level is `Information`. With `Debug` each replaced expression has a line, without the result of a secret store.
+The category is `DragoAnt.Configuration.Expressions`, the level is `Information`. With `Debug` each replaced expression has a line, without the result of a secret store. With `AddExpressions` set `o.LoggerFactory` to see the `Debug` lines.
 
-An environment variable without `__` in its name, such as `MY_DB`, is never replaced when no other source has the key and no expression reads it: every read gives its text. Use a key with a section, `Db__Main`, or put the key into `appsettings.json` too.
+An environment variable without `__` in its name, such as `MY_DB`, is never replaced when no other source has the key and no expression reads it: every read gives its text. Use a key with a section, `Db__Main`, or put the key into `appsettings.json` too, with a plain value or an empty one.
 
-A configuration without a host has no check at the start. Call `configuration.VerifyExpressions()`. `configuration.FindExpressionMistakes("Contoso")` returns the mistakes of one section and throws nothing: use it in a tool that asks for a missing login, and in a live test that skips without one.
+`configuration.FindExpressionMistakes("Contoso")` returns the mistakes of one section and throws nothing: use it in a tool that asks for a missing login, and in a live test that skips without one.
 
-When it fails, there is one line for each mistake. A failed start of a host also writes these lines to the log, in one entry with the level `Critical`. For each line:
+When it fails, there is one line for each mistake. With `AddConfigurationExpressions` a failed start also writes these lines to the log, in one entry with the level `Critical`. For each line:
 
 1. Take the key at its start and the file after `Source:`. Open a `secrets.json` only after `check-secrets.cs`.
 2. Do what the text after `Fix:` says.

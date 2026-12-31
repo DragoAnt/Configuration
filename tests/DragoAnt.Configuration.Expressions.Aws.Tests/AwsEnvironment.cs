@@ -11,6 +11,9 @@ internal static class AwsEnvironment
 
     public static string CredentialsFile { get; } = Path.Combine(Temp.Path, "credentials");
 
+    /// <summary>Where <c>aws login</c> keeps its sessions; the SDK keeps this path too.</summary>
+    public static string SessionFolder { get; } = Directory.CreateDirectory(Path.Combine(Temp.Path, "sessions")).FullName;
+
     [ModuleInitializer]
     internal static void UseOnlyTestLogins()
     {
@@ -29,6 +32,7 @@ internal static class AwsEnvironment
 
         Environment.SetEnvironmentVariable("AWS_SHARED_CREDENTIALS_FILE", CredentialsFile);
         Environment.SetEnvironmentVariable("AWS_CONFIG_FILE", ConfigFile);
+        Environment.SetEnvironmentVariable("AWS_LOGIN_CACHE_DIRECTORY", SessionFolder);
         Environment.SetEnvironmentVariable("AWS_ACCESS_KEY_ID", "test");
         Environment.SetEnvironmentVariable("AWS_SECRET_ACCESS_KEY", "test");
         Environment.SetEnvironmentVariable("AWS_EC2_METADATA_DISABLED", "true");

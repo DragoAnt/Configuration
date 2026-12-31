@@ -15,9 +15,9 @@ builder.Configuration.AddInMemoryCollection(
     new("Database", "retail-~{stand}"),
     new("Queue", "~{join(orders, ~{stand})}"),
 ]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddFunc("stand", _ => "abc-50")
-    .AddFunc("join", (_, left, right) => $"{left}-{right}"));
+    .AddFunc("join", (_, left, right) => $"{left}-{right}")); // must be last: values added below are not replaced
 
 Console.WriteLine(builder.Configuration["Database"]);
 // retail-abc-50
@@ -54,9 +54,9 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Both", "~{stand} ~{co:stand}")]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddFunc("stand", _ => "mine")
-    .WithSchema("co", x => x.AddFunc("stand", _ => "theirs")));
+    .WithSchema("co", x => x.AddFunc("stand", _ => "theirs"))); // must be last
 
 Console.WriteLine(builder.Configuration["Both"]);
 // mine theirs
@@ -76,10 +76,10 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Ticket", "~{jira-id} in ~{team}")]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .Rename("ticket-id", "jira-id", x => x
         .AddFunc("ticket-id", _ => "abc-50")
-        .AddFunc("team", _ => "retail")));
+        .AddFunc("team", _ => "retail"))); // must be last
 
 Console.WriteLine(builder.Configuration["Ticket"]);
 // abc-50 in retail
@@ -102,10 +102,10 @@ builder.Configuration.AddInMemoryCollection(
     new("InCode", "~{stand}"),
     new("Both", "~{stand ?? dev}"),
 ]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddFunc("ticket", _ => null)
     .AddFunc("stand", _ => null)
-    .AddFallback("stand", _ => "abc-50"));
+    .AddFallback("stand", _ => "abc-50")); // must be last
 
 Console.WriteLine(builder.Configuration["InText"]);
 // dev
@@ -146,9 +146,9 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Empty", "[~{empty ?? dev}]"), new("None", "[~{none ?? dev}]")]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddFunc("empty", _ => "")
-    .AddFunc("none", _ => null));
+    .AddFunc("none", _ => null)); // must be last
 
 Console.WriteLine(builder.Configuration["Empty"]);
 // []
@@ -171,8 +171,8 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Db", "~{store}")]);
-builder.AddConfigurationExpressions(o => o
-    .AddFunc("store", ctx => throw ctx.Fail("the contoso store is locked.", "unlock it and try again.")));
+builder.Configuration.AddExpressions(o => o
+    .AddFunc("store", ctx => throw ctx.Fail("the contoso store is locked.", "unlock it and try again."))); // must be last
 
 try
 {
@@ -196,8 +196,8 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Db", "~{store}")]);
-builder.AddConfigurationExpressions(o => o
-    .AddFunc("store", ctx => throw ctx.Unavailable("nobody is logged in to the contoso store.", "run 'contoso login'.")));
+builder.Configuration.AddExpressions(o => o
+    .AddFunc("store", ctx => throw ctx.Unavailable("nobody is logged in to the contoso store.", "run 'contoso login'."))); // must be last
 
 try
 {
@@ -219,7 +219,7 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Db", "~{store}")]);
-builder.AddConfigurationExpressions(o => o.AddFunc("store", ReadStore));
+builder.Configuration.AddExpressions(o => o.AddFunc("store", ReadStore)); // must be last
 
 try
 {
@@ -257,12 +257,12 @@ builder.Configuration.AddInMemoryCollection(
     new("Orders", "User Id=app;Password=~{password(orders) | conn}"),
     new("Retail", "User Id=app;Password=~{password(retail) | conn}"),
 ]);
-builder.AddConfigurationExpressions(o =>
+builder.Configuration.AddExpressions(o =>
 {
     o.FunctionTimeout = Timeout.InfiniteTimeSpan;
     o.AddFunc("password", (ctx, name) => name == "orders" ? "abc-50" : null);
     o.AddFallback("password", (ctx, name) => Ask(name));
-});
+}); // must be last
 
 Console.WriteLine(builder.Configuration["Orders"]);
 // User Id=app;Password=abc-50
@@ -314,7 +314,7 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Author", "~{author ?? nobody}")]);
-builder.AddConfigurationExpressions(o => o.AddFunc("author", ctx => ctx.RunCommand("git", "config", "user.name")));
+builder.Configuration.AddExpressions(o => o.AddFunc("author", ctx => ctx.RunCommand("git", "config", "user.name"))); // must be last
 
 Console.WriteLine(builder.Configuration["Author"]);
 ```
@@ -326,15 +326,17 @@ Console.WriteLine(builder.Configuration["Author"]);
 | the command is not found | an [error](errors.md#command-not-found) |
 | the command is found but cannot be started, for example because this user may not execute it | an error with the command and its file; the next folder in `PATH` is not tried |
 | the arguments are too long for the system: 32,767 characters together on Windows, usually 128 KB for one on Linux | an error that says so |
+| on Windows, the path of the content root is longer than 258 characters | an error that says so: Windows starts no program there |
 | the command writes more than 16 MB, as its output or as its error text | an error for every exit code, and the command is stopped |
 | the content root does not exist, or is not an absolute path | an [error](errors.md#content-root) |
 
 - There is no shell. Each argument reaches the program as it is, and `|` or `%PATH%` has no special meaning.
 - The program cannot ask in the terminal: its input is closed. On .NET Framework with a UTF-8 console, the program first gets a byte order mark, 3 bytes, as its input.
 - It runs in the [content root](environments.md#content-root). Without one, it runs in the folder of the program file, such as the folder of `git`.
+- It gets the environment variables of your application. So in a git hook, `RunCommand("git", ...)` gets the `GIT_DIR` of the hook and reads that repository, which can be another one than the one of your project.
 - Only absolute folders in `PATH` are searched, not the current folder and not the folder of the application. You can also give an absolute path.
 - A `.cmd` or `.bat` file is not started. On Windows, use the `.exe` or `.com` file.
-- The output is read as UTF-8. A command whose output is not UTF-8 is an error.
+- The output is read as UTF-8. A command whose output is not UTF-8 is an error. On Windows this can be your own .NET program: it writes other letters than ASCII in the encoding of the console, until it sets `Console.OutputEncoding = Encoding.UTF8`.
 
 `null` for a failed command can hide a problem behind `??`. To make it an error, write `ctx.RunCommand(...) ?? throw ctx.Fail(...)`.
 
@@ -353,7 +355,7 @@ The first parameter of a function has these members:
 | `Fail(problem, fix)` | an exception with [your text](#fail) |
 | `Unavailable(problem, fix)` | the same for a store that this machine [cannot use](#unavailable) |
 
-**Declare every variable that a function reads** with `o.AddVar`. The check at the start sees a read only when the function runs. When a plain value is over the expression, for example in `secrets.json` or in a test, the function does not run. A variable that is not declared is then the error [`unused-variable`](errors.md#unused-variable).
+**Declare every variable that a function reads** with `o.AddVar`. [`VerifyExpressions()`](builder.md#verify) sees a read only when the function runs. When a plain value is over the expression, for example in `secrets.json` or in a test, the function does not run. A variable that is not declared is then the error [`unused-variable`](errors.md#unused-variable).
 
 The context does not say which key is read, because the same result is used for all keys.
 

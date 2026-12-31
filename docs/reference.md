@@ -47,14 +47,15 @@ The constant has the name of the function, for example to add a [fallback in cod
 
 ## Options
 
-`o` is the parameter of the callback of `AddConfigurationExpressions` and `AddExpressions`:
+`o` is the parameter of the callback of [`AddExpressions`](builder.md), and of [`AddConfigurationExpressions`](host.md):
 
 | Option | Default | What it does | Page |
 | --- | --- | --- | --- |
-| `o.LocalEnvironments` | `Development` | the environments of a host where expressions are replaced | [Add a local environment](environments.md#add-a-local-environment) |
-| `o.ContentRoot` | `null` | the folder for git, for relative paths and for commands; a host sets it to its own | [Content root](environments.md#content-root) |
+| `o.LocalEnvironments` | `Development` | the environments where expressions are replaced | [Add a local environment](environments.md#add-a-local-environment) |
+| `o.EnvironmentName` | `null` | the environment, when the call cannot find the one of the host | [Say the environment yourself](environments.md#say-the-environment-yourself) |
+| `o.ContentRoot` | `null` | the folder for git, for relative paths and for commands; the call finds it, unless you pass an `ExpressionMode` | [Content root](environments.md#content-root) |
 | `o.FunctionTimeout` | `30 seconds` | the time that a function has, and that a failure is kept | [Timeout](functions.md#timeout) |
-| `o.LoggerFactory` | `null` | where the log goes; with `null` it goes to the log of the host | [Without a host](logging.md#without-a-host) |
+| `o.LoggerFactory` | `null` | where the log goes; with `null` nothing is written, but with `AddConfigurationExpressions` it goes to the log of the host | [Set the log yourself](logging.md#set-the-log-yourself) |
 | `o.UseTextFormats` | `true` | the formats for text | [Switch the standard formats off](formats.md#switch-the-standard-formats-off) |
 | `o.UseEscapeFormats` | `true` | the formats that protect the text around a value | [Switch the standard formats off](formats.md#switch-the-standard-formats-off) |
 | `o.MustBeLast` | `false` | makes every later source an error | [Must be last](builder.md#must-be-last) |
@@ -133,7 +134,7 @@ The members of the first parameter of a function are in [Context](functions.md#c
 | A deleted secret in Azure can look missing. | [Azure](azure.md#limits) |
 | Git names a worktree after the last folder of its path. | [Git](git.md#worktree) |
 | Two worktrees can get the same ports: the chance is 1 of 500. | [Git](git.md#port) |
-| A content root that is a link is followed as text. | [Environments and modes](environments.md#content-root) |
+| Git does not find the real folder behind a `subst` drive, and on .NET Framework not behind a link. | [Git](git.md) |
 
 One limit is about a failed start of a host: **a logger provider can hide the complete error.** When a logger provider reads a value with a mistake in its constructor, you can see only the error of this one key. Fix it and start again.
 
@@ -154,18 +155,19 @@ One limit is about a failed start of a host: **a logger provider can hide the co
 
 **Not tested:**
 
-- a real login with AWS SSO, with Azure and with 1Password,
+- a real login with `aws login`, with AWS SSO, with Azure and with 1Password,
 - a server of HashiCorp Vault,
 - KeePassXC as the keyring on Linux,
 - a service account of 1Password, a managed identity of Azure and a role of an AWS machine,
-- a newer AWS SDK than the 4.0 line.
+- a newer AWS SDK than the 4.0 line,
+- trimming, a single file and native AOT: the settings of an extension use reflection, so trimming can break them.
 
 The commands of other tools in these pages, for example to install them, were not run by the tests.
 
-## What stays the same
+## What can change
 
-- A breaking change comes only with a major version. This counts for the public API, the syntax, the names and the meaning of functions, formats, setting keys and options, their defaults, and the [id of an error](errors.md#read-an-error).
-- A minor version can add functions, [formats](formats.md#new-formats) and options. When your application has its own function or format with the new name, the start fails with [`name-conflict`](errors.md#name-conflict), and the error says how to rename yours or to switch the new one off.
+- Before 1.0.0 a minor version can change the API: the public types, the syntax, the names and the meaning of functions, formats, setting keys and options, their defaults, and the [id of an error](errors.md#read-an-error). The changelog says how to adapt.
+- A minor version can also add functions, [formats](formats.md#new-formats) and options. When your application has its own function or format with the new name, the start fails with [`name-conflict`](errors.md#name-conflict), and the error says how to rename yours or to switch the new one off.
 - The [port](git.md#port) of a worktree comes only from its name, so it is always the same.
 
 The [changelog](https://github.com/DragoAnt/Configuration/blob/main/CHANGELOG.md) has every change.

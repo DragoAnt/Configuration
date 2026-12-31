@@ -9,8 +9,8 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Queue", "orders-~{stand}"), new("Topic", "~{topic(mail)}")]);
-builder.AddConfigurationExpressions(o => o
-    .AddExtension<ContosoExtension>(contoso => contoso.Team = "retail"));
+builder.Configuration.AddExpressions(o => o
+    .AddExtension<ContosoExtension>(contoso => contoso.Team = "retail")); // must be last: values added below are not replaced
 
 Console.WriteLine(builder.Configuration["Queue"]);
 // orders-retail-50
@@ -73,7 +73,7 @@ builder.Configuration.AddInMemoryCollection(
     new("ContosoExpressions:Vars:Domain", "contoso.example"),
     new("Api", "https://api.~{var(Domain)}"),
 ]);
-builder.AddConfigurationExpressions(o => o.AddExtension<ContosoExtension>());
+builder.Configuration.AddExpressions(o => o.AddExtension<ContosoExtension>()); // must be last
 
 Console.WriteLine(builder.Configuration["Api"]);
 // https://api.contoso.example
@@ -101,7 +101,7 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Api", "https://api.~{var(Domain)}")]);
-builder.AddConfigurationExpressions(o => o.AddExtension<ContosoExtension>());
+builder.Configuration.AddExpressions(o => o.AddExtension<ContosoExtension>()); // must be last
 
 Console.WriteLine(builder.Configuration["Api"]);
 // https://api.contoso.example
@@ -132,12 +132,12 @@ File.WriteAllText(Path.Combine(project, ".git", "HEAD"), "ref: refs/heads/featur
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
-builder.AddConfigurationExpressions(o =>
+builder.Configuration.AddExpressions(o =>
 {
     o.ContentRoot = project;
     o.AddExtension<GitExtension>(git => git
         .AddFunc("stand", ctx => ctx.Branch?.Replace('/', '-')));
-});
+}); // must be last
 
 Console.WriteLine(builder.Configuration["Database"]);
 // retail-feature-abc-50
@@ -156,7 +156,7 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Url", "https://~{stand}.~{domain}")]);
-builder.AddConfigurationExpressions(o => o.AddContoso());
+builder.Configuration.AddExpressions(o => o.AddContoso()); // must be last
 
 Console.WriteLine(builder.Configuration["Url"]);
 // https://abc-50.contoso.example

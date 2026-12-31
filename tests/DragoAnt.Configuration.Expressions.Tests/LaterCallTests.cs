@@ -62,21 +62,6 @@ public sealed class LaterCallTests
         builder.Configuration["Db"].Should().Be("abc-50");
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Without_an_earlier_call_it_is_an_error_and_changes_nothing(bool hasManager)
-    {
-        IConfigurationBuilder builder = hasManager ? new ConfigurationManager() : new ConfigurationBuilder();
-        var count = builder.Sources.Count;
-
-        var error = Fail(() => builder.AddExpressions(_ => { }));
-
-        error.Code.Should().Be("expressions-missing");
-        error.Message.Should().Contain("there is none").And.Contain("Fix: call AddConfigurationExpressions").And.Contain("ExpressionMode.Expand");
-        builder.Sources.Should().HaveCount(count);
-    }
-
     [Fact]
     public void A_call_that_throws_keeps_the_mode()
     {

@@ -17,11 +17,11 @@ builder.Configuration.AddInMemoryCollection(
     new("Queue", "orders-~{worktree ?? main}"),
     new("Urls", "http://localhost:~{port(5000)}"),
 ]);
-builder.AddConfigurationExpressions(o =>
+builder.Configuration.AddExpressions(o =>
 {
     o.ContentRoot = project;
     o.AddExtension<GitExtension>();
-});
+}); // must be last: values added below are not replaced
 
 Console.WriteLine(builder.Configuration["Database"]);
 // Server=db;Database=retail-feature-abc-50
@@ -31,9 +31,9 @@ Console.WriteLine(builder.Configuration["Urls"]);
 // http://localhost:5000
 ```
 
-In your application, leave `o.ContentRoot` out: the host knows the folder of the project. The examples on this page set it only because their repository is in another folder.
+In your application, leave `o.ContentRoot` out: `AddExpressions` finds the folder of the project, with and without a host. Only when you pass an [`ExpressionMode`](builder.md#choose-the-mode-yourself), set it yourself. The examples on this page set it only because their repository is in another folder.
 
-The repository is searched from the [content root](environments.md#content-root) upwards, as git does. A worktree and a submodule work too. The files are read directly, and the command `git` is needed only for a repository in the reftable format and for a [ticket from the last commit](#ticket-from-the-last-commit).
+The repository is searched from the [content root](environments.md#content-root) upwards, as git does. A worktree and a submodule work too. When the path has a symbolic link or a junction, the real folder counts first, also as in git. A drive made with `subst` is not followed, and on .NET Framework no link is: a repository above the real folder is then not found. The files are read directly, and the command `git` is needed only for a repository in the reftable format and for a [ticket from the last commit](#ticket-from-the-last-commit).
 
 **The folders above the project must be trusted.** Whoever can create a `.git` folder in one of them, for example in `C:\` or `/tmp`, chooses the branch when your project has no repository. Git itself refuses the repository of another user, the library does not. When you expect no repository, give the branch with the key `ConfigurationExpressions:GitBranch`.
 
@@ -68,11 +68,11 @@ File.WriteAllText(Path.Combine(project, ".git", "HEAD"), "ref: refs/heads/featur
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Id", "~{ticket}"), new("Database", "retail-~{ticket ?? dev | lower}")]);
-builder.AddConfigurationExpressions(o =>
+builder.Configuration.AddExpressions(o =>
 {
     o.ContentRoot = project;
     o.AddExtension<GitExtension>(git => git.TicketProjects = ["ABC", "OPS"]);
-});
+}); // must be last
 
 Console.WriteLine(builder.Configuration["Id"]);
 // ABC-50
@@ -145,6 +145,8 @@ With `git.TicketFromCommit = true`, the subject of the last commit is read when 
 
 - It runs `git log`, so the command `git` must be installed, and the content root must be set.
 - The commit is read once, as the branch. After a new commit, restart the application.
+- Your git settings for signatures and encodings do not change the result. Neither does a variable such as `GIT_DIR`, which git sets for a hook.
+- A repository without a commit has no value. When git refuses to read it, for example because it belongs to another user, it is an error.
 - On a detached `HEAD` the commit is not read: there is no value.
 
 ## worktree
@@ -191,7 +193,7 @@ File.WriteAllText(Path.Combine(project, ".git", "HEAD"), "ref: refs/heads/featur
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand ?? dev}")]);
-builder.AddConfigurationExpressions(o =>
+builder.Configuration.AddExpressions(o =>
 {
     o.ContentRoot = project;
     o.AddExtension<GitExtension>(git =>
@@ -199,7 +201,7 @@ builder.AddConfigurationExpressions(o =>
         git.TicketProjects = ["ABC"];
         git.AddFunc("stand", ctx => ctx.Ticket is { } id ? $"feature-{id.ToLowerInvariant()}" : null);
     });
-});
+}); // must be last
 
 Console.WriteLine(builder.Configuration["Database"]);
 // retail-feature-abc-50
@@ -216,11 +218,13 @@ Console.WriteLine(builder.Configuration["Database"]);
 
 | You see | Do |
 | --- | --- |
-| the content root is not set, or is not an existing folder | set `o.ContentRoot`, or add the expressions on the host builder |
+| the content root is not set | set `o.ContentRoot` to the folder of the project, or call `AddExpressions` without a mode, which finds it |
+| the content root is not an existing folder | correct `o.ContentRoot`, or the content root of the host |
 | the .git file points to a folder that is not a repository | run `git worktree repair` in the main checkout, or `git submodule update --init` for a submodule |
 | the HEAD file has a wrong format, the .git file has a wrong format | run `git status` in the folder of the project and repair the repository |
 | a file of the repository cannot be read | give this user the right to read the `.git` folder |
 | git cannot read the repository, which uses the reftable format | install git 2.45 or later |
+| git cannot read the last commit | run `git log -1` in the folder of the project: it prints the reason |
 | the base is not a port number | write a whole number: `~{port(5000)}` |
 | the match of TicketPattern took longer than 1 s | write a simpler pattern, without a repetition inside a repetition such as `(a+)+` |
 | TicketProjects of the git extension is empty | set [`git.TicketProjects = ["ABC"]`](#ticket) with the projects of your team |

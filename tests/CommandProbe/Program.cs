@@ -32,7 +32,12 @@ switch (args)
         return 0;
 
     case ["folder"]:
-        Console.WriteLine(Environment.CurrentDirectory);
+        // On Windows the console has another encoding.
+        WriteOnce(Environment.CurrentDirectory);
+        return 0;
+
+    case ["user"]:
+        Console.WriteLine($"[{Environment.UserName}]");
         return 0;
 
     case ["sleep", var processIdFile]:

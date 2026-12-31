@@ -1,6 +1,13 @@
 # Logging
 
-To see every replaced expression, set the level `Debug` for one category:
+`AddExpressions` on the configuration builder does not know the log of your application. There are two ways to get one:
+
+- Set [`o.LoggerFactory`](#set-the-log-yourself) in the call.
+- Use [`AddConfigurationExpressions` on the host builder](host.md), which writes to the log of the host.
+
+Without one of them nothing is written. The entries, also the warnings, stay in memory.
+
+With the log of the host, set the level `Debug` for one category to see every replaced expression:
 
 ```jsonc
 {
@@ -33,15 +40,16 @@ Expressions were replaced in 2 values. Functions ran 2 times and took 813 ms.
 | Information | 7 | an expression computes the name of a variable, so [unused variables](variables.md#check-of-the-names) are not looked for | the key of the first such expression |
 | Information | 8 | an [environment variable that is not yours](containers.md#environment-variables-that-are-not-yours) has an expression with a known function, and it was not replaced | the key, never the value, and how to have it replaced |
 
+- The entries 2 and 6 come only from the [check at the start of the host](host.md#the-check-at-the-start), so only with `AddConfigurationExpressions`.
 - Each expression is logged once for each key.
 - The result in an entry is the one of the function, before a format such as `slug`.
 - An entry without a time used a result that was already there.
 - At most 10,000 replaced expressions and 1,000 fallback warnings are written.
-- Configuration is read before logging exists. The entries wait in memory and are written when the host starts. Later entries are written at once.
+- Configuration is read before the log of a host exists. The entries wait in memory and are written when the host starts. Later entries are written at once. With `o.LoggerFactory` all entries are written at once.
 
 ## A failed start
 
-When the check at the start finds mistakes, it writes one entry with the level `Critical` and then throws. The text is the text of the exception, one line for each mistake. A structured log also gets the parts:
+When the check at the start of the host finds mistakes, it writes one entry with the level `Critical` and then throws. The text is the text of the exception, one line for each mistake. A structured log also gets the parts:
 
 | Property | What it has |
 | --- | --- |
@@ -67,7 +75,7 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
-builder.AddConfigurationExpressions(o => o.AddExtension<ContosoExtension>());
+builder.Configuration.AddExpressions(o => o.AddExtension<ContosoExtension>()); // must be last: values added below are not replaced
 
 Console.WriteLine(builder.Configuration["Database"]);
 // retail-abc-50
@@ -88,30 +96,32 @@ The result stays hidden when an argument is quoted or has an expression inside, 
 
 A quoted argument and a fallback are always shown as `***`: `~{stand(***) ?? ***}`. Text without quotes is shown as it is, so a secret does not belong there.
 
-## Without a host
+## Set the log yourself
 
-A program [without a host](builder.md) has no log that the library can find, so give it yourself. Without it the entries stay in memory:
+Give the call a factory. This works with and without a host:
 
-<!-- no-run: needs the package Microsoft.Extensions.Logging.Console -->
+<!-- no-run: starts a web host and writes the time into its output -->
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging;
 
 using var loggerFactory = LoggerFactory.Create(logging => logging
     .SetMinimumLevel(LogLevel.Debug)
     .AddConsole());
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Database", "retail-~{stand}")])
-    .AddExpressions(ExpressionMode.Expand, o =>
-    {
-        o.LoggerFactory = loggerFactory;
-        o.AddFunc("stand", _ => "abc-50");
-    })
-    .Build();
+var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddExpressions(o =>
+{
+    o.LoggerFactory = loggerFactory;
+    o.AddFunc("stand", _ => "abc-50");
+}); // must be last
 
-_ = configuration["Database"];
+var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
+app.Run();
 ```
 
-On a host, `o.LoggerFactory` wins over the log of the host. A log that throws does not break a read.
+- This log has its own level. The section `Logging` of your settings does not count for it.
+- A program without a host needs the package `Microsoft.Extensions.Logging.Console` for `AddConsole`.
+
+With `AddConfigurationExpressions`, `o.LoggerFactory` wins over the log of the host. A log that throws does not break a read.

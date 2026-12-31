@@ -5,7 +5,7 @@ The folder [samples](https://github.com/DragoAnt/Configuration/tree/main/samples
 | Sample | What it shows |
 | --- | --- |
 | `Web` | ASP.NET Core with a [variable](variables.md), a [preset](presets.md), the [branch](git.md) and the [keyring](keyring.md) |
-| `Console` | a `ConfigurationBuilder` [without a host](builder.md), with one function of its own |
+| `Console` | a `ConfigurationBuilder` without a host that [gives the mode itself](builder.md#choose-the-mode-yourself), with one function of its own |
 | `Web.Tests` | xUnit v3 and `WebApplicationFactory`: both presets, and a start in `Production` |
 | `Web/Dockerfile` | the published application in a container, in the environment `Production` |
 
@@ -56,8 +56,8 @@ The first container answers at `http://localhost:8080/settings`. The second one 
 `check.cs` proves that a packed package works in all samples. CI runs it for every change. Packing needs the .NET SDK that [global.json](https://github.com/DragoAnt/Configuration/blob/main/global.json) of the repository names, and the samples need the runtime of .NET 10. From the root of the repository:
 
 ```sh
-dotnet pack src/DragoAnt.Configuration.Expressions -c Release -p:Version=1.0.0-try.1 -o packages
-dotnet run samples/check.cs -- 1.0.0-try.1 packages
+dotnet pack src/DragoAnt.Configuration.Expressions -c Release -p:Version=0.2.0-try.1 -o packages
+dotnet run samples/check.cs -- 0.2.0-try.1 packages
 ```
 
 - Use a new version for each new package, because NuGet keeps the old one in its cache.

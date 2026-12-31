@@ -1,12 +1,14 @@
 #:property PublishAot=false
 
 // Says which values of a user secrets file can be a secret, and never shows a value.
-// Exit code 0: none. 1: at least one. 2: the file cannot be read.
+// Exit code 0: none. 2: the file cannot be read. 3: at least one. A build that fails ends with 1, so 1 is not used here.
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+// The console of Windows has another encoding, which cannot write every path.
+Console.OutputEncoding = Encoding.UTF8;
 try
 {
     if (args is not [var target])
@@ -20,7 +22,7 @@ try
 
     var isSafe = entries.All(entry => entry.Kind != Kinds.Secret);
     Console.WriteLine(isSafe ? "No value looks like a secret." : "Do not open the file before each 'secret?' is an expression.");
-    return isSafe ? 0 : 1;
+    return isSafe ? 0 : 3;
 }
 catch (Exception error)
 {
@@ -30,7 +32,6 @@ catch (Exception error)
 }
 
 internal sealed class CheckException(string message) : Exception(message);
-
 internal sealed record Entry(string Name, string Kind);
 
 internal static class Kinds
@@ -178,15 +179,26 @@ internal static class Names
         var letters = string.Concat(name.Where(char.IsLetterOrDigit)).ToLowerInvariant();
         foreach (var each in Harmless)
             letters = letters.Replace(each, " ");
-        return letters == "sig" || words.Any(letters.Contains);
+        return letters == "sig" || words.Any(letters.Contains) || HasShortWord(name) || HasOtherLetters(name);
     });
+
+    // "Spin" and "HttpWebhook" have the same letters, so these two count only as a word, and "pw" also at the end of one, as in "dbpw".
+    private static bool HasShortWord(string name) => Regex.Matches(name, "[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
+        .Select(word => word.Value.ToLowerInvariant())
+        .Any(word => word == "pin" || word.EndsWith("pw", StringComparison.Ordinal));
+
+    // The words above are English, so a name in another language can say "password" too.
+    private static bool HasOtherLetters(string name) => name.Any(each => !char.IsAscii(each) && each != Value.Mark);
 }
 
 /// <summary>Decides on the safe side: a text is harmless only when it is known to be.</summary>
 internal static class Value
 {
     /// <summary>Stands for the result of an expression; no usual text has it.</summary>
-    private const char Mark = '\uE000';
+    public const char Mark = '\uE000';
+
+    // In Turkish, "i" and "I" are not the same letter.
+    private const RegexOptions IgnoreCase = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
     private static readonly string[] Stores = ["1pass", "keyring", "vault", "aws-secret", "aws-param", "azure-secret"];
 
@@ -213,7 +225,7 @@ internal static class Value
         if (TemplateReader.Read(comment) is not { } parts || !CallsIn(parts).All(IsSafe))
             return false;
 
-        var text = Regex.Replace(Render(parts, withFallbacks: true), "[\"']|(?<=connection) (?=string)", "", RegexOptions.IgnoreCase).Trim();
+        var text = Regex.Replace(Render(parts, withFallbacks: true), "[\"']|(?<=connection) (?=string)", "", IgnoreCase).Trim();
         return IsHarmless(text, isSecret: false)
             && !Regex.Matches(text, @"\b(?<name>\w+)(?=(?<is>\s*[:=]|\s+(is|was)\b)?\s*(?<value>\S*)\s*(?<end>$)?)").Any(each =>
                 Names.SaySecret(each.Groups["name"].Value)
@@ -337,7 +349,7 @@ internal static class Value
     private static bool IsRandomWord(string word) =>
         Regex.Matches(word.TrimEnd("0123456789".ToCharArray()), "(?<=[0-9])(?=[A-Za-z])|(?<=[A-Za-z])(?=[0-9])").Count >= 3
         || Regex.IsMatch(word, "^([0-9]{16,}|[a-z]{24,}|[A-Z]{24,})$")
-        || (word.Length >= 16 && Regex.IsMatch(word, "[bcdfghjklmnpqrstvwxz]{5,}", RegexOptions.IgnoreCase));
+        || (word.Length >= 16 && Regex.IsMatch(word, "[bcdfghjklmnpqrstvwxz]{5,}", IgnoreCase));
 
     // A number at the end of a word is usual; other changes between letters, digits and capitals are not.
     private static int CountChanges(string word) =>
@@ -346,7 +358,6 @@ internal static class Value
 
 /// <summary>Text, or a call of a function when it is not null.</summary>
 internal sealed record Part(string Text, Call? Call);
-
 internal sealed record Call(string Name, List<List<Part>> Arguments, List<Part>? Fallback);
 
 /// <summary>Reads the expressions of a value with the rules of the library, but keeps no position for an error.</summary>

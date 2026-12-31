@@ -5,9 +5,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Microsoft.Extensions.Hosting;
 
-/// <summary>Adds expressions to the configuration of a host.</summary>
-/// <remarks><see href="https://dragoant.github.io/Configuration/host/#what-the-call-does"/></remarks>
-/// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
+/// <summary>Adds expressions to the configuration of a host, with a check at its start and its log.</summary>
+/// <remarks>
+/// This is the second way: <c>builder.Configuration.AddExpressions</c> does the same without the check and the log. When the code has both,
+/// both count, and the stricter environment wins:
+/// <see href="https://dragoant.github.io/Configuration/host/#what-the-call-does"/>
+/// </remarks>
+/// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50")); // must be last</code></example>
 public static class ExpressionHostExtensions
 {
     /// <summary>Replaces expressions in a local environment and checks all values at the start of the host; call it after the last source.</summary>
@@ -19,7 +23,7 @@ public static class ExpressionHostExtensions
     /// When the call throws, nothing of it is added:
     /// <see href="https://dragoant.github.io/Configuration/host/#call-it-a-second-time"/>
     /// </remarks>
-    /// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
+    /// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50")); // must be last</code></example>
     public static TBuilder AddConfigurationExpressions<TBuilder>(
         this TBuilder builder,
         Action<ExpressionOptions> configure)
@@ -64,9 +68,16 @@ public static class ExpressionHostExtensions
             configuration,
             options =>
             {
-                options.ContentRoot ??= environment.ContentRootPath;
+                options.UseContentRootOfHost(environment.ContentRootPath);
                 configure(options);
             },
-            options => options.SettingsOf(name));
+            (options, earlier) =>
+            {
+                if (earlier is { Mode: ExpressionMode.Reject, Environments: null })
+                    return earlier;
+
+                var names = earlier?.Environments ?? new();
+                return options.SettingsOf(names with { OfHost = [name, .. names.OfHost.Except([name], StringComparer.OrdinalIgnoreCase)] });
+            });
     }
 }

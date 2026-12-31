@@ -92,7 +92,7 @@ public sealed class AwsFunctionTests
 
         AwsReader.Fail(expression, x => x.ServiceUrl = aws.Url).Should()
             .Contain($"failed: the call of AWS failed with {code}.").And
-            .Contain("Fix: run 'aws sso login', or set Profile and Region of AwsExtension");
+            .Contain("Fix: run 'aws login' or 'aws sso login', or set Profile and Region of AwsExtension");
     }
 
     [Theory]
@@ -192,7 +192,7 @@ public sealed class AwsFunctionTests
     public void An_address_without_a_service_is_an_error()
     {
         AwsReader.Fail("aws-secret(contoso)", x => x.ServiceUrl = FakeAws.UnusedUrl()).Should()
-            .Contain("the call of AWS failed with ").And.Contain("Fix: run 'aws sso login'");
+            .Contain("the call of AWS failed with ").And.Contain("Fix: run 'aws login' or 'aws sso login'");
     }
 
     [Fact]

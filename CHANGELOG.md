@@ -1,10 +1,10 @@
 # Changelog
 
-## 1.0.0 - 2026-12-31
+## 0.2.0 - 2026-12-31
 
-The first stable version.
+This version is not stable yet. Before 1.0.0 a minor version can change the API, and the changelog says how to adapt.
 
-**From now on** a breaking change of the public API, the syntax, the names and meaning of functions, formats, setting keys and options, their defaults, or an error id comes only with a major version. A minor version can add functions, formats and options. When your application has its own function or format with the new name, the start fails with `name-conflict`, and the error says how to rename yours or to switch the new one off.
+A minor version can also add functions, formats and options. When your application has its own function or format with the new name, the start fails with `name-conflict`, and the error says how to rename yours or to switch the new one off.
 
 **Breaking**, compared with 0.1.0-beta.2:
 
@@ -17,11 +17,30 @@ The first stable version.
 
 New and fixed:
 
+- `builder.Configuration.AddExpressions(o => o.AddExtension<GitExtension>())` is now the main call of an application, in the same place as `AddUserSecrets`. It finds the environment and the content root by itself: it replaces expressions in a local environment, and in every other one an expression is an error when its key is read. Call `app.Configuration.VerifyExpressions()` after `Build()` to find all mistakes before the start.
+    - The environment is the one that the host has read. The key `environment` in `appsettings.json` and a variable `ENVIRONMENT` do not change it. Without a host the key `environment` of a source in memory, of the command line or of variables with a prefix counts together with `DOTNET_ENVIRONMENT` and `ASPNETCORE_ENVIRONMENT`: each that is set must be local. When nothing is set it is `Production`.
+    - `o.EnvironmentName = builder.Environment.EnvironmentName` tells the environment, for a program that changes the sources or the environment of its host. When the call cannot be certain, for example after `Sources.Clear()`, on an empty host, in `ConfigureHostConfiguration` or with `SetBasePath`, nothing is replaced: one name that is not local is enough for `not-local`, and only local names are the new error `environment-not-certain` at the call.
+    - The content root is the one of the host. Without a host it is the base path of the configuration builder, or the current folder.
+    - Before, this call without an earlier one was the error `expressions-missing`. After an earlier call it still adds to it. Then it looks for the environment again, and the stricter one of the two calls wins; a mode that the earlier call has passed stays.
+    - `AddConfigurationExpressions` stays, and adds the check at the start and the log of the host. Both calls work together in any order: there is one check, and the stricter environment wins. An earlier `AddExpressions(ExpressionMode.Reject, ...)` stays strict too.
 - `WebApplication.CreateBuilder(args).AddConfigurationExpressions(o => ...).Build()` compiles, and so does the same chain with `Host.CreateApplicationBuilder(args)`.
-- The error for a variable that is not set names a similar one: `Did you mean Domain?`. This works for `~{var(Domian)}`.
+- The error for a variable that is not set names a similar one: `Did you mean Domain?`. This works for `~{var(Domian)}`. Thanks to [@SuNeK9](https://github.com/SuNeK9), who sent the same fix in [#10](https://github.com/DragoAnt/Configuration/pull/10).
 - `ExpressionException` has its id also in `Data["Code"]`, like the exceptions of .NET that the package throws.
 - The error `name-conflict` first says how to give your function another name, and then how to use a schema.
+- `aws-secret` and `aws-param` work with `aws login` of the AWS CLI 2.32 and newer, which needs no IAM Identity Center. Without a session the error is `store-unavailable`, and its fix names `aws login` and `aws sso login`. For a profile with `role_arn` the fix names its source profile, which has the login. The Aws package has the new dependency `AWSSDK.Signin`, which brings `BouncyCastle.Cryptography` to an application on .NET Framework.
+- `TicketFromCommit` reads the commit of your project also when the application starts in a git hook. Before, the variable `GIT_DIR` of the hook could give the ticket of another repository. The git settings `log.showSignature` and `i18n.logOutputEncoding` do not change the result any more.
+- `TicketFromCommit` is an error when git refuses to read the repository, for example because it belongs to another user. Before, there was no value, so `??` hid it.
+- `GitExtension` follows a symbolic link or a junction in the path of the project, as git does. Before, a link to a folder of a repository gave no value, or the branch of the repository around the link. .NET Framework does not follow links.
+- `AddExpressions` works also when the current folder was deleted, as can happen on Linux. Before, the call failed, also with `o.ContentRoot`. Now only a value that needs the folder is an error.
+- The fix of the error `not-local` names `ASPNETCORE_ENVIRONMENT` too. Before, it named only `DOTNET_ENVIRONMENT`, also when that one was right.
+- `~{user}` has no value for a user id without a name, as in a container that runs with any id. Before, it was an empty text, so `retail-~{user}` was the same for everybody. Use `~{user ?? app}` there.
+- On Linux, `keyring-user` gives a login with letters such as `ë` also in a session without a language. Before, it gave `*` in place of each one.
+- A command in a content root with a path longer than 258 characters has its own error text on Windows.
+- `check-secrets.cs` ends with 3 when a value can be a secret. Before, it was 1, which is also the exit code of a build that fails. Correct a script that compares the exit code.
+- `check-secrets.cs` finds a plain value under a key with the word `Pw` or `Pin`, and under a key with letters that are not ASCII, such as `пароль`, because its words are English.
+- `check-secrets.cs` finds `CONNECTION STRING` in a comment also on a computer with the Turkish language.
 - New [samples](https://dragoant.github.io/Configuration/samples/): a web application, a console application, tests and a container. `Console` and `Web` can be copied alone.
+- `check-secrets.cs` of the skill writes UTF-8, so a path or a key with letters such as `做好事` is shown and not `???`.
 - CI installs the packed engine into the samples, and all three packed packages into a test project for each framework. A release runs this test project before the push.
 
 ## 0.1.0-beta.2 - 2026-12-31

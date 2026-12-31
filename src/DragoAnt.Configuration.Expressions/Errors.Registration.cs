@@ -10,6 +10,15 @@ internal static partial class Errors
         "add the source before the call that adds the expressions, "
         + "or call AddExpressions(_ => { }) on the configuration builder after the source";
 
+    private const string TellEnvironment = "o.EnvironmentName = builder.Environment.EnvironmentName;";
+
+    public static ExpressionException EnvironmentNotCertain(string found) => InCall(
+        $"AddExpressions found the environment '{found}', but a host can have another one: its sources were removed or changed, "
+        + "or it has no defaults, or the builder only has a base path, a content root or variables like the one of a host.",
+        $"add the line {TellEnvironment} to the call. In ConfigureHostConfiguration, move the call to ConfigureAppConfiguration. "
+        + """Without a host, write o.EnvironmentName = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production"; there.""",
+        "environment-not-certain");
+
     public static ExpressionException NameConflicts(
         IReadOnlyList<string> functions,
         IReadOnlyList<string> fallbacks,
@@ -127,11 +136,6 @@ internal static partial class Errors
     public static ExpressionException ExpressionsMissing() => InCall(
         "This configuration cannot replace expressions: AddExpressions is missing.",
         "call AddConfigurationExpressions on the host builder or AddExpressions on the configuration builder.",
-        "expressions-missing");
-
-    public static ExpressionException FirstCallMissing() => InCall(
-        "AddExpressions without a mode adds to an earlier call, and there is none.",
-        "call AddConfigurationExpressions on the host builder before it, or pass a mode such as ExpressionMode.Expand.",
         "expressions-missing");
 
     public static ExpressionException NotTheRoot() => InCall(

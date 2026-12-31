@@ -9,17 +9,41 @@ public sealed partial class ExpressionOptions
 {
     internal static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 
-    internal bool IsLocal(string environmentName) =>
-        ExpandsEverywhere || LocalEnvironments.Contains(environmentName);
+    /// <summary>The content root that a call without a host has found; a later call on the host knows it better.</summary>
+    internal string? FoundContentRoot { get; private set; }
 
-    /// <summary>The mode of a host in this environment.</summary>
-    internal EvaluationSettings SettingsOf(string environmentName) =>
-        new(IsLocal(environmentName) ? ExpressionMode.Expand : ExpressionMode.Reject, environmentName);
+    /// <summary>The mode in these environments: an expression is replaced only when all that count are local.</summary>
+    internal EvaluationSettings SettingsOf(EnvironmentNames environments)
+    {
+        var isKnown = EnvironmentName is not null || environments.OfHost.Count > 0;
+        string[] names = [.. environments.OfHost, .. EnvironmentName is { } told ? [told] : environments.Found];
+        var strictest = names.FirstOrDefault(name => !ExpandsEverywhere && !LocalEnvironments.Contains(name));
+        if (strictest is null && !isKnown && !environments.IsCertain && !ExpandsEverywhere)
+            throw Errors.EnvironmentNotCertain(names[0]);
+
+        return new(strictest is null ? ExpressionMode.Expand : ExpressionMode.Reject, strictest ?? names[0])
+        {
+            Environments = environments,
+            IsFound = !isKnown,
+        };
+    }
+
+    internal void UseFoundContentRoot(string? path)
+    {
+        FoundContentRoot = path;
+        ContentRoot ??= path;
+    }
+
+    internal void UseContentRootOfHost(string path)
+    {
+        if (ContentRoot is null || ReferenceEquals(ContentRoot, FoundContentRoot))
+            ContentRoot = path;
+    }
 
     internal void Apply(Action<ExpressionOptions> configure)
     {
         var (contentRoot, functionTimeout, expandsEverywhere) = (ContentRoot, FunctionTimeout, ExpandsEverywhere);
-        var (loggerFactory, sectionName) = (LoggerFactory, _sectionName);
+        var (environmentName, loggerFactory, sectionName) = (EnvironmentName, LoggerFactory, _sectionName);
         var (usesPresets, presetKey) = (_usesPresets, _presetKey);
         var (textFormats, escapeFormats) = (UseTextFormats, UseEscapeFormats);
         var (mustBeLast, allowUnusedVars) = (MustBeLast, AllowUnusedVars);
@@ -40,7 +64,7 @@ public sealed partial class ExpressionOptions
         catch
         {
             (ContentRoot, FunctionTimeout, ExpandsEverywhere) = (contentRoot, functionTimeout, expandsEverywhere);
-            (LoggerFactory, _sectionName) = (loggerFactory, sectionName);
+            (EnvironmentName, LoggerFactory, _sectionName) = (environmentName, loggerFactory, sectionName);
             (_usesPresets, _presetKey) = (usesPresets, presetKey);
             (UseTextFormats, UseEscapeFormats) = (textFormats, escapeFormats);
             (MustBeLast, AllowUnusedVars) = (mustBeLast, allowUnusedVars);

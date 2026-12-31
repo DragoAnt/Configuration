@@ -39,8 +39,8 @@ nav:
   - Quickstart: quickstart.md
   - Samples: samples.md
   - Use it:
-      - With a host: host.md
-      - Without a host: builder.md
+      - The configuration builder: builder.md
+      - The call on the host: host.md
       - Environments and modes: environments.md
       - Functions: functions.md
       - Formats: formats.md

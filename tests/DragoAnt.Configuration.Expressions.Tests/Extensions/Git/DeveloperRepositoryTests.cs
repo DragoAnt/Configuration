@@ -6,8 +6,9 @@ namespace DragoAnt.Configuration.Expressions.Tests;
 /// <summary>Starts this test program again, as a git hook or a shell with git variables would do it.</summary>
 public sealed class DeveloperRepositoryTests : IDisposable
 {
-    // The second class makes commits, branches and worktrees.
-    private static readonly string[] Classes = ["*GitIsolationTests", "*GitPortTests"];
+    // GitPortTests makes commits, branches and worktrees; the last three read a folder without a repository.
+    private static readonly string[] Classes =
+        ["*GitIsolationTests", "*GitPortTests", "*GitBranchTests", "*GitTicketTests", "*GitVariableTests"];
 
     // The started tests have their temp folder in this repository, and they make named pipes there.
     private readonly TestRepository _git = new(hasShortPath: true);

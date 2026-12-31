@@ -10,8 +10,14 @@ public sealed class SecretsCheck : IAsyncLifetime
 
     private readonly DirectoryInfo _temp = Directory.CreateTempSubdirectory("check-secrets-");
 
-    // The first run builds the program, with the real folders of this machine.
-    public async ValueTask InitializeAsync() => (await Run([])).ExitCode.Should().Be(2);
+    // The first run builds the program, with the real folders of this machine. Two builds at the same time would disturb each other.
+    private static readonly Lazy<Task<ProcessResult>> FirstRun = new(() => Run([]));
+
+    public async ValueTask InitializeAsync()
+    {
+        var result = await FirstRun.Value;
+        result.ExitCode.Should().Be(2, result.Output);
+    }
 
     public ValueTask DisposeAsync()
     {

@@ -79,7 +79,10 @@ internal static class ExampleCheck
         if (code.StartsWith("protected override ", StringComparison.Ordinal))
             return $"public abstract class Example : ExpressionExtension<ContosoContext> {{ {code} }}";
 
-        var builder = code.Contains("AddConfigurationExpressions") ? "IHostApplicationBuilder" : "IConfigurationBuilder";
-        return $"public abstract class Example : Scope {{ static {builder} builder = null!; static void Run() {{ {code}; }} }}";
+        var isOfHost = code.Contains("AddConfigurationExpressions") || code.Contains("builder.Configuration.");
+        var builder = isOfHost ? "IHostApplicationBuilder" : "IConfigurationBuilder";
+
+        // The code can end with a comment.
+        return $"public abstract class Example : Scope {{ static {builder} builder = null!; static void Run() {{ {code}\n; }} }}";
     }
 }

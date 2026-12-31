@@ -17,7 +17,7 @@ This is true only when no plain secret is left in the file. For `secrets.json` t
 - **A program that runs as you.** It can read the keyring, call `op`, read the token file of Vault, or start your application. Some stores ask you first, others do not.
 - **Your running application.** It has the real values in its memory, and its own code can print them.
 - **A person with access to the store.** The rights in 1Password, Vault, AWS or Azure decide who can read a secret.
-- **Production.** The library does not manage secrets there. On a host, expressions are replaced only in [local environments](../environments.md).
+- **Production.** The library does not manage secrets there. Expressions are replaced only in [local environments](../environments.md), unless your code says otherwise; code that changes `builder.Environment` itself must say it with [`o.EnvironmentName`](../environments.md#say-the-environment-yourself).
 
 ## A shared remote store
 
@@ -30,7 +30,7 @@ No function runs a command from a setting. But two functions go to the place tha
 - `azure-secret` calls any https address. `~{azure-secret(https://contoso.example, ~{env(API_KEY)})}` sends the variable to this server as the name of a secret, when it has only letters, digits and `-`.
 - `file` opens network paths. On Windows, `~{file(\\contoso.example\share\~{env(API_KEY)})}` sends the variable to this server as the name of a file. Windows can also offer your login to the server.
 
-So whoever writes a setting can send the result of another function to a server of their choice. This works with every key, also with one that your code never reads, because the start of a host reads all values.
+So whoever writes a setting can send the result of another function to a server of their choice. This works with every key, also with one that your code never reads, because the check at the start reads all values.
 
 What to do:
 

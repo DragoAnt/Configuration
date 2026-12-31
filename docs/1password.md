@@ -12,7 +12,7 @@ Your settings file has a reference, and 1Password has the password:
 
 The reference is not a secret. You can commit it, and a tool or an agent that reads the file sees only the reference. A program that runs as you can still ask 1Password. Then 1Password asks you.
 
-The steps for 1Password on this page come from its documentation, read on 2026-12-30 for the version 2.44.0 of the command-line tool. This library was tested with a program that answers like `op`, not with a real account.
+The steps for 1Password on this page come from its documentation, read on 2026-12-30 for the version 2.44.0 of the command-line tool. This library is not yet tested with a real account of 1Password, only with a stand-in that answers like `op`.
 
 ## What you need
 
@@ -66,19 +66,21 @@ op read "op://dev/retail/password"
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddExtension<OnePasswordExtension>(op =>
     {
         op.Account = "contoso.1password.com";           // only when you have several accounts
         op.FunctionTimeout = TimeSpan.FromSeconds(60);  // the default is 30 seconds
-    }));
+    })); // must be last: values added below are not replaced
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.MapGet("/", () => "ok");
 app.Run();
 ```
 
-Start the application and approve the request. The start waits for you until the timeout.
+`VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read. Start the application and approve the request. The start waits for you until the timeout.
 
 | Setting | What it is | Default |
 | --- | --- | --- |
@@ -87,7 +89,7 @@ Start the application and approve the request. The start waits for you until the
 
 | Question | Answer |
 | --- | --- |
-| When does it ask? | When the application starts, because all values are read then. 1Password approves a program or a terminal, not one value. |
+| When does it ask? | When the application starts, because `VerifyExpressions()` reads all values. 1Password approves a program or a terminal, not one value. |
 | How long is an approval good? | 10 minutes without use, at most 12 hours. Locking the app ends it at once. |
 | Does a saved settings file ask again? | Not for the same reference. A value that was read stays until the application ends. |
 | Is it used in production? | No. Expressions are replaced only in [local environments](environments.md). |
@@ -101,10 +103,12 @@ This is an error, also with a `??`, so that you notice it. There are two ways to
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o
-    .AddExtension<OnePasswordExtension>(op => op.FallbackOnFailure = true));
+builder.Configuration.AddExpressions(o => o
+    .AddExtension<OnePasswordExtension>(op => op.FallbackOnFailure = true)); // must be last
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.Run();
 ```
 
@@ -115,15 +119,17 @@ The second is a fallback in code, which is asked before `??`:
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddExtension<OnePasswordExtension>(op => op
-        .AddFallback(OnePasswordExtension.Names.OnePass, (ctx, reference) => Environment.GetEnvironmentVariable("DB_PWD"))));
+        .AddFallback(OnePasswordExtension.Names.OnePass, (ctx, reference) => Environment.GetEnvironmentVariable("DB_PWD")))); // must be last
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.Run();
 ```
 
-The log has one warning for each key and expression. The fallback [stays as long as the configuration lives](functions.md#fallbacks), also when you unlock 1Password later.
+The [log](logging.md) has one warning for each key and expression. The fallback [stays as long as the configuration lives](functions.md#fallbacks), also when you unlock 1Password later.
 
 ## Errors
 

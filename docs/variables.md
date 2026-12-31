@@ -13,7 +13,7 @@ builder.Configuration.AddInMemoryCollection(
     new("Api", "https://api.~{var(Domain)}"),
     new("Main", "Server=~{var(Db:Host)};Database=~{var(Db:Name) ?? retail}"),
 ]);
-builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"));
+builder.Configuration.AddExpressions(o => o.AddFunc("stand", _ => "abc-50")); // must be last: values added below are not replaced
 
 Console.WriteLine(builder.Configuration["Api"]);
 // https://api.abc-50.contoso.example
@@ -23,7 +23,7 @@ Console.WriteLine(builder.Configuration["Main"]);
 
 - All rules of [`config`](syntax.md#read-another-key) count for `var` too.
 - An empty name is an [error](errors.md#empty-variable-name).
-- A variable is a normal key, so the start of the host checks its value too.
+- A variable is a normal key, so `VerifyExpressions()` checks its value too.
 - A variable that nobody uses is an error, see [Check of the names](#check-of-the-names).
 
 [Write a value once](quickstart.md#write-a-value-once) shows it with a password and a change for one machine.
@@ -37,9 +37,9 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Main", "Server=~{var(Db:Host)};Database=retail")]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddVar("Db:Host", "the server of the database", "localhost")
-    .AddVar("Region", "the region of the reports"));
+    .AddVar("Region", "the region of the reports")); // must be last
 
 Console.WriteLine(builder.Configuration["Main"]);
 // Server=localhost;Database=retail
@@ -57,7 +57,7 @@ Console.WriteLine(builder.Configuration["ConfigurationExpressions:Vars:Db:Host"]
 
 ## Check of the names
 
-.NET ignores a key with a typo. So the start of a host and `VerifyExpressions()` compare the names in the [section of the package](#the-section-of-the-package) with the known ones:
+.NET ignores a key with a typo. So [`VerifyExpressions()`](builder.md#verify) compares the names in the [section of the package](#the-section-of-the-package) with the known ones:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
@@ -69,7 +69,7 @@ builder.Configuration.AddInMemoryCollection(
     new("ConfigurationExpressions:Vars:Domain", "contoso.example"),
     new("ConfigurationExpressions:Vars:Domian", "localhost"),
 ]);
-builder.AddConfigurationExpressions(_ => { });
+builder.Configuration.AddExpressions(_ => { }); // must be last
 
 try
 {
@@ -117,7 +117,7 @@ builder.Configuration.AddInMemoryCollection(
     new("ContosoExpressions:Vars:Domain", "contoso.example"),
     new("Api", "https://api.~{var(Domain)}"),
 ]);
-builder.AddConfigurationExpressions(o => o.SectionName = "ContosoExpressions");
+builder.Configuration.AddExpressions(o => o.SectionName = "ContosoExpressions"); // must be last
 
 Console.WriteLine(builder.Configuration["Api"]);
 // https://api.contoso.example

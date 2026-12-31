@@ -18,7 +18,9 @@ using DragoAnt.Configuration.Expressions;
 var runs = 0;
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Main", "Password=~{password}")]);
-builder.AddConfigurationExpressions(o => o.AddFunc("password", ctx => $"{++runs}"));
+builder.Configuration.AddExpressions(o => o.AddFunc("password", ctx => $"{++runs}")); // must be last: values added below are not replaced
+
+// added later on purpose: the plain value of the test wins
 builder.Configuration.AddInMemoryCollection([new("Main", "Password=test")]);
 
 Console.WriteLine(builder.Configuration["Main"]);
@@ -36,9 +38,11 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o.AddExtension<OnePasswordExtension>());
+builder.Configuration.AddExpressions(o => o.AddExtension<OnePasswordExtension>()); // must be last
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.MapGet("/health", () => "ok");
 app.Run();
 
@@ -47,6 +51,7 @@ public sealed class ApplicationTests
     [Fact]
     public async Task The_application_starts_without_1Password()
     {
+        // added later on purpose: the plain value of the test wins
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
             web.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(
                 [new("ConnectionStrings:Main", "Server=localhost;Database=test")])));
@@ -57,7 +62,7 @@ public sealed class ApplicationTests
 }
 ```
 
-- Override every key that has an expression with a store. A key that you forget runs its function at the start.
+- Override every key that has an expression with a store. For a key that you forget, `VerifyExpressions()` runs its function at the start.
 - The override must be plain. An expression in a later source is the error `later-source`.
 - When the application has `o.MustBeLast = true`, the source of the test is the error `must-be-last`, also with plain values. Leave the option off in the environment of the tests, or call `AddExpressions(_ => { })` on the configuration builder after the values of the test: it keeps the mode and the settings of the application.
 - With `Host.CreateDefaultBuilder` or a plain `ConfigurationBuilder`, a key that `config(...)` reads cannot be overridden later: it is the error `later-override` at the check. Override the key that has the expression instead.
@@ -73,7 +78,7 @@ using Microsoft.Extensions.Configuration;
 static string? Read(string value) => new ConfigurationBuilder()
     .AddInMemoryCollection([new("Key", value)])
     .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("ticket", (ctx, branch) =>
-        branch.StartsWith("feature/", StringComparison.Ordinal) ? branch["feature/".Length..] : null))
+        branch.StartsWith("feature/", StringComparison.Ordinal) ? branch["feature/".Length..] : null)) // must be last
     .Build()["Key"];
 
 Console.WriteLine(Read("~{ticket(feature/abc-50)}"));
@@ -96,7 +101,7 @@ using Microsoft.Extensions.Configuration;
 
 var configuration = new ConfigurationBuilder()
     .AddInMemoryCollection([new("Orders:Password", "~{password(orders)}"), new("Retail:Password", "~{password(retail)}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("password", (ctx, name) => name == "orders" ? "test" : null))
+    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("password", (ctx, name) => name == "orders" ? "test" : null)) // must be last
     .Build();
 
 foreach (var section in new[] { "Orders", "Retail" })
@@ -120,7 +125,7 @@ using DragoAnt.Configuration.Expressions;
 using Microsoft.Extensions.Configuration;
 
 // Only for this example: a test reads the real file of the project.
-File.WriteAllText("appsettings.json", """
+File.WriteAllText("appsettings.Development.json", """
     {
       "Main": "Server=db;Password=~{1pass(op://dev/retail/password) | conn}",
       "Cache": "~{env(CACHE)}",
@@ -130,10 +135,10 @@ File.WriteAllText("appsettings.json", """
 
 var configuration = new ConfigurationBuilder()
     .SetBasePath(Directory.GetCurrentDirectory())
-    .AddJsonFile("appsettings.json")
+    .AddJsonFile("appsettings.Development.json")
     .AddExpressions(ExpressionMode.Expand, o => o
         .AddFunc(OnePasswordExtension.Names.OnePass, (ctx, reference) => "fake")
-        .AddFunc(EnvironmentExtension.Names.Env, (ctx, name) => "fake"))
+        .AddFunc(EnvironmentExtension.Names.Env, (ctx, name) => "fake")) // must be last
     .Build();
 
 try

@@ -15,10 +15,11 @@ All extensions are added in the same way. This program has every store of the fi
 <!-- no-run: needs the stores -->
 ```csharp
 using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
 var builder = Host.CreateApplicationBuilder(args);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddExtension<OnePasswordExtension>(op =>
     {
         op.Account = "contoso.1password.com"; // only when you have several accounts
@@ -29,10 +30,15 @@ builder.AddConfigurationExpressions(o => o
     .AddExtension<DockerExtension>()
     .AddExtension<KubernetesExtension>()
     .AddExtension<EnvironmentExtension>()
-    .AddExtension<GitExtension>());
+    .AddExtension<GitExtension>()); // must be last: values added below are not replaced
 
-builder.Build().Run();
+var host = builder.Build();
+builder.Configuration.VerifyExpressions();
+
+host.Run();
 ```
+
+`VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read. In a web application, write `app.Configuration.VerifyExpressions();`.
 
 ## 1Password
 
@@ -159,22 +165,26 @@ More: [Kubernetes](https://dragoant.github.io/Configuration/kubernetes/).
 
 ## AWS
 
-**Setup.** Add the package `DragoAnt.Configuration.Expressions.Aws`. The user logs in with the AWS CLI, for example `aws sso login --profile contoso-dev`.
+**Setup.** Add the package `DragoAnt.Configuration.Expressions.Aws`. The user logs in with the AWS CLI: `aws login --profile contoso-dev` (AWS CLI 2.32 or newer), or `aws sso login --profile contoso-dev` with IAM Identity Center.
 
 <!-- no-run: needs an account of AWS -->
 ```csharp
 using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
 var builder = Host.CreateApplicationBuilder(args);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddExtension<AwsExtension>(aws =>
     {
         aws.Profile = "contoso-dev";
         aws.Region = "eu-west-1"; // without it the region of the profile counts
-    }));
+    })); // must be last
 
-builder.Build().Run();
+var host = builder.Build();
+builder.Configuration.VerifyExpressions();
+
+host.Run();
 ```
 
 ```jsonc
@@ -188,7 +198,7 @@ builder.Build().Run();
 | Error | Do |
 | --- | --- |
 | has no value | the secret, the field or the parameter does not exist in this account and region, or the field is `null` |
-| no login was found | the user runs `aws sso login`; check the name in `Profile` |
+| no login was found | the user runs `aws login` or `aws sso login`; check the name in `Profile` |
 | the call of AWS failed with ... | the login is expired or refused, or the region is missing: the user logs in again; check `Profile` and `Region` |
 | the secret is not a JSON object | write `~{aws-secret(name)}` for the whole secret |
 | the secret is binary | store it as a text |
@@ -202,12 +212,16 @@ builder.Build().Run();
 <!-- no-run: needs an account of Azure -->
 ```csharp
 using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
 var builder = Host.CreateApplicationBuilder(args);
-builder.AddConfigurationExpressions(o => o.AddExtension<AzureExtension>());
+builder.Configuration.AddExpressions(o => o.AddExtension<AzureExtension>()); // must be last
 
-builder.Build().Run();
+var host = builder.Build();
+builder.Configuration.VerifyExpressions();
+
+host.Run();
 ```
 
 **First value.** The first argument is the name of the vault or its https address.
@@ -240,7 +254,7 @@ No setup. `~{env(NAME)}` reads a variable of the process, `~{file(path)}` a text
 | Error | Do |
 | --- | --- |
 | has no value | the variable or the file does not exist; an IDE that was open before does not see a new variable |
-| the content root is not set | set `o.ContentRoot`, or use an absolute path |
+| the content root is not set | call `AddExpressions` without an `ExpressionMode`, or use an absolute path |
 | the path is a folder, the file is larger than 1 MB, the file is not text | correct the path or save the file as UTF-8 |
 | its path is wrong or cannot be reached | correct the path; for a network path check the server and the share |
 
@@ -268,7 +282,7 @@ No setup. The repository is found from the content root upwards.
 | Error | Do |
 | --- | --- |
 | has no value | there is no branch (detached `HEAD`) or no repository: write `??` or set the key |
-| the content root is not set | set `o.ContentRoot` to the folder of the project |
+| the content root is not set | call `AddExpressions` without an `ExpressionMode`, or set `o.ContentRoot` to the folder of the project |
 | the .git file points to a folder that is not a repository | `git worktree repair` in the main checkout |
 
 More: [Git](https://dragoant.github.io/Configuration/git/).

@@ -27,12 +27,16 @@ docker run -d --name contoso-db -e POSTGRES_PASSWORD=dev -p 5432 postgres
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o.AddExtension<DockerExtension>());
+builder.Configuration.AddExpressions(o => o.AddExtension<DockerExtension>()); // must be last: values added below are not replaced
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.MapGet("/", () => "ok");
 app.Run();
 ```
+
+`VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read.
 
 For a container of each branch, put the branch into the name: `~{docker(contoso-db-~{branch | slug}, 5432)}`. This needs the [`GitExtension`](git.md) too. `slug` is needed, because the name of a container cannot have a `/`.
 
