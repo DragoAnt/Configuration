@@ -326,6 +326,7 @@ Console.WriteLine(builder.Configuration["Author"]);
 | the command is not found | an [error](errors.md#command-not-found) |
 | the command is found but cannot be started, for example because this user may not execute it | an error with the command and its file; the next folder in `PATH` is not tried |
 | the arguments are too long for the system: 32,767 characters together on Windows, usually 128 KB for one on Linux | an error that says so |
+| on Windows, the path of the content root is longer than 258 characters | an error that says so: Windows starts no program there |
 | the command writes more than 16 MB, as its output or as its error text | an error for every exit code, and the command is stopped |
 | the content root does not exist, or is not an absolute path | an [error](errors.md#content-root) |
 

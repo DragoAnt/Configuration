@@ -36,9 +36,18 @@ internal static class GitHeadReader
             ? Path.GetFileName(repository.Folder)
             : null;
 
+    public static bool HasRepository(string startFolder) => Find(startFolder) is not null;
+
+    // Git knows only the real path of a folder, so the folders above a link come second.
     private static Repository? Find(string startFolder)
     {
-        for (var folder = Path.GetFullPath(startFolder); folder is not null; folder = Path.GetDirectoryName(folder))
+        var folder = Path.GetFullPath(startFolder);
+        return FindAbove(RealPath.Of(folder)) ?? FindAbove(folder);
+    }
+
+    private static Repository? FindAbove(string startFolder)
+    {
+        for (var folder = startFolder; folder is not null; folder = Path.GetDirectoryName(folder))
         {
             var path = Path.Combine(folder, ".git");
             if (File.Exists(path))

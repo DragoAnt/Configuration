@@ -7,6 +7,12 @@ internal static class LinuxKeyring
     private const string ServiceAttribute = "attribute.service = ";
     private const string UserAttribute = "attribute.username = ";
 
+    // In a session without a language GLib would write '*' for a letter that is not ASCII, and refuse a name that has one.
+    private static readonly (string, string?)[] WithAllLetters = [("CHARSET", "UTF-8")];
+
+    // This locale has only ASCII, so such a call cannot have a name of the user.
+    private static readonly (string, string?)[] InEnglish = [("LC_ALL", "C")];
+
     /// <summary>What GLib and D-Bus say when there is no session, or no Secret Service in it.</summary>
     private static readonly string[] NoServiceTexts =
     [
@@ -74,7 +80,7 @@ internal static class LinuxKeyring
         context.WithTool(
             Command,
             $"install the package libsecret-tools (Debian, Ubuntu) or libsecret (Fedora, Alpine), see {KeyringExtension.Page}.",
-            () => CommandRunner.RunWithExitCode(context, command, arguments, inEnglish));
+            () => CommandRunner.RunWithExitCode(context, command, arguments, inEnglish ? InEnglish : WithAllLetters));
 
     // The text can be translated. The locale for English refuses other letters than ASCII, so the question has a fixed name.
     private static bool HasNoService(ExpressionContext context, string command, CommandResult result) =>

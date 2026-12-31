@@ -10,13 +10,19 @@ internal static class CommandRunner
 {
     private const int WindowsNameTooLong = 206;
     private const int UnixArgumentsTooLong = 7;
+    private const int LongestWindowsFolder = 258;
 
     private static readonly TimeSpan PipeLimit = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan CheckInterval = TimeSpan.FromMilliseconds(50);
     private static readonly Encoding StrictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    public static string? Run(ExpressionContext context, string fileName, IEnumerable<string> arguments) =>
-        Run(context, fileName, arguments, readsFailure: false) is { ExitCode: 0 } result
+    /// <remarks>The variables take the place of those of this process; null removes one.</remarks>
+    public static string? Run(
+        ExpressionContext context,
+        string fileName,
+        IEnumerable<string> arguments,
+        IReadOnlyList<(string Name, string? Value)>? variables = null) =>
+        Run(context, fileName, arguments, readsFailure: false, variables ?? []) is { ExitCode: 0 } result
             ? WithoutLastLineBreak(result.Output)
             : null;
 
@@ -24,15 +30,15 @@ internal static class CommandRunner
         ExpressionContext context,
         string fileName,
         IEnumerable<string> arguments,
-        bool inEnglish = false) =>
-        Run(context, fileName, arguments, readsFailure: true, inEnglish);
+        IReadOnlyList<(string Name, string? Value)>? variables = null) =>
+        Run(context, fileName, arguments, readsFailure: true, variables ?? []);
 
     private static CommandResult Run(
         ExpressionContext context,
         string fileName,
         IEnumerable<string> arguments,
         bool readsFailure,
-        bool inEnglish = false)
+        IReadOnlyList<(string Name, string? Value)> variables)
     {
         var cancellationToken = context.CancellationToken;
         cancellationToken.ThrowIfCancellationRequested();
@@ -53,9 +59,13 @@ internal static class CommandRunner
         };
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
-        // This locale has only ASCII, so such a call cannot have a name of the user.
-        if (inEnglish)
-            start.Environment["LC_ALL"] = "C";
+        foreach (var (name, value) in variables)
+        {
+            start.Environment.Remove(name);
+            if (value is not null)
+                start.Environment[name] = value;
+        }
+
         start.Isolate();
 
         using var process = Start(context, fileName, start);
@@ -104,6 +114,12 @@ internal static class CommandRunner
         try
         {
             return Process.Start(start)!;
+        }
+        catch (Win32Exception) when (OperatingSystem.IsWindows() && start.WorkingDirectory.Length > LongestWindowsFolder)
+        {
+            throw context.Fail(
+                $"the command '{fileName}' cannot be started, because the path of the content root is too long.",
+                $"move the project to a folder with a path of at most {LongestWindowsFolder} characters: Windows starts no program in a longer one.");
         }
         catch (Win32Exception error) when (error.NativeErrorCode == (OperatingSystem.IsWindows() ? WindowsNameTooLong : UnixArgumentsTooLong))
         {

@@ -33,7 +33,7 @@ Console.WriteLine(builder.Configuration["Urls"]);
 
 In your application, leave `o.ContentRoot` out: `AddExpressions` finds the folder of the project, with and without a host. Only when you pass an [`ExpressionMode`](builder.md#choose-the-mode-yourself), set it yourself. The examples on this page set it only because their repository is in another folder.
 
-The repository is searched from the [content root](environments.md#content-root) upwards, as git does. A worktree and a submodule work too. The files are read directly, and the command `git` is needed only for a repository in the reftable format and for a [ticket from the last commit](#ticket-from-the-last-commit).
+The repository is searched from the [content root](environments.md#content-root) upwards, as git does. A worktree and a submodule work too. When the path has a symbolic link or a junction, the real folder counts first, also as in git; .NET Framework does not follow links. The files are read directly, and the command `git` is needed only for a repository in the reftable format and for a [ticket from the last commit](#ticket-from-the-last-commit).
 
 **The folders above the project must be trusted.** Whoever can create a `.git` folder in one of them, for example in `C:\` or `/tmp`, chooses the branch when your project has no repository. Git itself refuses the repository of another user, the library does not. When you expect no repository, give the branch with the key `ConfigurationExpressions:GitBranch`.
 
@@ -145,6 +145,8 @@ With `git.TicketFromCommit = true`, the subject of the last commit is read when 
 
 - It runs `git log`, so the command `git` must be installed, and the content root must be set.
 - The commit is read once, as the branch. After a new commit, restart the application.
+- Your git settings for signatures and encodings do not change the result. Neither does a variable such as `GIT_DIR`, which git sets for a hook.
+- A repository without a commit has no value. When git refuses to read it, for example because it belongs to another user, it is an error.
 - On a detached `HEAD` the commit is not read: there is no value.
 
 ## worktree
@@ -222,6 +224,7 @@ Console.WriteLine(builder.Configuration["Database"]);
 | the HEAD file has a wrong format, the .git file has a wrong format | run `git status` in the folder of the project and repair the repository |
 | a file of the repository cannot be read | give this user the right to read the `.git` folder |
 | git cannot read the repository, which uses the reftable format | install git 2.45 or later |
+| git cannot read the last commit | run `git log -1` in the folder of the project: it prints the reason |
 | the base is not a port number | write a whole number: `~{port(5000)}` |
 | the match of TicketPattern took longer than 1 s | write a simpler pattern, without a repetition inside a repetition such as `(a+)+` |
 | TicketProjects of the git extension is empty | set [`git.TicketProjects = ["ABC"]`](#ticket) with the projects of your team |
