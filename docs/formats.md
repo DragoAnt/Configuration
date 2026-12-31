@@ -14,7 +14,7 @@ builder.Configuration.AddInMemoryCollection(
     new("Wrong", "Server=db;Password=~{password}"),
     new("Right", "Server=db;Password=~{password | conn}"),
 ]);
-builder.AddConfigurationExpressions(o => o.AddFunc("password", _ => "ab;Encrypt=False"));
+builder.Configuration.AddExpressions(o => o.AddFunc("password", _ => "ab;Encrypt=False")); // must be last: values added below are not replaced
 
 var wrong = new DbConnectionStringBuilder { ConnectionString = builder.Configuration["Wrong"] };
 Console.WriteLine($"{wrong["Password"]} and Encrypt is {wrong["Encrypt"]}");
@@ -81,7 +81,7 @@ builder.Configuration.AddInMemoryCollection(
     new("Wrong", "amqp://app:~{password}@mq"),
     new("Right", "amqp://app:~{password | url}@mq"),
 ]);
-builder.AddConfigurationExpressions(o => o.AddFunc("password", _ => "p@ss/w#1"));
+builder.Configuration.AddExpressions(o => o.AddFunc("password", _ => "p@ss/w#1")); // must be last
 
 Console.WriteLine(new Uri(builder.Configuration["Wrong"]!).Host);
 // ss
@@ -104,9 +104,9 @@ builder.Configuration.AddInMemoryCollection(
     new("Right", "Password=~{password | trim | conn}"),
     new("Wrong", "Password=~{password | conn | trim}"),
 ]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddFunc("ticket", _ => "ABC-50")
-    .AddFunc("password", _ => " ab;cd "));
+    .AddFunc("password", _ => " ab;cd ")); // must be last
 
 Console.WriteLine(builder.Configuration["Main"]);
 // Server=db;Database=abc-50
@@ -142,7 +142,7 @@ builder.Configuration.AddInMemoryCollection(
     new("Right", "Server=db;User ID=~{user | conn}"),
     new("Wrong", "Server=db;Database=orders-~{user | conn}"),
 ]);
-builder.AddConfigurationExpressions(o => o.AddFunc("user", _ => "Robin Poe"));
+builder.Configuration.AddExpressions(o => o.AddFunc("user", _ => "Robin Poe")); // must be last
 
 Console.WriteLine(builder.Configuration["Right"]);
 // Server=db;User ID="Robin Poe"
@@ -162,9 +162,9 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Xml", "<name>~{team | xml}</name>")]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddFunc("team", _ => "retail & food")
-    .AddFormat("xml", value => SecurityElement.Escape(value)!));
+    .AddFormat("xml", value => SecurityElement.Escape(value)!)); // must be last
 
 Console.WriteLine(builder.Configuration["Xml"]);
 // <name>retail &amp; food</name>
@@ -187,9 +187,9 @@ builder.Configuration.AddInMemoryCollection(
     new("Database", "retail_~{stand | db-name}"),
     new("Table", "~{team | db-name}"),
 ]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddFunc("team", _ => "Food-Trucks")
-    .AddExtension<ContosoExtension>());
+    .AddExtension<ContosoExtension>()); // must be last
 
 Console.WriteLine(builder.Configuration["Database"]);
 // retail_abc_50
@@ -215,10 +215,10 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Both", "~{stand | short} ~{stand | co-short}")]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddFunc("stand", _ => "abc-50")
     .AddFormat("short", value => value[..3])
-    .Rename("short", "co-short", x => x.AddContoso()));
+    .Rename("short", "co-short", x => x.AddContoso())); // must be last
 
 Console.WriteLine(builder.Configuration["Both"]);
 // abc a
@@ -246,12 +246,12 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Database", "retail_~{branch | slug}")]);
-builder.AddConfigurationExpressions(o =>
+builder.Configuration.AddExpressions(o =>
 {
     o.UseTextFormats = false;
     o.AddFunc("branch", _ => "feature/abc-50");
     o.AddFormat("slug", value => value.Replace('/', '_').Replace('-', '_'));
-});
+}); // must be last
 
 Console.WriteLine(builder.Configuration["Database"]);
 // retail_feature_abc_50
@@ -260,7 +260,7 @@ Console.WriteLine(builder.Configuration["Database"]);
 - A switch removes the whole group. Add the other formats that you need yourself.
 - The order of the lines does not matter. Names are compared at the end of the call.
 - A value that uses a format of a group that is off is an [error](errors.md#unknown-format) that names the switch.
-- A second call of `AddConfigurationExpressions` can change a switch, for all values. A call without the line changes nothing.
+- A second call of `AddExpressions` can change a switch, for all values. A call without the line changes nothing.
 
 **Without `conn`, `json` and `url` nothing protects the text around a value.** A `;` in a password can then end it and change a setting of the connection, a `"` can break the JSON, and an `@` can lead to another host. Switch `UseEscapeFormats` off only when you add your own formats for this, or when no value goes into such a text.
 

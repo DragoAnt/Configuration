@@ -6,7 +6,7 @@ Every error ends with `Fix:` and `Docs:`. The last part of the `Docs:` link is a
 Main: ~{stand} has no value. Source: MemoryConfigurationProvider. Fix: set the value where the function reads it, or add a fallback with ??. Docs: https://dragoant.github.io/Configuration/errors/#no-value
 ```
 
-An error in a value starts with the key and names the source. At the start of a host all errors come in one exception, one line for each, and in one entry of the log with the level `Critical` and the id 6.
+An error in a value starts with the key and names the source. A read shows the error of its key. `VerifyExpressions()` after `Build()` throws one exception with all errors, one line for each. With `AddConfigurationExpressions` the start of the host does this check, and the log has the same text in one entry with the level `Critical` and the id 6.
 
 In code, do not parse the text:
 
@@ -26,6 +26,7 @@ The text after `~{` is not a valid expression. **Fix:** correct it at the positi
 ### unknown-function
 
 No function has this name. **Fix:** add the extension or `o.AddFunc`, or correct the name. Inside `WithSchema("co", ...)` the name is `co:name`.
+
 ### unknown-format
 
 No format has the name at this position. **Fix:** use one that the error lists, or add it with `o.AddFormat`. When the error says `is switched off`, the code has `o.UseTextFormats = false` or `o.UseEscapeFormats = false`: use another format or add your own with this name. Ask before you remove the switch.
@@ -114,7 +115,7 @@ On Linux or macOS with a runtime older than .NET 7 nobody can tell who may execu
 
 ### content-root
 
-A relative path, the git repository or a started command needs the folder of the project, and it is not set, is not an absolute path or does not exist. **Fix:** set `o.ContentRoot` or the content root of the host to an absolute path, or add the expressions on the host builder, which knows it.
+A relative path, the git repository or a started command needs the folder of the project, and it is not set, is not an absolute path or does not exist. **Fix:** when it is not set, call `AddExpressions` without an `ExpressionMode`: it finds the folder, with and without a host. When the folder is wrong, correct `o.ContentRoot` or the content root of the host, as an absolute path.
 
 ## In a preset
 
@@ -150,7 +151,7 @@ A preset has a list that is shorter than the one below it, or an empty value ove
 
 ### later-source
 
-A source that was added after the expressions has a value with an expression. It would not be replaced. **Fix:** add the source before `AddConfigurationExpressions`, or call `AddExpressions(_ => { })` on the configuration builder after the source. In a test, use a plain value. A value of the chosen preset in such a source has this error too: write the key without `ConfigurationExpressions:Presets` and the name.
+A source that was added after the expressions has a value with an expression. Nobody replaces it. **Fix:** add the source before the call of `AddExpressions`, or call `AddExpressions(_ => { })` on the configuration builder after the source. In a test, use a plain value. A value of the chosen preset in such a source has this error too: write the key without `ConfigurationExpressions:Presets` and the name.
 
 ### later-override
 
@@ -158,7 +159,7 @@ A source that was added after the expressions has a value with an expression. It
 
 ### source-inserted
 
-A source was inserted before the expressions after the call of `AddExpressions`. **Fix:** add it before the call, or call `AddExpressions(_ => { })` after it.
+With `ConfigurationBuilder`, a source was inserted before the expressions after the call of `AddExpressions`. **Fix:** add it before the call, or call `AddExpressions(_ => { })` after it.
 
 ### must-be-last
 
@@ -166,11 +167,11 @@ The code has `o.MustBeLast = true`, and a source was added after the expressions
 
 ### expressions-missing
 
-`VerifyExpressions()`, or `AddExpressions(_ => { })` without a mode, was called on a configuration without expressions. **Fix:** call `AddExpressions` with a mode or `AddConfigurationExpressions` first.
+`VerifyExpressions()` was called on a configuration without expressions. An inner configuration, added with `AddConfiguration`, does not count. **Fix:** call `AddExpressions` on this configuration builder, after its last source.
 
 ### not-the-root
 
-`VerifyExpressions()` was called on a section. **Fix:** call it on the root.
+`VerifyExpressions()` was called on a section. **Fix:** call it on the result of `Build()`, in a web application on `app.Configuration`. For one section, call `FindExpressionMistakes("Contoso")` on the root.
 
 ## In the registration
 

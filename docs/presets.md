@@ -35,13 +35,13 @@ builder.Configuration.AddInMemoryCollection(
     new("ConfigurationExpressions:Presets:stage:ConfigurationExpressions:Vars:Suffix", ".stage.contoso.example"),
     new("ConfigurationExpressions:Preset", "stage"),
 ]);
-builder.AddConfigurationExpressions(o => o.UsePresets());
+builder.Configuration.AddExpressions(o => o.UsePresets()); // must be last: values added below are not replaced
 
 Console.WriteLine(builder.Configuration["Orders"]);
 // https://orders.stage.contoso.example
 ```
 
-For the whole file above, write `builder.AddConfigurationExpressions(o => o.UsePresets().AddExtension<GitExtension>())`. The extension is for `~{branch}` in the preset `feature`. `slug` makes the branch right for an address: `feature/abc-50` becomes `feature-abc-50`.
+For the whole file above, write `builder.Configuration.AddExpressions(o => o.UsePresets().AddExtension<GitExtension>())`. The extension is for `~{branch}` in the preset `feature`. `slug` makes the branch right for an address: `feature/abc-50` becomes `feature-abc-50`.
 
 - No value or an empty value for the key chooses no preset. Upper and lower case do not matter.
 - One configuration has one preset. For several at the same time, see [Several environments in one process](builder.md#several-environments-in-one-process).

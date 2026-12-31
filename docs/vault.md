@@ -63,13 +63,17 @@ The shell keeps this command in its history. Use the web page of the server for 
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o
-    .AddExtension<VaultExtension>(vault => vault.Address = "https://vault.contoso.example:8200"));
+builder.Configuration.AddExpressions(o => o
+    .AddExtension<VaultExtension>(vault => vault.Address = "https://vault.contoso.example:8200")); // must be last: values added below are not replaced
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.MapGet("/", () => "ok");
 app.Run();
 ```
+
+`VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read.
 
 | Setting | What it is | Default |
 | --- | --- | --- |

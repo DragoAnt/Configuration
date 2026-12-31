@@ -15,11 +15,11 @@ builder.Configuration.AddInMemoryCollection(
     new("Main", "Server=db;Password=~{file(db.txt) | conn}"),
     new("Name", "~{env(CONTOSO_DB_NAME) ?? dev}"),
 ]);
-builder.AddConfigurationExpressions(o =>
+builder.Configuration.AddExpressions(o =>
 {
     o.ContentRoot = project;
     o.AddExtension<EnvironmentExtension>();
-});
+}); // must be last: values added below are not replaced
 
 Console.WriteLine(builder.Configuration["Main"]);
 // Server=db;Password="ab;cd"

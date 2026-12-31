@@ -7,10 +7,11 @@ namespace Microsoft.Extensions.Hosting;
 
 /// <summary>Adds expressions to the configuration of a host, with a check at its start and its log.</summary>
 /// <remarks>
-/// An earlier call of <c>AddExpressions</c> on the configuration builder counts too, and the stricter environment wins:
+/// This is the second way: <c>builder.Configuration.AddExpressions</c> does the same without the check and the log. When the code has both,
+/// both count, and the stricter environment wins:
 /// <see href="https://dragoant.github.io/Configuration/host/#what-the-call-does"/>
 /// </remarks>
-/// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
+/// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50")); // must be last</code></example>
 public static class ExpressionHostExtensions
 {
     /// <summary>Replaces expressions in a local environment and checks all values at the start of the host; call it after the last source.</summary>
@@ -22,7 +23,7 @@ public static class ExpressionHostExtensions
     /// When the call throws, nothing of it is added:
     /// <see href="https://dragoant.github.io/Configuration/host/#call-it-a-second-time"/>
     /// </remarks>
-    /// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
+    /// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50")); // must be last</code></example>
     public static TBuilder AddConfigurationExpressions<TBuilder>(
         this TBuilder builder,
         Action<ExpressionOptions> configure)

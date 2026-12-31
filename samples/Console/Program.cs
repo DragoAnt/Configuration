@@ -7,7 +7,7 @@ var configuration = new ConfigurationBuilder()
         new("Database", "retail-~{stand}"),
         new("Orders", "https://orders-~{stand}.contoso.example"),
     ])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => "abc-50"))
+    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => "abc-50")) // must be last: values added below are not replaced
     .Build();
 
 configuration.VerifyExpressions();

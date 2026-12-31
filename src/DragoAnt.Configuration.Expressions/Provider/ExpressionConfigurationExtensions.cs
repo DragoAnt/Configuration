@@ -7,7 +7,7 @@ namespace Microsoft.Extensions.Configuration;
 
 /// <summary>Adds expressions to a configuration, and checks its values.</summary>
 /// <remarks><see href="https://dragoant.github.io/Configuration/builder/#call-it-once-and-last"/></remarks>
-/// <example><code>builder.AddExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
+/// <example><code>builder.Configuration.AddExpressions(o => o.AddFunc("stand", ctx => "abc-50")); // must be last</code></example>
 public static class ExpressionConfigurationExtensions
 {
     /// <summary>Replaces expressions in the mode that the program chooses, whatever the environment is; call it after the last source.</summary>
@@ -17,7 +17,7 @@ public static class ExpressionConfigurationExtensions
     /// Values are not checked before <see cref="VerifyExpressions"/> or a read:
     /// <see href="https://dragoant.github.io/Configuration/builder/#call-it-once-and-last"/>
     /// </remarks>
-    /// <example><code>builder.AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
+    /// <example><code>builder.AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", ctx => "abc-50")); // must be last</code></example>
     public static IConfigurationBuilder AddExpressions(
         this IConfigurationBuilder builder,
         ExpressionMode mode,
@@ -39,7 +39,9 @@ public static class ExpressionConfigurationExtensions
     /// settings, and the sources in between are replaced too. When the call throws, nothing of it is added:
     /// <see href="https://dragoant.github.io/Configuration/builder/#call-it-once-and-last"/>
     /// </remarks>
-    /// <example><code>builder.AddExpressions(o => o.AddExtension&lt;GitExtension&gt;());</code></example>
+    /// <example>
+    /// <code>builder.Configuration.AddExpressions(o => o.AddExtension&lt;GitExtension&gt;()); // must be last: values added below are not replaced</code>
+    /// </example>
     public static IConfigurationBuilder AddExpressions(this IConfigurationBuilder builder, Action<ExpressionOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -66,7 +68,7 @@ public static class ExpressionConfigurationExtensions
 
     /// <summary>Reads all values once and throws one <see cref="ExpressionException"/> that has every wrong key.</summary>
     /// <remarks>
-    /// Call it after <c>Build()</c>; it also checks the sources that were added after the expressions. It runs the functions of all values.
+    /// Call it right after <c>Build()</c>, in a web application on <c>app.Configuration</c>; it also checks the sources that were added after the expressions. It runs the functions of all values.
     /// With <c>AddConfigurationExpressions</c> the host does the same at its start. A section, or a configuration without expressions, is an
     /// error: <see href="https://dragoant.github.io/Configuration/builder/#verify"/>
     /// </remarks>

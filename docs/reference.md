@@ -47,14 +47,14 @@ The constant has the name of the function, for example to add a [fallback in cod
 
 ## Options
 
-`o` is the parameter of the callback of `AddConfigurationExpressions` and `AddExpressions`:
+`o` is the parameter of the callback of [`AddExpressions`](builder.md), and of [`AddConfigurationExpressions`](host.md):
 
 | Option | Default | What it does | Page |
 | --- | --- | --- | --- |
-| `o.LocalEnvironments` | `Development` | the environments of a host where expressions are replaced | [Add a local environment](environments.md#add-a-local-environment) |
-| `o.ContentRoot` | `null` | the folder for git, for relative paths and for commands; a host sets it to its own | [Content root](environments.md#content-root) |
+| `o.LocalEnvironments` | `Development` | the environments where expressions are replaced | [Add a local environment](environments.md#add-a-local-environment) |
+| `o.ContentRoot` | `null` | the folder for git, for relative paths and for commands; the call finds it, unless you pass an `ExpressionMode` | [Content root](environments.md#content-root) |
 | `o.FunctionTimeout` | `30 seconds` | the time that a function has, and that a failure is kept | [Timeout](functions.md#timeout) |
-| `o.LoggerFactory` | `null` | where the log goes; with `null` it goes to the log of the host | [Without a host](logging.md#without-a-host) |
+| `o.LoggerFactory` | `null` | where the log goes; with `null` nothing is written, but with `AddConfigurationExpressions` it goes to the log of the host | [Set the log yourself](logging.md#set-the-log-yourself) |
 | `o.UseTextFormats` | `true` | the formats for text | [Switch the standard formats off](formats.md#switch-the-standard-formats-off) |
 | `o.UseEscapeFormats` | `true` | the formats that protect the text around a value | [Switch the standard formats off](formats.md#switch-the-standard-formats-off) |
 | `o.MustBeLast` | `false` | makes every later source an error | [Must be last](builder.md#must-be-last) |

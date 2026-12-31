@@ -4,13 +4,29 @@
 [![NuGet](https://img.shields.io/nuget/v/DragoAnt.Configuration.Expressions.svg)](https://www.nuget.org/packages/DragoAnt.Configuration.Expressions)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Your .NET settings file has a password, or you edit it for every branch. Write an expression such as `~{branch}` there, and the library replaces it when the value is read. Only in development: in every other environment an expression stops the start.
+Your .NET settings file has a password, or you edit it for every branch. Write an expression such as `~{branch}` there, and the library replaces it when the value is read. Only in development: in every other environment an expression is an error.
 
 ![On the left a settings file: the name of the database has an expression for the git branch, and the password is a reference to the keyring. In the middle the library asks git and the keyring. On the right your code reads the database retail-feature-abc-50 and the real password.](docs/images/idea.svg)
 
 ## Give it to your AI agent
 
-The agent skill is in [skills/dragoant-configuration-expressions](https://github.com/DragoAnt/Configuration/tree/main/skills/dragoant-configuration-expressions). The NuGet package has the same folder below `skills`. Copy the folder to the place where your agent looks for skills. Then ask, for example:
+The agent skill is in [skills/dragoant-configuration-expressions](https://github.com/DragoAnt/Configuration/tree/main/skills/dragoant-configuration-expressions). The NuGet package has the same folder below `skills`. Add the package to your project, then install the skill from it.
+
+For Claude Code:
+
+```sh
+dotnet new tool-manifest
+dotnet tool install dotnet-package-skills --prerelease
+dotnet tool run dotnet-package-skills install --destination .claude/skills
+```
+
+For Codex, Copilot and Visual Studio, leave `--destination` out. The skill then goes to `.agents/skills`:
+
+```sh
+dotnet tool run dotnet-package-skills install
+```
+
+The tool takes the packages that a project references directly. You can also copy the folder by hand. Then ask, for example:
 
 ```text
 Move the database password from appsettings.Development.json to 1Password.
@@ -37,30 +53,62 @@ The settings file holds only the reference to the password, so an agent that rea
 dotnet add package DragoAnt.Configuration.Expressions
 ```
 
-`appsettings.Development.json`:
+Write an expression into your local settings, here into the user secrets of the project:
 
-```jsonc
-{
-  "Database": "retail-~{branch | slug}"
-}
+```sh
+dotnet user-secrets init
+dotnet user-secrets set Database 'retail-~{branch | slug}'
 ```
 
-`Program.cs` of a web project:
+Then add the expressions to the configuration builder, as the last call:
 
-<!-- no-run: needs the settings file and a git repository -->
+<!-- no-run: needs the user secrets of a project and a git repository -->
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddJsonFile("appsettings.json")
+    .AddUserSecrets<Program>()
+    .AddEnvironmentVariables()
+    .AddExpressions(o => o.AddExtension<GitExtension>()) // must be last: values added below are not replaced
+    .Build();
+
+configuration.VerifyExpressions();
+
+Console.WriteLine(configuration["Database"]);
+// retail-feature-abc-50
+```
+
+This is the output on the branch `feature/abc-50`. `slug` makes a name from the branch: small letters, digits and `-`. This example needs no account. Set `DOTNET_ENVIRONMENT=Development` before you run it: a console program without this variable runs as `Production`.
+
+### In a web application or a worker
+
+`CreateBuilder` has already added the settings files, the user secrets and the environment variables. So only the last call is left:
+
+<!-- no-run: needs the user secrets of a project and a git repository -->
 ```csharp
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o.AddExtension<GitExtension>());
+builder.Configuration.AddExpressions(o => o.AddExtension<GitExtension>()); // must be last
 
-Console.WriteLine(builder.Configuration["Database"]);
-// retail-feature-abc-50
+var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
+app.MapGet("/", (IConfiguration configuration) => configuration["Database"]);
+app.Run();
 ```
 
-This is the output of `dotnet run` on the branch `feature/abc-50`. `slug` makes a name from the branch: small letters, digits and `-`. This example needs no account.
+`VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read. The host of a worker has no `Configuration`, so write `builder.Configuration.VerifyExpressions()` there, also after `Build()`.
 
-A password can come from a store. This connection string needs 1Password and its command `op`:
+Do not call `AddUserSecrets` again there: a second one would win over the environment variables and the command line.
+
+**What `AddExpressions` does not do:** it checks nothing at the start without `VerifyExpressions()`, and it writes no log without `o.LoggerFactory`. The second way, [`AddConfigurationExpressions` on the host builder](https://dragoant.github.io/Configuration/host/), does the same and adds the check and the log of the host.
+
+### A password from a store
+
+This connection string in `appsettings.Development.json` needs 1Password and its command `op`:
 
 ```jsonc
 {
@@ -75,11 +123,13 @@ A password can come from a store. This connection string needs 1Password and its
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddExtension<GitExtension>()
-    .AddExtension<OnePasswordExtension>());
+    .AddExtension<OnePasswordExtension>()); // must be last
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.MapGet("/", () => "ok");
 app.Run();
 ```
@@ -90,7 +140,7 @@ The picture shows a settings file, the values that the code reads, and the error
 
 ![Three parts: a settings file with expressions, the values that the code reads on the branch feature/abc-50, and the error for a mistyped variable with its fix](docs/images/overview.webp)
 
-For a program without a host, read [Without a host](https://dragoant.github.io/Configuration/builder/).
+[The configuration builder](https://dragoant.github.io/Configuration/builder/) has everything about the call.
 
 ## When not to use it
 
@@ -131,8 +181,8 @@ An expression is a placeholder that calls a function. Other names for this are s
 ## Key features
 
 - **Read time, not load time.** A value is replaced when it is read. An override and a reloaded file work as before. [How it works](https://dragoant.github.io/Configuration/concepts/how-it-works/)
-- **Only in development.** In every other environment no function runs, and an expression in a value stops the start. [Environments](https://dragoant.github.io/Configuration/environments/)
-- **All mistakes at the start.** One error lists every wrong key, with the fix and a link. [Errors](https://dragoant.github.io/Configuration/errors/)
+- **Only in development.** In every other environment no function runs, and an expression in a value is an error. [Environments](https://dragoant.github.io/Configuration/environments/)
+- **All mistakes at the start.** With `VerifyExpressions()`, one error lists every wrong key, with the fix and a link. [Errors](https://dragoant.github.io/Configuration/errors/)
 - **Special characters.** A format makes a password safe for a connection string, JSON or an address. [Formats](https://dragoant.github.io/Configuration/formats/)
 - **One package for a company.** Put your functions in one method, `AddContoso()`, and use it in every project. [Extensions](https://dragoant.github.io/Configuration/extensions/)
 
@@ -164,6 +214,8 @@ Each one works alone:
 - [MonoRepo](https://github.com/DragoAnt/MonoRepo): build against the local source of a package.
 - [Build.Sdk](https://github.com/DragoAnt/Build.Sdk): the same packaging and versions for every repository.
 - [Roslyn](https://github.com/DragoAnt/Roslyn): rules and helpers for analyzers.
+
+Made by [Vasiliy Fofanov](https://github.com/vfofanov).
 
 ## License
 

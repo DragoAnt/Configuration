@@ -1,6 +1,6 @@
 # DragoAnt.Configuration.Expressions
 
-Your .NET settings file has a password, or you edit it for every branch. Write an expression such as `~{branch}` there, and the library replaces it when the value is read. Only in development: in every other environment an expression stops the start.
+Your .NET settings file has a password, or you edit it for every branch. Write an expression such as `~{branch}` there, and the library replaces it when the value is read. Only in development: in every other environment an expression is an error.
 
 ```jsonc
 {
@@ -84,17 +84,18 @@ builder.Configuration.AddInMemoryCollection(
     new("Database", "retail-~{branch | slug}"),
     new("ConfigurationExpressions:GitBranch", "feature/abc-50"),
 ]);
-builder.AddConfigurationExpressions(o => o.AddExtension<GitExtension>());
+builder.Configuration.AddExpressions(o => o.AddExtension<GitExtension>()); // must be last: values added below are not replaced
 
 Console.WriteLine(builder.Configuration["Database"]);
 // retail-feature-abc-50
 ```
 
 - `["--environment=Development"]` stands in place of `args`, so that the example runs the same everywhere. A program without an environment runs as `Production`, and there an expression is an [error](environments.md). In your application, write `args` and set the environment in the launch profile.
-- `AddInMemoryCollection` stands in place of your settings files. The expressions come after the last source.
+- `AddInMemoryCollection` stands in place of your settings files. In your application, `CreateBuilder` has already added the files, the user secrets and the environment variables. The expressions come after the last source.
+- A small example reads its value from the builder and starts nothing. In your application, write `app.Configuration.VerifyExpressions();` right after `Build()`: it finds all wrong expressions at the start, not one by one when they are read.
 - The key `ConfigurationExpressions:GitBranch` stands in place of your git repository. In your application, leave it out.
-- In a worker or a console application, write [`Host.CreateApplicationBuilder`](host.md) in place of `WebApplication.CreateBuilder`.
-- `ConfigurationBuilder` is only in the examples for a program [without a host](builder.md) and for [tests](testing.md#test-your-own-functions) that start no application.
+- In a worker or a console application, write [`Host.CreateApplicationBuilder`](builder.md#in-an-application) in place of `WebApplication.CreateBuilder`.
+- `ConfigurationBuilder` is only in the examples for a program without a host, such as those on the page [The configuration builder](builder.md), and for [tests](testing.md#test-your-own-functions) that start no application.
 
 ## Supported targets
 
@@ -111,7 +112,7 @@ The examples in these pages use new C#. A .NET Framework project has C# 7.3 by d
 
 | Example | Why | Use |
 | --- | --- | --- |
-| all with `WebApplication` or `WebApplicationFactory`, so most of them | ASP.NET Core of today is only for .NET | [`Host.CreateApplicationBuilder`](host.md), with the package and the `using` lines that are shown there |
+| all with `WebApplication` or `WebApplicationFactory`, so most of them | ASP.NET Core of today is only for .NET | [`Host.CreateApplicationBuilder`](builder.md#in-an-application), with the package `Microsoft.Extensions.Hosting` and the `using` lines that are shown there |
 | the repository or folder in [Environment](environment.md), [Git](git.md) and [Your own extension](extensions.md#add-functions-to-an-extension) | `Directory.CreateTempSubdirectory` does not exist | a folder of your own |
 | the two formats `short` in [Formats](formats.md#formats-of-an-extension) | a range such as `value[..3]` does not exist | `value.Substring(0, 3)` |
 | the message in [Must be last](builder.md#must-be-last) | `Split` with a text does not exist | `IndexOf` and `Substring` |

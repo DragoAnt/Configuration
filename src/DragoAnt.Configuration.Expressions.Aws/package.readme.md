@@ -21,16 +21,34 @@ aws sso login --profile contoso-dev
 }
 ```
 
-In a web application or a worker, call `builder.AddConfigurationExpressions(o => o.AddExtension<AwsExtension>(aws => aws.Profile = "contoso-dev"))` after the last configuration source.
+`Program.cs`. `CreateBuilder` has already added the settings files, the user secrets and the environment variables, so only the last call is left:
 
-A test needs no AWS account. A plain value from a later source replaces the expression, and AWS is not called:
+<!-- no-run: needs an account of AWS -->
+```csharp
+using DragoAnt.Configuration.Expressions;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddExpressions(o => o
+    .AddExtension<AwsExtension>(aws => aws.Profile = "contoso-dev")); // must be last: values added below are not replaced
+
+var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
+app.Run();
+```
+
+`VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read. In a worker, write `builder.Configuration.VerifyExpressions()` after `Build()`.
+
+A test needs no AWS account. A plain value from a later source wins over the expression, and AWS is not called:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Password", "~{aws-secret(contoso/db, password)}")]);
-builder.AddConfigurationExpressions(o => o.AddExtension<AwsExtension>(aws => aws.Profile = "contoso-dev"));
+builder.Configuration.AddExpressions(o => o.AddExtension<AwsExtension>(aws => aws.Profile = "contoso-dev")); // must be last
+
+// added later on purpose: the plain value of the test wins
 builder.Configuration.AddInMemoryCollection([new("Password", "test-password")]);
 
 Console.WriteLine(builder.Configuration["Password"]);
@@ -48,7 +66,7 @@ Console.WriteLine(builder.Configuration["Password"]);
 ## Good to know
 
 - **Settings.** `Profile`, `Region`, and `ServiceUrl` for a test container. [Settings](https://dragoant.github.io/Configuration/aws/#settings)
-- **Environments.** On a host, expressions are replaced only in `Development`. [Environments](https://dragoant.github.io/Configuration/environments/)
+- **Environments.** Expressions are replaced only in `Development`. [Environments](https://dragoant.github.io/Configuration/environments/)
 - **AWS SDK.** The package uses the 4.0 line of the AWS SDK for .NET. Your project can choose a newer version.
 
 License: MIT.

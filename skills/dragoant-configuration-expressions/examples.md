@@ -1,6 +1,6 @@
 # Examples
 
-Every program here is a complete `Program.cs` of a web project. The lines after a `Console.WriteLine` that start with `//` are its output. The examples keep the values and the environment in the code, so that you can run them. In an application the values are in `appsettings.json`, and `args` stands in place of `["--environment=Development"]`: do not copy that list into an application.
+Every program here is a complete `Program.cs` of a web project. The lines after a `Console.WriteLine` that start with `//` are its output. The examples keep the values and the environment in the code, so that you can run them. In an application the values are in `secrets.json` or `appsettings.Development.json`, never in `appsettings.json`, and `args` stands in place of `["--environment=Development"]`: do not copy that list into an application. There, write `app.Configuration.VerifyExpressions();` right after `Build()` too. Most examples here only read a value, so they have no `Build()`.
 
 ## The smallest one
 
@@ -9,15 +9,15 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
-builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));
+builder.Configuration.AddExpressions(o => o.AddFunc("stand", ctx => "abc-50")); // must be last: values added below are not replaced
 
 Console.WriteLine(builder.Configuration["Database"]);
 // retail-abc-50
 ```
 
-`AddConfigurationExpressions` chooses the mode from the environment. In `Development` it replaces expressions. Everywhere else it runs nothing, and an expression is an error.
+`AddExpressions` finds the environment by itself. In `Development` it replaces expressions. Everywhere else it runs nothing, and an expression is an error.
 
-A program without a host has no environment. There, call `AddExpressions` on a `ConfigurationBuilder` with `ExpressionMode.Expand` or `ExpressionMode.Reject`. `testing.md` has examples.
+A program without a host takes the environment from `DOTNET_ENVIRONMENT` or `ASPNETCORE_ENVIRONMENT`, and without them it is `Production`. A test gives the mode itself, `ExpressionMode.Expand` or `ExpressionMode.Reject`: see `testing.md`.
 
 ## A database for each branch
 
@@ -31,16 +31,16 @@ builder.Configuration.AddInMemoryCollection(
     // Only for this example: without this key the branch comes from the git repository.
     new("ConfigurationExpressions:GitBranch", "feature/abc-50"),
 ]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddExtension<GitExtension>(git => git
-        .AddFunc("stand", ctx => ctx.Branch?.Split('/')[^1])));
+        .AddFunc("stand", ctx => ctx.Branch?.Split('/')[^1]))); // must be last
 
 Console.WriteLine(builder.Configuration["Main"]);
 // Server=db;Database=retail-abc-50
 ```
 
 - `ctx.Branch` is `null` when there is no branch, for example on a detached `HEAD`. The function here then returns `null`, which is no value, so `??` counts: `~{stand ?? dev}`.
-- Without a host, set `o.ContentRoot` to the folder of the project. On a host builder it is already set.
+- The repository is found from the content root. On a host it is the one of the host. Without a host it is the folder of `SetBasePath`, or the current folder. Only with an `ExpressionMode` you set `o.ContentRoot` yourself.
 
 In `launchSettings.json` one profile is enough for all branches. The variables of a profile are a configuration source:
 
@@ -70,7 +70,7 @@ builder.Configuration.AddInMemoryCollection(
     new("Queue", "amqp://app:~{password | url}@mq"),
     new("Json", """{"pwd":"~{password | json}"}"""),
 ]);
-builder.AddConfigurationExpressions(o => o.AddFunc("password", ctx => "a;b@c\"d"));
+builder.Configuration.AddExpressions(o => o.AddFunc("password", ctx => "a;b@c\"d")); // must be last
 
 Console.WriteLine(builder.Configuration["Db"]);
 // Server=db;Password='a;b@c"d';Database=retail
@@ -99,7 +99,7 @@ builder.Configuration.AddInMemoryCollection(
     new("Region", "~{env(CONTOSO_REGION) ?? west}"),
     new("Password", "~{file(db.txt)}"),
 ]);
-builder.AddConfigurationExpressions(o => o.AddExtension<EnvironmentExtension>());
+builder.Configuration.AddExpressions(o => o.AddExtension<EnvironmentExtension>()); // must be last
 
 Console.WriteLine(builder.Configuration["Stand"]);
 // abc-50
@@ -124,7 +124,7 @@ builder.Configuration.AddInMemoryCollection(
     new("Api", "https://api.~{var(Domain)}"), // the short form of the next line
     new("Shop", "https://shop.~{config(ConfigurationExpressions:Vars:Domain)}"),
 ]);
-builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));
+builder.Configuration.AddExpressions(o => o.AddFunc("stand", ctx => "abc-50")); // must be last
 
 Console.WriteLine(builder.Configuration["Api"]);
 // https://api.abc-50.contoso.com
@@ -146,11 +146,11 @@ builder.Configuration.AddInMemoryCollection(
     new("B", "~{broken ?? text}"),
     new("C", "~{replaced ?? text}"),
 ]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddFunc("none", ctx => null)
     .AddFunc("broken", ctx => throw new TimeoutException())
     .AddFunc("replaced", ctx => throw new TimeoutException())
-    .AddFallback("replaced", ctx => "code"));
+    .AddFallback("replaced", ctx => "code")); // must be last
 
 Console.WriteLine(builder.Configuration["A"]);
 // text
@@ -183,11 +183,11 @@ builder.Configuration.AddInMemoryCollection(
     new("Queue", "~{queue(orders, abc-50)}"),
     new("Team", "~{team(sales)}"),
 ]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddFunc("queue", (ctx, name, stand) => $"{name}-{stand}")
     .AddFunc("team", (ctx, name) => name == "retail"
         ? "Robin Poe"
-        : throw ctx.Fail("this team is not known.", "use the team retail.")));
+        : throw ctx.Fail("this team is not known.", "use the team retail."))); // must be last
 
 Console.WriteLine(builder.Configuration["Queue"]);
 // orders-abc-50
@@ -219,7 +219,7 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Main", "Server=~{sql-server};Database=retail-~{stand}")]);
-builder.AddConfigurationExpressions(o => o.AddContoso());
+builder.Configuration.AddExpressions(o => o.AddContoso()); // must be last
 
 Console.WriteLine(builder.Configuration["Main"]);
 // Server=sql.contoso.com;Database=retail-dev
@@ -242,8 +242,8 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Api", "https://~{contoso-host(api)}")]);
-builder.AddConfigurationExpressions(o => o
-    .AddExtension<ContosoExtension>(contoso => contoso.Domain = "test.contoso.com"));
+builder.Configuration.AddExpressions(o => o
+    .AddExtension<ContosoExtension>(contoso => contoso.Domain = "test.contoso.com")); // must be last
 
 Console.WriteLine(builder.Configuration["Api"]);
 // https://api.test.contoso.com
@@ -267,10 +267,10 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("A", "~{stand} ~{co:stand} ~{old-stand}")]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddFunc("stand", ctx => "abc-50")
     .WithSchema("co", x => x.AddFunc("stand", ctx => "dev"))
-    .Rename("stand", "old-stand", x => x.AddFunc("stand", ctx => "test")));
+    .Rename("stand", "old-stand", x => x.AddFunc("stand", ctx => "test"))); // must be last
 
 Console.WriteLine(builder.Configuration["A"]);
 // abc-50 dev test
@@ -289,7 +289,7 @@ builder.Configuration.AddInMemoryCollection(
     new("A", "write ~{{stand} to get ~{stand}"),
     new("B", "~{prefix($)}~{a} ~{b} ${stand}"),
 ]);
-builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));
+builder.Configuration.AddExpressions(o => o.AddFunc("stand", ctx => "abc-50")); // must be last
 
 Console.WriteLine(builder.Configuration["A"]);
 // write ~{stand} to get abc-50
@@ -305,13 +305,13 @@ Console.WriteLine(builder.Configuration["B"]);
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Production"]);
-builder.Logging.ClearProviders(); // only for this example: the host logs the same error
 builder.Configuration.AddInMemoryCollection([new("Main", "retail-~{stand}"), new("Queue", "~{stand}")]);
-builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));
+builder.Configuration.AddExpressions(o => o.AddFunc("stand", ctx => "abc-50")); // must be last
 
+var app = builder.Build();
 try
 {
-    builder.Build().Run();
+    app.Configuration.VerifyExpressions();
 }
 catch (ExpressionException error)
 {
@@ -322,4 +322,4 @@ catch (ExpressionException error)
 }
 ```
 
-In `Production` no function runs. One error has all wrong keys, one line for each.
+In `Production` no function runs. One error has all wrong keys, one line for each. The `try` is only for this example: in an application the error stops the start.

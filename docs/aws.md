@@ -51,17 +51,21 @@ aws ssm put-parameter --name /contoso/api/key --type SecureString --value abc-50
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddExtension<AwsExtension>(aws =>
     {
         aws.Profile = "contoso-dev";
         aws.Region = "eu-west-1";
-    }));
+    })); // must be last: values added below are not replaced
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.MapGet("/", () => "ok");
 app.Run();
 ```
+
+`VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read.
 
 ## Settings
 
@@ -109,12 +113,12 @@ Environment.SetEnvironmentVariable("AWS_SECRET_ACCESS_KEY", "test");
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Password", "~{aws-secret(contoso/db, password) ?? dev}")]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddExtension<AwsExtension>(aws =>
     {
         aws.ServiceUrl = "http://localhost:5001";
         aws.Region = "eu-west-1";
-    }));
+    })); // must be last
 
 Console.WriteLine(builder.Configuration["Password"]);
 ```

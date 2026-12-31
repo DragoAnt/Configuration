@@ -9,7 +9,7 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
-builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => null));
+builder.Configuration.AddExpressions(o => o.AddFunc("stand", _ => null)); // must be last: values added below are not replaced
 
 try
 {
@@ -25,7 +25,7 @@ catch (ExpressionException error)
 ```
 
 - The error starts with the key. **Source** is the configuration source that has the text. The text after **Fix** can be done as it is written.
-- A read, as here, shows the mistake of its key. At the start of the host, one exception has all mistakes, one in each line. The [log](logging.md#entries) has the same text in one entry with the level `Critical`.
+- A read, as here, shows the mistake of its key. With [`VerifyExpressions()`](builder.md#verify) after `Build()`, one exception has all mistakes, one in each line. With [`AddConfigurationExpressions`](host.md) the start of the host does this check, and the [log](logging.md#a-failed-start) has the same text in one entry with the level `Critical`.
 - An environment variable that nothing in the application names is plain text, so it never has an error. See [Environment variables that are not yours](containers.md#environment-variables-that-are-not-yours).
 - An error cannot be switched off. Only for [unused variables](#unused-variable) there is a switch.
 - To get the mistakes as a list and not as an exception, or only those of one section, call [`FindExpressionMistakes`](builder.md#find-the-mistakes).
@@ -167,13 +167,13 @@ With `ConfigurationBuilder`, a source was inserted before the expressions after 
 
 **Fix:** add the source before the call.
 
-**Or:** call `AddExpressions(_ => { })` on the configuration builder after you insert it. See [Without a host](builder.md#sources-that-come-later).
+**Or:** call `AddExpressions(_ => { })` on the configuration builder after you insert it. See [Sources that come later](builder.md#sources-that-come-later).
 
 ## Must be last
 
 `These sources were added after the expressions: JsonConfigurationProvider for 'contoso.json' (Optional). With MustBeLast this is an error.`
 
-The code has `o.MustBeLast = true`, and a source was added after the call. This is an error also when the source has only plain values. The error comes from `Build`, from the start of the host, or from a read of a value. See [Must be last](builder.md#must-be-last).
+The code has `o.MustBeLast = true`, and a source was added after the call. This is an error also when the source has only plain values. The error comes from `Build`, from `VerifyExpressions()`, from the start of a host with `AddConfigurationExpressions`, or from a read of a value. See [Must be last](builder.md#must-be-last).
 
 **Fix:** move the call to the end, after the last source.
 
@@ -183,25 +183,23 @@ The code has `o.MustBeLast = true`, and a source was added after the call. This 
 
 `VerifyExpressions()` was called on a configuration that has no expressions. This is also so when only an inner configuration, added with `AddConfiguration`, has them.
 
-**Fix:** call `AddExpressions` on this configuration builder.
+**Fix:** call `AddExpressions` on this configuration builder, after its last source.
 
 **Or:** call `AddConfigurationExpressions` on the host builder.
-
-A second text is `AddExpressions without a mode adds to an earlier call, and there is none`: `AddExpressions(_ => { })` keeps the mode of the first call, so it needs one. Add the expressions before it, or pass a mode such as `ExpressionMode.Expand`.
 
 ## Not the root
 
 `VerifyExpressions()` was called on a section.
 
-**Fix:** call it on the result of `Build()`.
+**Fix:** call it on the result of `Build()`, in a web application on `app.Configuration`.
 
-**Or:** on a host, leave the call out. The start checks everything.
+**Or:** to check only one section, call [`FindExpressionMistakes`](builder.md#find-the-mistakes) on the root with the name of the section.
 
 ## Later source
 
 A value with an expression, an escape or a prefix directive is in a source that was added after the expressions. Nobody replaces it.
 
-**Fix:** add the source before the call of `AddConfigurationExpressions`.
+**Fix:** add the source before the call of `AddExpressions`.
 
 **Or:** call `AddExpressions(_ => { })` on the configuration builder after the source, or write a plain value there. In a test, use plain values: see [Testing](testing.md).
 
@@ -211,7 +209,7 @@ The same error comes for a value of the chosen [preset](presets.md) in such a so
 
 An expression reads a key with `config(...)` or `var(...)`, or `~{branch}` reads `ConfigurationExpressions:GitBranch`, and a source that was added after the expressions also has a value for this key. The expression would not see that value. This happens with `ConfigurationBuilder` and with `Host.CreateDefaultBuilder`.
 
-**Fix:** add the source before the call of `AddConfigurationExpressions`.
+**Fix:** add the source before the call of `AddExpressions`.
 
 **Or:** call `AddExpressions(_ => { })` on the configuration builder after the source.
 
@@ -355,9 +353,9 @@ A function needs the folder of the application, and it is not known, is not an a
 
 `??` replaces this error only with `FallbackOnFailure`.
 
-**Fix:** set `o.ContentRoot` to the folder of the project, as an absolute path. When you did not set it, correct the content root of the host, for example the argument `--contentRoot`.
+**Fix:** when it is not set, call `AddExpressions` without an `ExpressionMode`: it finds the folder, with and without a host. When the folder is wrong, correct `o.ContentRoot`, or the content root of the host, for example the argument `--contentRoot`.
 
-**Or:** add the expressions on the host builder, which knows the folder. See [Content root](environments.md#content-root).
+**Or:** set `o.ContentRoot` to the folder of the project, as an absolute path. See [Content root](environments.md#content-root).
 
 ## Command not found
 
@@ -441,7 +439,9 @@ The value that counts has an expression, and the environment is not local. No fu
 
 **Fix:** on a developer machine, set `DOTNET_ENVIRONMENT=Development`. A console application without this variable runs as `Production`. In a real production environment, give the key a plain value, for example with an environment variable.
 
-**Or:** for another environment than `Production`, add the environment with `o.LocalEnvironments.Add("Local")`, or call `o.ExpandEverywhere()`. Without a host, pass `ExpressionMode.Expand`. See [Environments and modes](environments.md).
+**Or:** for another environment than `Production`, add the environment with `o.LocalEnvironments.Add("Local")`, or call `o.ExpandEverywhere()`. A tool or a test can [pass `ExpressionMode.Expand`](builder.md#choose-the-mode-yourself). See [Environments and modes](environments.md).
+
+With `ExpressionMode.Reject` in the call, the text is `the mode is Reject, which replaces nothing`.
 
 ## Argument count
 
@@ -485,7 +485,7 @@ When the name is in quotes or comes from another expression, the error does not 
 
 `ConfigurationExpressions:Vars:local-postgre-server: no expression uses this variable. Did you mean local-postgres-server? Known: local-mssql-server, local-postgres-server.`
 
-The file sets a variable, but no expression uses it and no code declares it. Often it is a typo: the real variable then keeps its old value, and nobody sees why. The start of the host and `VerifyExpressions()` find it, also inside of a preset.
+The file sets a variable, but no expression uses it and no code declares it. Often it is a typo: the real variable then keeps its old value, and nobody sees why. `VerifyExpressions()` finds it, also inside of a preset.
 
 **Fix:** correct the name, or remove the line. **Source** has the file.
 

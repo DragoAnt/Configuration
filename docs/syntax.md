@@ -39,8 +39,8 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Schema", "~{co:stand}")]);
-builder.AddConfigurationExpressions(o => o
-    .WithSchema("co", x => x.AddFunc("stand", _ => "abc-50")));
+builder.Configuration.AddExpressions(o => o
+    .WithSchema("co", x => x.AddFunc("stand", _ => "abc-50"))); // must be last: values added below are not replaced
 
 Console.WriteLine(builder.Configuration["Schema"]);
 // abc-50
@@ -55,7 +55,7 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Text", "~{show('a, b (c) it''s')}")]);
-builder.AddConfigurationExpressions(o => o.AddFunc("show", (_, text) => $"[{text}]"));
+builder.Configuration.AddExpressions(o => o.AddFunc("show", (_, text) => $"[{text}]")); // must be last
 
 Console.WriteLine(builder.Configuration["Text"]);
 // [a, b (c) it's]
@@ -76,10 +76,10 @@ builder.Configuration.AddInMemoryCollection(
     new("Argument", "~{show(orders-~{stand})}"),
     new("Fallback", "~{none ?? ~{stand}}"),
 ]);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddFunc("show", (_, text) => $"[{text}]")
     .AddFunc("stand", _ => "abc-50")
-    .AddFunc("none", _ => null));
+    .AddFunc("none", _ => null)); // must be last
 
 Console.WriteLine(builder.Configuration["Argument"]);
 // [orders-abc-50]
@@ -105,7 +105,7 @@ builder.Configuration.AddInMemoryCollection(
     new("Api", "https://api.~{config(Shop:Domain)}"),
     new("Port", "~{config(Shop:Port) ?? 5000}"),
 ]);
-builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"));
+builder.Configuration.AddExpressions(o => o.AddFunc("stand", _ => "abc-50")); // must be last
 
 Console.WriteLine(builder.Configuration["Api"]);
 // https://api.abc-50.contoso.example
@@ -116,7 +116,7 @@ Console.WriteLine(builder.Configuration["Port"]);
 - Two keys that read each other are an [error](errors.md#cycle) that shows the path.
 - A key can read a key that reads the next one. Such a chain has at most 32 expressions inside of each other, or it is an [error](errors.md#config-chain).
 - `??` helps for a missing key, not for a key with a wrong value.
-- A source that is added after the expressions can also have a value for the key. Read [Without a host](builder.md#sources-that-come-later) before you use this.
+- A source that is added after the expressions can also have a value for the key. Read [Sources that come later](builder.md#sources-that-come-later) before you use this.
 
 ## Variables
 
@@ -143,7 +143,7 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Help", "write ~{{branch} for ~{stand}")]);
-builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"));
+builder.Configuration.AddExpressions(o => o.AddFunc("stand", _ => "abc-50")); // must be last
 
 Console.WriteLine(builder.Configuration["Help"]);
 // write ~{branch} for abc-50
@@ -160,7 +160,7 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Template", "~{prefix($)}~{name} is on ${stand}")]);
-builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"));
+builder.Configuration.AddExpressions(o => o.AddFunc("stand", _ => "abc-50")); // must be last
 
 Console.WriteLine(builder.Configuration["Template"]);
 // ~{name} is on abc-50

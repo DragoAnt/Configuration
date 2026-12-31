@@ -44,12 +44,12 @@ Environment.SetEnvironmentVariable("CONTOSO_LOCAL_CONTAINER", "1");
 
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = "Production" });
 builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
-builder.AddConfigurationExpressions(o =>
+builder.Configuration.AddExpressions(o =>
 {
     o.AddFunc("stand", _ => "abc-50");
     if (Environment.GetEnvironmentVariable("CONTOSO_LOCAL_CONTAINER") == "1")
         o.ExpandEverywhere();
-});
+}); // must be last: values added below are not replaced
 
 Console.WriteLine(builder.Configuration["Database"]);
 // retail-abc-50

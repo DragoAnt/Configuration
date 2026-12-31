@@ -60,8 +60,8 @@ An escape, `~{{`, and a prefix directive are removed in both modes.
 
 The configuration of an application lives until the application ends. A result belongs to one configuration, to the name of the function and to its arguments. Two hosts in one test process share nothing. Many threads that read the same value at once start the function once.
 
-## At the start of a host
+## At the start
 
-All values are read once, before the hosted services are created. All mistakes come in one error. [With a host](../host.md#the-check-at-the-start) has the details.
+`VerifyExpressions()` after `Build()` reads all values once. All mistakes come in one error. [Verify](../builder.md#verify) has the details. Without this call, each mistake is an error when its key is read.
 
 [Reference](../reference.md#limits) has all limits, and [what was tested](../reference.md#what-was-tested).

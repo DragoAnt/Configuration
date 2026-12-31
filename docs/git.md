@@ -17,11 +17,11 @@ builder.Configuration.AddInMemoryCollection(
     new("Queue", "orders-~{worktree ?? main}"),
     new("Urls", "http://localhost:~{port(5000)}"),
 ]);
-builder.AddConfigurationExpressions(o =>
+builder.Configuration.AddExpressions(o =>
 {
     o.ContentRoot = project;
     o.AddExtension<GitExtension>();
-});
+}); // must be last: values added below are not replaced
 
 Console.WriteLine(builder.Configuration["Database"]);
 // Server=db;Database=retail-feature-abc-50
@@ -31,7 +31,7 @@ Console.WriteLine(builder.Configuration["Urls"]);
 // http://localhost:5000
 ```
 
-In your application, leave `o.ContentRoot` out: the host knows the folder of the project. The examples on this page set it only because their repository is in another folder.
+In your application, leave `o.ContentRoot` out: `AddExpressions` finds the folder of the project, with and without a host. Only when you pass an [`ExpressionMode`](builder.md#choose-the-mode-yourself), set it yourself. The examples on this page set it only because their repository is in another folder.
 
 The repository is searched from the [content root](environments.md#content-root) upwards, as git does. A worktree and a submodule work too. The files are read directly, and the command `git` is needed only for a repository in the reftable format and for a [ticket from the last commit](#ticket-from-the-last-commit).
 
@@ -68,11 +68,11 @@ File.WriteAllText(Path.Combine(project, ".git", "HEAD"), "ref: refs/heads/featur
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Id", "~{ticket}"), new("Database", "retail-~{ticket ?? dev | lower}")]);
-builder.AddConfigurationExpressions(o =>
+builder.Configuration.AddExpressions(o =>
 {
     o.ContentRoot = project;
     o.AddExtension<GitExtension>(git => git.TicketProjects = ["ABC", "OPS"]);
-});
+}); // must be last
 
 Console.WriteLine(builder.Configuration["Id"]);
 // ABC-50
@@ -191,7 +191,7 @@ File.WriteAllText(Path.Combine(project, ".git", "HEAD"), "ref: refs/heads/featur
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand ?? dev}")]);
-builder.AddConfigurationExpressions(o =>
+builder.Configuration.AddExpressions(o =>
 {
     o.ContentRoot = project;
     o.AddExtension<GitExtension>(git =>
@@ -199,7 +199,7 @@ builder.AddConfigurationExpressions(o =>
         git.TicketProjects = ["ABC"];
         git.AddFunc("stand", ctx => ctx.Ticket is { } id ? $"feature-{id.ToLowerInvariant()}" : null);
     });
-});
+}); // must be last
 
 Console.WriteLine(builder.Configuration["Database"]);
 // retail-feature-abc-50
@@ -216,7 +216,8 @@ Console.WriteLine(builder.Configuration["Database"]);
 
 | You see | Do |
 | --- | --- |
-| the content root is not set, or is not an existing folder | set `o.ContentRoot`, or add the expressions on the host builder |
+| the content root is not set | set `o.ContentRoot` to the folder of the project, or call `AddExpressions` without a mode, which finds it |
+| the content root is not an existing folder | correct `o.ContentRoot`, or the content root of the host |
 | the .git file points to a folder that is not a repository | run `git worktree repair` in the main checkout, or `git submodule update --init` for a submodule |
 | the HEAD file has a wrong format, the .git file has a wrong format | run `git status` in the folder of the project and repair the repository |
 | a file of the repository cannot be read | give this user the right to read the `.git` folder |

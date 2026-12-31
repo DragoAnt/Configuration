@@ -53,12 +53,16 @@ The shell keeps this command in its history. Use the Azure portal for a real pas
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o.AddExtension<AzureExtension>());
+builder.Configuration.AddExpressions(o => o.AddExtension<AzureExtension>()); // must be last: values added below are not replaced
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.MapGet("/", () => "ok");
 app.Run();
 ```
+
+`VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read.
 
 ## azure-secret
 
@@ -81,10 +85,12 @@ using Azure.Identity;
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o
-    .AddExtension<AzureExtension>(azure => azure.Credential = new AzureCliCredential()));
+builder.Configuration.AddExpressions(o => o
+    .AddExtension<AzureExtension>(azure => azure.Credential = new AzureCliCredential())); // must be last
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.Run();
 ```
 

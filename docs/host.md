@@ -1,6 +1,11 @@
-# With a host
+# The second way: the call on the host
 
-Call `AddConfigurationExpressions` on the builder, after the last configuration source. This program needs the package `Microsoft.Extensions.Hosting`. It sets the environment in the code, so that you see a replaced value. In your application, write `args` there:
+The main way is [`AddExpressions` on the configuration builder](builder.md). `AddConfigurationExpressions` on the host builder does the same, and adds two things:
+
+- a [check at the start of the host](#the-check-at-the-start), so you do not call `VerifyExpressions()`,
+- the [log of the host](logging.md), so you do not set `o.LoggerFactory`.
+
+Call it after the last configuration source. This program needs the package `Microsoft.Extensions.Hosting`. It sets the environment in the code, so that you see a replaced value. In your application, write `args` there:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
@@ -9,7 +14,7 @@ using Microsoft.Extensions.Hosting;
 
 var builder = Host.CreateApplicationBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
-builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"));
+builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50")); // must be last: values added below are not replaced
 
 Console.WriteLine(builder.Configuration["Database"]);
 // retail-abc-50
@@ -22,7 +27,7 @@ It works with three builders:
 | Builder | Where to call it |
 | --- | --- |
 | `Host.CreateApplicationBuilder(args)` | its own statement, as above, or [in one chain](#in-one-chain) |
-| `WebApplication.CreateBuilder(args)` | its own statement, as in the [Quickstart](quickstart.md#4-add-the-expressions-to-the-application), or [in one chain](#in-one-chain) |
+| `WebApplication.CreateBuilder(args)` | its own statement, or [in one chain](#in-one-chain) |
 | `Host.CreateDefaultBuilder(args)` | in the chain, after `ConfigureAppConfiguration`, as [below](#hostcreatedefaultbuilder) |
 
 ## In one chain
@@ -33,7 +38,7 @@ The call returns the builder with its own type. So when you add no other source 
 using DragoAnt.Configuration.Expressions;
 
 var app = WebApplication.CreateBuilder(["--environment=Development", "--Database=retail-~{stand}"])
-    .AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"))
+    .AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50")) // must be last
     .Build();
 
 Console.WriteLine(app.Configuration["Database"]);
@@ -52,7 +57,7 @@ using var host = Host.CreateDefaultBuilder(args)
     .UseEnvironment("Development")
     .ConfigureAppConfiguration(configuration => configuration
         .AddInMemoryCollection([new("Database", "retail-~{stand}")]))
-    .AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"))
+    .AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50")) // must be last
     .Build();
 
 Console.WriteLine(host.Services.GetRequiredService<IConfiguration>()["Database"]);
@@ -67,6 +72,11 @@ Here your callback runs in `Build`, not in the call. So a mistake in it, for exa
 2. It takes the [content root](environments.md#content-root) from the host, if you do not set one.
 3. It adds the expressions after all sources that are there now.
 4. It adds a check to the start of the host.
+5. It gives the log of the host to the expressions, when the host starts.
+
+`AddExpressions` on the configuration builder does the first three too.
+
+**Both calls in one application** work together, in any order. There is one check, and when the two find different environments, the stricter one counts: an expression is replaced only when both are local.
 
 ## The check at the start
 
@@ -80,7 +90,7 @@ When the host starts, all values are read once, before any hosted service starts
 - Of the [presets](presets.md), only the values of the chosen one are checked. The names of the variables are checked in all of them.
 - An environment variable that nothing in the application names, such as a commit message in CI, is plain text and is not checked. See [Environment variables that are not yours](containers.md#environment-variables-that-are-not-yours).
 
-A host that is built but never started has no check.
+A host that is built but never started has no check. [`VerifyExpressions()`](builder.md#verify) is the same check at the place where you call it, without an entry in the log.
 
 ## Call it a second time
 

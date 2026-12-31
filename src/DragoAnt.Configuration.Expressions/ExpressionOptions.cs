@@ -10,7 +10,7 @@ namespace DragoAnt.Configuration.Expressions;
 /// When the call throws, nothing of it is added:
 /// <see href="https://dragoant.github.io/Configuration/functions/#add-a-function"/>
 /// </remarks>
-/// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
+/// <example><code>builder.Configuration.AddExpressions(o => o.AddFunc("stand", ctx => "abc-50")); // must be last</code></example>
 public sealed partial class ExpressionOptions
 {
     private string? _schema;
@@ -25,7 +25,7 @@ public sealed partial class ExpressionOptions
         AddExtension<TextFormatsExtension>();
     }
 
-    /// <summary>The host environments where expressions are replaced: only <c>Development</c> by default.</summary>
+    /// <summary>The environments where expressions are replaced: only <c>Development</c> by default.</summary>
     /// <remarks>
     /// Upper and lower case do not matter. In every other environment an expression is an error. With an <see cref="ExpressionMode"/> in the
     /// call the list does not count:
@@ -53,8 +53,9 @@ public sealed partial class ExpressionOptions
 
     /// <summary>Where the log goes; null by default.</summary>
     /// <remarks>
-    /// With null, the entries wait in memory. After a call of <c>AddConfigurationExpressions</c> on the host builder they go to the log of the
-    /// host at its start. A call on the configuration builder does not know this log, so set a factory there to see the warnings. A factory that is set here wins over the host: <see href="https://dragoant.github.io/Configuration/logging/#without-a-host"/>
+    /// <c>AddExpressions</c> does not know the log of the host, so set a factory to see the warnings; with null the entries wait in memory.
+    /// After a call of <c>AddConfigurationExpressions</c> on the host builder they go to the log of the host at its start. A factory that is
+    /// set here wins over the host: <see href="https://dragoant.github.io/Configuration/logging/#set-the-log-yourself"/>
     /// </remarks>
     /// <example><code>o.LoggerFactory = LoggerFactory.Create(logging => logging.AddConsole());</code></example>
     public ILoggerFactory? LoggerFactory { get; set; }
@@ -65,7 +66,7 @@ public sealed partial class ExpressionOptions
     /// </summary>
     /// <remarks>
     /// With false, your own format can have one of these names, and a value that uses a missing one is an error.
-    /// The order of the lines does not matter. A second call of <c>AddConfigurationExpressions</c> can change it, for all values:
+    /// The order of the lines does not matter. A second call of <c>AddExpressions</c> can change it, for all values:
     /// <see href="https://dragoant.github.io/Configuration/formats/#switch-the-standard-formats-off"/>
     /// </remarks>
     /// <example><code>o.UseTextFormats = false;</code></example>
@@ -78,7 +79,7 @@ public sealed partial class ExpressionOptions
     /// <summary>Has the standard formats <c>conn</c>, <c>json</c> and <c>url</c>; true by default.</summary>
     /// <remarks>
     /// With false, nothing protects the text around a value: a <c>;</c> in a password can change a connection string.
-    /// The order of the lines does not matter. A second call of <c>AddConfigurationExpressions</c> can change it, for all values:
+    /// The order of the lines does not matter. A second call of <c>AddExpressions</c> can change it, for all values:
     /// <see href="https://dragoant.github.io/Configuration/formats/#switch-the-standard-formats-off"/>
     /// </remarks>
     /// <example><code>o.UseEscapeFormats = false;</code></example>
@@ -133,7 +134,7 @@ public sealed partial class ExpressionOptions
 
     internal FunctionRegistry Registry { get; } = new();
 
-    /// <summary>Replaces expressions in every host environment, not only in the local ones.</summary>
+    /// <summary>Replaces expressions in every environment, not only in the local ones.</summary>
     /// <remarks>
     /// Then everybody who can write a configuration source can run your functions, also in production. It cannot be undone by a later call:
     /// <see href="https://dragoant.github.io/Configuration/environments/#add-a-local-environment"/>

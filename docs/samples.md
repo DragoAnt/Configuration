@@ -5,7 +5,7 @@ The folder [samples](https://github.com/DragoAnt/Configuration/tree/main/samples
 | Sample | What it shows |
 | --- | --- |
 | `Web` | ASP.NET Core with a [variable](variables.md), a [preset](presets.md), the [branch](git.md) and the [keyring](keyring.md) |
-| `Console` | a `ConfigurationBuilder` [without a host](builder.md), with one function of its own |
+| `Console` | a `ConfigurationBuilder` without a host that [gives the mode itself](builder.md#choose-the-mode-yourself), with one function of its own |
 | `Web.Tests` | xUnit v3 and `WebApplicationFactory`: both presets, and a start in `Production` |
 | `Web/Dockerfile` | the published application in a container, in the environment `Production` |
 

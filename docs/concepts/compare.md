@@ -63,7 +63,7 @@ These questions come from the issues of the other packages. The answers are for 
 
 | Question | Where | Answer here |
 | --- | --- | --- |
-| Can an unknown name be an error? | [ConfigurationSubstitutor 2](https://github.com/molinch/ConfigurationSubstitutor/issues/2), [PetToys 20](https://github.com/pet-toys/templated-configuration-provider/issues/20) | It always is. The start of the host lists all of them. |
+| Can an unknown name be an error? | [ConfigurationSubstitutor 2](https://github.com/molinch/ConfigurationSubstitutor/issues/2), [PetToys 20](https://github.com/pet-toys/templated-configuration-provider/issues/20) | It always is. `VerifyExpressions()` lists all of them. |
 | How do I write the text itself? | [PetToys 21](https://github.com/pet-toys/templated-configuration-provider/issues/21) | `~{{` gives `~{`. |
 | Does it work when a file is loaded again? | [PetToys 7](https://github.com/pet-toys/templated-configuration-provider/issues/7), [PetToys 13](https://github.com/pet-toys/templated-configuration-provider/issues/13) | Yes. The new text is replaced at the next read. |
 | Does it work with `ConfigurationManager`? | [ConfigurationSubstitutor 9](https://github.com/molinch/ConfigurationSubstitutor/issues/9), [ConfigurationSubstitutor 19](https://github.com/molinch/ConfigurationSubstitutor/issues/19) | Yes. The tests run with it and with `ConfigurationBuilder`. |

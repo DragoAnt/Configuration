@@ -8,7 +8,9 @@ using DragoAnt.Configuration.Expressions;
 var runs = 0;
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Password", "~{password}")]);
-builder.AddConfigurationExpressions(o => o.AddFunc("password", _ => $"real {++runs}"));
+builder.Configuration.AddExpressions(o => o.AddFunc("password", _ => $"real {++runs}")); // must be last: values added below are not replaced
+
+// added later on purpose: the plain value of the test wins
 builder.Configuration.AddInMemoryCollection([new("Password", "test")]);
 
 Console.WriteLine(builder.Configuration["Password"]);
@@ -36,7 +38,7 @@ using var client = factory.CreateClient();
 Console.WriteLine(await client.GetStringAsync("/"));
 ```
 
-- The start of the application checks all values. So put a plain value over **every** key with an expression that the test machine cannot replace.
+- `app.Configuration.VerifyExpressions()` in the application checks all values at the start. So put a plain value over **every** key with an expression that the test machine cannot replace.
 - An expression in this late source is an [error](errors.md#later-source). Use plain values only.
 - A function does not run when a plain value is over its expression, so the check does not see the [variables](variables.md) that it reads. Declare each of them in the application with [`o.AddVar`](variables.md#declare-a-variable), or the start fails with [`unused-variable`](errors.md#unused-variable).
 - Another way is a test environment: `builder.UseEnvironment("Test")`. The environment is then not local, and an expression that no test value covers stops the start. This finds a forgotten key on every machine.
@@ -53,14 +55,15 @@ using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Password", "~{password}")]);
-builder.AddConfigurationExpressions(o =>
+builder.Configuration.AddExpressions(o =>
 {
     o.MustBeLast = true;
     o.AddFunc("password", _ => "real");
 });
 
+// added later on purpose: the plain value of the test wins
 builder.Configuration.AddInMemoryCollection([new("Password", "test")]);
-builder.Configuration.AddExpressions(_ => { });
+builder.Configuration.AddExpressions(_ => { }); // must be last
 
 builder.Configuration.VerifyExpressions();
 Console.WriteLine(builder.Configuration["Password"]);
@@ -69,7 +72,9 @@ Console.WriteLine(builder.Configuration["Password"]);
 
 ## A failed start can show the wrong exception
 
-When the start fails, `CreateClient` normally throws the `ExpressionException` with all keys. Sometimes it throws an `ObjectDisposedException` instead: the application ends and disposes its host before the factory asks it for a service. It is a race, so it does not happen every time.
+With `VerifyExpressions()` after `Build()`, `CreateClient` throws the `ExpressionException` with all keys.
+
+An application with [`AddConfigurationExpressions`](host.md) has its check later, when the host starts. There `CreateClient` sometimes throws an `ObjectDisposedException` instead: the application ends and disposes its host before the factory asks it for a service. It is a race, so it does not happen every time.
 
 To find the real error:
 
@@ -91,7 +96,7 @@ A test project gets a copy of the settings files of the application, and an appl
 
 ## Test your own functions
 
-Test a function through a small configuration. The key, the expression and the error are then the same as in the application. Such a test starts no application, so this example and the next two use a `ConfigurationBuilder`, see [Without a host](builder.md):
+Test a function through a small configuration. The key, the expression and the error are then the same as in the application. Such a test starts no application, so this example and the next two use a `ConfigurationBuilder` and [give the mode themselves](builder.md#choose-the-mode-yourself):
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
@@ -104,7 +109,7 @@ Console.WriteLine(Read("~{stand('') ?? none}"));
 
 static string? Read(string text) => new ConfigurationBuilder()
     .AddInMemoryCollection([new("Test", text)])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddContoso())
+    .AddExpressions(ExpressionMode.Expand, o => o.AddContoso()) // must be last
     .Build()["Test"];
 
 public static class ContosoExpressions
@@ -133,7 +138,7 @@ var configuration = new ConfigurationBuilder()
         new("Retail:Password", "~{config(Retail:Pasword)}"),
     ])
     .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("password", (ctx, name) => throw ctx.Unavailable("nobody is logged in.", "run 'contoso login'.")))
+        .AddFunc("password", (ctx, name) => throw ctx.Unavailable("nobody is logged in.", "run 'contoso login'."))) // must be last
     .Build();
 
 Console.WriteLine(Decide("Orders"));
@@ -177,7 +182,7 @@ var configuration = new ConfigurationBuilder()
     .AddJsonFile("appsettings.json")
     .AddExpressions(ExpressionMode.Expand, o => o
         .AddFunc(OnePasswordExtension.Names.OnePass, (ctx, reference) => "fake")
-        .AddFunc(EnvironmentExtension.Names.Env, (ctx, name) => "fake"))
+        .AddFunc(EnvironmentExtension.Names.Env, (ctx, name) => "fake")) // must be last
     .Build();
 
 try

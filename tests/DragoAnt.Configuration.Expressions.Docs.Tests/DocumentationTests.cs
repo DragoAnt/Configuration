@@ -28,6 +28,10 @@ public sealed class DocumentationTests(SnippetRunner runner)
         OtherNamesOfCSharp.SelectMany(BlocksWith).Select(block => $"{block.Page}:{block.Line}").Should().BeEmpty();
 
     [Fact]
+    public void No_csharp_block_adds_a_source_after_the_expressions() =>
+        ShouldBeEmpty(BlocksWith("csharp").SelectMany(LastCallCheck.FindProblems));
+
+    [Fact]
     public void Every_settings_block_is_valid_and_its_functions_exist() =>
         ShouldBeEmpty(Repository.Pages.SelectMany(SettingsCheck.FindProblems));
 

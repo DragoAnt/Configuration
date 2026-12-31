@@ -39,14 +39,36 @@ Replace the content of `Program.cs`:
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o.AddExtension<GitExtension>());
+builder.Configuration.AddExpressions(o => o.AddExtension<GitExtension>()); // must be last: values added below are not replaced
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.MapGet("/", (IConfiguration configuration) => configuration["Database"]);
 app.Run();
 ```
 
-Call `AddConfigurationExpressions` after your last configuration source.
+- `CreateBuilder` has already added the settings files, the user secrets and the environment variables. When you add a source of your own, add it before `AddExpressions`. Do not call `AddUserSecrets` again: a second one would win over the environment variables and the command line.
+- `VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read.
+
+In a program without a host you add the sources yourself, and the expressions come last in the chain. It needs the packages of these sources:
+
+<!-- no-run: needs the settings files of a project and a git repository -->
+```csharp
+using DragoAnt.Configuration.Expressions;
+using Microsoft.Extensions.Configuration;
+
+var configuration = new ConfigurationBuilder()
+    .AddJsonFile("appsettings.json")
+    .AddUserSecrets<Program>()
+    .AddEnvironmentVariables()
+    .AddExpressions(o => o.AddExtension<GitExtension>()) // must be last
+    .Build();
+
+configuration.VerifyExpressions();
+```
+
+[The configuration builder](builder.md) says more about both.
 
 ## 5. Run it
 
@@ -87,11 +109,13 @@ You need the 1Password app and its command-line tool `op`. [1Password](1password
     using DragoAnt.Configuration.Expressions;
 
     var builder = WebApplication.CreateBuilder(args);
-    builder.AddConfigurationExpressions(o => o
+    builder.Configuration.AddExpressions(o => o
         .AddExtension<GitExtension>()
-        .AddExtension<OnePasswordExtension>());
+        .AddExtension<OnePasswordExtension>()); // must be last
 
     var app = builder.Build();
+    app.Configuration.VerifyExpressions();
+
     app.MapGet("/", (IConfiguration configuration) => configuration["Database"]);
     app.Run();
     ```
@@ -134,11 +158,13 @@ cmdkey /generic:contoso /user:app /pass
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o
+builder.Configuration.AddExpressions(o => o
     .AddExtension<GitExtension>()
-    .AddExtension<KeyringExtension>());
+    .AddExtension<KeyringExtension>()); // must be last
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.MapGet("/", (IConfiguration configuration) => configuration["ConfigurationExpressions:Vars:Database"]);
 app.Run();
 ```

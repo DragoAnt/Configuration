@@ -66,12 +66,16 @@ The tests of this library write entries with the interface of Windows, with `sec
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddConfigurationExpressions(o => o.AddExtension<KeyringExtension>());
+builder.Configuration.AddExpressions(o => o.AddExtension<KeyringExtension>()); // must be last: values added below are not replaced
 
 var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
 app.MapGet("/", () => "ok");
 app.Run();
 ```
+
+`VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read.
 
 An entry that does not exist has no value, so `??` works: `~{keyring(my-db) ?? dev}`. A locked keyring is an error, and `??` hides it only with [`FallbackOnFailure`](functions.md#fallbacks).
 
