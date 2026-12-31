@@ -60,6 +60,7 @@ public sealed class PackageTests(PackedPackages packages) : IClassFixture<Packed
     [Theory]
     [InlineData(
         Aws,
+        "AWSSDK.Signin",
         "AWSSDK.SSO",
         "AWSSDK.SSOOIDC",
         "AWSSDK.SecretsManager",
@@ -73,6 +74,16 @@ public sealed class PackageTests(PackedPackages packages) : IClassFixture<Packed
 
         dependencies.Keys.Should().BeEquivalentTo(StandardGroup, Net10, Net11);
         dependencies.Values.Should().AllSatisfy(group => group.Should().BeEquivalentTo(expected));
+    }
+
+    [Fact]
+    public void Every_search_finds_a_package_that_has_all_its_words()
+    {
+        var packageWords = packages.Ids.Select(packages.ReadSearchWords).ToList();
+        var searches = Repository.Read(".github/nuget-searches.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+        searches.Should().NotBeEmpty();
+        searches.Where(search => !packageWords.Any(words => search.Split(' ').All(words.Contains))).Should().BeEmpty();
     }
 
     [Fact]

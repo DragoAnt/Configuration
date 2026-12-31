@@ -155,7 +155,8 @@ public sealed class AwsLoginTests
         using var aws = Text();
 
         AwsReader.Fail(expression, x => (x.ServiceUrl, x.Profile) = (aws.Url, "contoso-missing")).Should()
-            .Contain("no login was found.").And.Contain("Fix: run 'aws sso login --profile contoso-missing', or set Profile").And
+            .Contain("no login was found.").And
+            .Contain("Fix: run 'aws login --profile contoso-missing' or 'aws sso login --profile contoso-missing', or set Profile").And
             .EndWith("#store-unavailable");
         aws.Requests.Should().BeEmpty();
     }
@@ -166,7 +167,7 @@ public sealed class AwsLoginTests
         using var aws = Text();
 
         AwsReader.Fail("aws-secret(contoso)", x => (x.ServiceUrl, x.Profile) = (aws.Url, "contoso dev")).Should()
-            .Contain("""Fix: run 'aws sso login --profile "contoso dev"', or set Profile""");
+            .Contain("""Fix: run 'aws login --profile "contoso dev"' or 'aws sso login --profile "contoso dev"', or set Profile""");
     }
 
     [Theory]
@@ -179,7 +180,7 @@ public sealed class AwsLoginTests
 
         AwsReader.Fail(expression, x => (x.ServiceUrl, x.Profile) = (aws.Url, profile)).Should()
             .Contain("no login was found.").And
-            .Contain($"Fix: run 'aws sso login --profile {profile}', or set Profile").And.EndWith("#store-unavailable");
+            .Contain($"Fix: run 'aws login --profile {profile}' or 'aws sso login --profile {profile}', or set Profile").And.EndWith("#store-unavailable");
         aws.Requests.Should().BeEmpty();
     }
 
@@ -196,7 +197,7 @@ public sealed class AwsLoginTests
         using var address = new AwsVariable("AWS_CONTAINER_CREDENTIALS_FULL_URI", container.Url);
 
         AwsReader.Fail(expression, x => x.ServiceUrl = aws.Url).Should()
-            .Contain("no login was found.").And.Contain("Fix: run 'aws sso login', or set Profile").And.EndWith("#store-unavailable");
+            .Contain("no login was found.").And.Contain("Fix: run 'aws login' or 'aws sso login', or set Profile").And.EndWith("#store-unavailable");
         container.Requests.Should().BeEmpty();
         aws.Requests.Should().BeEmpty();
     }
@@ -213,9 +214,9 @@ public sealed class AwsLoginTests
     }
 
     [Fact]
-    public void The_assemblies_for_sso_and_roles_come_with_the_package() =>
+    public void The_assemblies_for_logins_and_roles_come_with_the_package() =>
         Directory.GetFiles(AppContext.BaseDirectory, "AWSSDK.*.dll").Select(Path.GetFileName)
-            .Should().Contain(["AWSSDK.SSO.dll", "AWSSDK.SSOOIDC.dll", "AWSSDK.SecurityToken.dll"]);
+            .Should().Contain(["AWSSDK.Signin.dll", "AWSSDK.SSO.dll", "AWSSDK.SSOOIDC.dll", "AWSSDK.SecurityToken.dll"]);
 
     [Fact]
     public void A_missing_region_is_an_error()

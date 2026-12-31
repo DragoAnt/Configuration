@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace DragoAnt.Configuration.Expressions.Docs.Tests;
@@ -43,6 +44,18 @@ public sealed class PackedPackages : IAsyncLifetime
         return new([.. files], ReadSpecification(file).Dependencies);
     }
 
+    /// <summary>The words that nuget.org searches in a package; a tag or a word with a hyphen counts only as a whole.</summary>
+    internal IReadOnlySet<string> ReadSearchWords(string id)
+    {
+        var file = _temp.EnumerateFiles("*.nupkg").Single(file => ReadSpecification(file).Id == id);
+        var elements = ReadElements(file);
+        return new[] { "id", "title", "description", "tags" }
+            .SelectMany(name => elements[name])
+            .SelectMany(element => Regex.Matches(element.Value, @"[\p{L}\p{N}]+(-[\p{L}\p{N}]+)*"))
+            .Select(word => word.Value)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
     internal byte[] ReadFile(string id, string path)
     {
         var file = _temp.EnumerateFiles("*.nupkg").Single(file => ReadSpecification(file).Id == id);
@@ -60,11 +73,16 @@ public sealed class PackedPackages : IAsyncLifetime
         && !path.StartsWith("package/", StringComparison.Ordinal)
         && !path.EndsWith(".nuspec", StringComparison.Ordinal);
 
-    private static (string Id, IReadOnlyDictionary<string, IReadOnlyList<string>> Dependencies) ReadSpecification(FileInfo file)
+    private static ILookup<string, XElement> ReadElements(FileInfo file)
     {
         using var package = ZipFile.OpenRead(file.FullName);
         using var stream = package.Entries.Single(entry => entry.FullName.EndsWith(".nuspec", StringComparison.Ordinal)).Open();
-        var elements = XDocument.Load(stream).Descendants().ToLookup(element => element.Name.LocalName);
+        return XDocument.Load(stream).Descendants().ToLookup(element => element.Name.LocalName);
+    }
+
+    private static (string Id, IReadOnlyDictionary<string, IReadOnlyList<string>> Dependencies) ReadSpecification(FileInfo file)
+    {
+        var elements = ReadElements(file);
         return (
             elements["id"].First().Value,
             elements["group"].ToDictionary(

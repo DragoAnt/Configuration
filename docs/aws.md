@@ -26,14 +26,22 @@ Install the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-s
 
 ## Log in
 
+With your login of the AWS console, and the AWS CLI 2.32 or newer:
+
+```sh
+aws login --profile contoso-dev
+```
+
+With IAM Identity Center (SSO):
+
 ```sh
 aws configure sso --profile contoso-dev
 aws sso login --profile contoso-dev
 ```
 
-The first command is needed once. A profile with SSO, with a key, or with `role_arn` works.
+`aws configure sso` is needed once. A profile with a key or with `role_arn` works too.
 
-A real login with SSO was not tested. The tests use a container and a small server that answers like AWS.
+A real login with `aws login` or with SSO was not tested. The tests use a container and a small server that answers like AWS.
 
 ## Store a value
 
@@ -129,9 +137,9 @@ The variable `AWS_ENDPOINT_URL` of the AWS SDK works too.
 
 | You see | Do |
 | --- | --- |
-| no login was found | run `aws sso login`, and check the name in `Profile`; the id is [`store-unavailable`](errors.md#store-unavailable) |
-| the call of AWS failed with `AmazonClientException` | the login with SSO is expired, or there is no region: run `aws sso login`, and set `Region`. For a profile with a role, log in to its source profile |
-| failed with `ExpiredTokenException` | log in again with `aws sso login` |
+| no login was found | run `aws login` or `aws sso login`, and check the name in `Profile`; the id is [`store-unavailable`](errors.md#store-unavailable) |
+| the call of AWS failed with `AmazonClientException` | the login is expired, or there is no region: run `aws login` or `aws sso login`, and set `Region`. For a profile with a role, log in to its source profile |
+| failed with `ExpiredTokenException` | log in again with `aws login` or `aws sso login` |
 | failed with `AccessDeniedException` | use an account that may read the value |
 | failed with `DecryptionFailure` | ask for the right to use the key of the secret |
 | the secret is not a JSON object | write `~{aws-secret(name)}` without a field |

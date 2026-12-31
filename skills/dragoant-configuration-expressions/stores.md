@@ -165,7 +165,7 @@ More: [Kubernetes](https://dragoant.github.io/Configuration/kubernetes/).
 
 ## AWS
 
-**Setup.** Add the package `DragoAnt.Configuration.Expressions.Aws`. The user logs in with the AWS CLI, for example `aws sso login --profile contoso-dev`.
+**Setup.** Add the package `DragoAnt.Configuration.Expressions.Aws`. The user logs in with the AWS CLI: `aws login --profile contoso-dev` (AWS CLI 2.32 or newer), or `aws sso login --profile contoso-dev` with IAM Identity Center.
 
 <!-- no-run: needs an account of AWS -->
 ```csharp
@@ -198,7 +198,7 @@ host.Run();
 | Error | Do |
 | --- | --- |
 | has no value | the secret, the field or the parameter does not exist in this account and region, or the field is `null` |
-| no login was found | the user runs `aws sso login`; check the name in `Profile` |
+| no login was found | the user runs `aws login` or `aws sso login`; check the name in `Profile` |
 | the call of AWS failed with ... | the login is expired or refused, or the region is missing: the user logs in again; check `Profile` and `Region` |
 | the secret is not a JSON object | write `~{aws-secret(name)}` for the whole secret |
 | the secret is binary | store it as a text |
