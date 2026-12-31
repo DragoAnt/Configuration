@@ -57,7 +57,7 @@ A key directly in the section `ConfigurationExpressions` has a name that the pac
 
 ### not-local
 
-The environment is not in the local list, so expressions are not replaced. The usual reason on a developer machine: `ASPNETCORE_ENVIRONMENT` or `DOTNET_ENVIRONMENT` is not set, and the application runs as `Production`. **Fix:** set it to `Development` in the launch profile. When the code changes the sources or the environment of its host, for example with `Sources.Clear()`, add `o.EnvironmentName = builder.Environment.EnvironmentName;` to the call. In a real production environment, override the key with a plain value. Do not call `ExpandEverywhere()` without being asked, and never write a fixed name such as `"Development"` into `o.EnvironmentName`.
+The environment is not in the local list, so expressions are not replaced. The usual reason on a developer machine: `ASPNETCORE_ENVIRONMENT` or `DOTNET_ENVIRONMENT` is not set, and the application runs as `Production`. **Fix:** set it to `Development` in the launch profile. Without a host both must be local when both are set. When the code changes the sources or the environment of its host, for example with `Sources.Clear()`, add `o.EnvironmentName = builder.Environment.EnvironmentName;` to the call. In a real production environment, override the key with a plain value. Do not call `ExpandEverywhere()` without being asked, and never write a fixed name such as `"Development"` into `o.EnvironmentName`.
 
 ### cycle
 

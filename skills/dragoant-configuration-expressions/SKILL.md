@@ -38,7 +38,7 @@ The same for people: [the documentation](https://dragoant.github.io/Configuratio
 
 ## First steps
 
-1. **Choose the file.** An expression never goes into `appsettings.json`: every environment reads this file, and outside of development an expression is an error. Write it into `secrets.json`. When that is not possible, for example because `dotnet user-secrets init` is not allowed, use `appsettings.Development.json`.
+1. **Leave the value in its file.** An expression replaces a value where it stands, when the file is local: `secrets.json`, `appsettings.Development.json` or `launchSettings.json`. Only from `appsettings.json` does the value move: every environment reads this file, and outside of development an expression is an error. Move it to `secrets.json`, or to `appsettings.Development.json` when the team shares it or when `dotnet user-secrets init` is not allowed.
 2. **Change only what was asked.** When the user names the password, move the password. Leave the login, the server and all other values as they are.
 3. **Report each step that did not work,** and what you did in its place. For example: "`dotnet user-secrets init` was not allowed, so the expression is in `appsettings.Development.json`."
 
@@ -76,6 +76,7 @@ app.Configuration.VerifyExpressions();
 app.Run();
 ```
 
+- **Add only the extensions** whose functions the values use. The two here are an example.
 - **`CreateBuilder` has already added** the settings files, the user secrets and the environment variables. Do not add `AddUserSecrets` a second time: it would win over the environment variables and the command line.
 - **Write `VerifyExpressions()` right after `Build()`.** It finds all wrong expressions at the start, not one by one when they are read. Without it nothing is checked at the start.
 - **In a worker** with `Host.CreateApplicationBuilder(args)` the call is the same. Its host has no `Configuration`, so write `builder.Configuration.VerifyExpressions();` after `Build()`. The project may need `using Microsoft.Extensions.Configuration;`.
@@ -90,7 +91,7 @@ using DragoAnt.Configuration.Expressions;
 using Microsoft.Extensions.Configuration;
 
 var configuration = new ConfigurationBuilder()
-    .AddJsonFile("appsettings.json")
+    .AddJsonFile("appsettings.json", optional: true)
     .AddUserSecrets<Program>()
     .AddEnvironmentVariables()
     .AddExpressions(o => o.AddExtension<GitExtension>()) // must be last
@@ -99,7 +100,12 @@ var configuration = new ConfigurationBuilder()
 configuration.VerifyExpressions();
 ```
 
-The environment comes from the host. Without a host it comes from `DOTNET_ENVIRONMENT` and `ASPNETCORE_ENVIRONMENT`, and without them it is `Production`. When the code calls `Sources.Clear()`, changes `builder.Environment` or makes an empty host, add `o.EnvironmentName = builder.Environment.EnvironmentName;` to the call. With `SetBasePath` and no host, add `o.EnvironmentName = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production";`.
+- **Packages:** `Microsoft.Extensions.Configuration.Json`, `Microsoft.Extensions.Configuration.UserSecrets` and `Microsoft.Extensions.Configuration.EnvironmentVariables`.
+- **User secrets:** `dotnet user-secrets init`, then `dotnet user-secrets set Database 'retail-~{branch | slug}'`.
+- **Run it** in sh with `DOTNET_ENVIRONMENT=Development dotnet run`, in PowerShell with `$env:DOTNET_ENVIRONMENT = 'Development'` and then `dotnet run`.
+- **An `appsettings.json`** is read from the folder of the built program: set `CopyToOutputDirectory` for it.
+
+The environment comes from the host. Without a host it comes from `DOTNET_ENVIRONMENT` and `ASPNETCORE_ENVIRONMENT`, and from a key `environment` in memory, on the command line or in variables with a prefix. Each that is set must be local, and without any of them it is `Production`. When the code calls `Sources.Clear()`, changes `builder.Environment` or makes an empty host, add `o.EnvironmentName = builder.Environment.EnvironmentName;` to the call. With `SetBasePath` and no host, add `o.EnvironmentName = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production";`.
 
 ## The local environment: secrets.json
 
@@ -111,17 +117,17 @@ The user secrets file, `secrets.json`, has the settings of one developer on one 
 dotnet run --file <this folder>/check-secrets.cs -- <folder of the project>
 ```
 
-The argument can also be a `UserSecretsId` or the path of a `secrets.json`. The check needs the .NET SDK 10 or newer. It shows the keys and the path of the file, never a value. A part of a key that can be a secret itself is shown as `<name>`.
+The argument can also be a `UserSecretsId` or the path of a `secrets.json`. The check needs the .NET SDK 10 or newer. It shows the keys and the path of the file, never a value. A part of a key that can be a secret itself is shown as `<name>`, and plain text under a key with letters that are not ASCII is `secret?`, because the check knows only English words.
 
 | Exit code | Do |
 | --- | --- |
-| 0 | Read and edit the file freely. Put local settings there, not into `appsettings*.json`: the local database, the address of a service on this machine, a value with `~{branch}`. |
-| 1 | Do not open the file, not even a part of it. Follow the steps below. |
+| 0 | Read and edit the file freely. The check is a guess: when you see a plain value that looks like a secret, stop and tell the user. Put a new setting of this machine here: the local database, the address of a service on this machine, a value with `~{branch}`. |
+| 3 | Do not open the file, not even a part of it. Follow the steps below. |
 | 2 | Read the message. When the file does not exist yet, create it at the path of the message. When the project has no `UserSecretsId`, run `dotnet user-secrets init`. When you cannot run it, use `appsettings.Development.json` and tell the user. |
 
-With another exit code, or 1 without a list of keys, the check did not run. Do not open the file then.
+With another exit code the check did not run: 1 is a build that failed. Do not open the file then.
 
-For exit code 1:
+For exit code 3:
 
 1. Name the keys with `secret?` to the user. A `comment in line 3` is an old value in a comment: the user deletes it. For a key with `<name>`, the user looks for the real name. Do not ask for it.
 2. For each key give the command that stores the secret, and the expression to write. The user runs the command and edits the file, because it still has the secret. On Windows with the keyring:
@@ -235,7 +241,7 @@ Only with `AddConfigurationExpressions` the log of the host also has a line like
 Expressions were replaced in 3 values. Functions ran 4 times and took 120 ms.
 ```
 
-The category is `DragoAnt.Configuration.Expressions`, the level is `Information`. With `Debug` each replaced expression has a line, without the result of a secret store. With `AddExpressions` set `o.LoggerFactory` to see these lines.
+The category is `DragoAnt.Configuration.Expressions`, the level is `Information`. With `Debug` each replaced expression has a line, without the result of a secret store. With `AddExpressions` set `o.LoggerFactory` to see the `Debug` lines.
 
 An environment variable without `__` in its name, such as `MY_DB`, is never replaced when no other source has the key and no expression reads it: every read gives its text. Use a key with a section, `Db__Main`, or put the key into `appsettings.json` too, with a plain value or an empty one.
 

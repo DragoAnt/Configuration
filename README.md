@@ -41,8 +41,8 @@ The settings file holds only the reference to the password, so an agent that rea
 
 | What | Needed |
 | --- | --- |
-| .NET | .NET 8 or later, or .NET Framework: the package has `netstandard2.0`, `net10.0` and `net11.0`. The tests run on .NET 9, 10 and 11 and on .NET Framework 4.8 |
-| Other packages | `Microsoft.Extensions.Configuration` 10.0.0 or later, on .NET 11 version 11.0.0 or later; NuGet brings it |
+| .NET | .NET 8 or later, or .NET Framework: the package has `netstandard2.0`, `net10.0` and `net11.0`. The tests run on .NET 9, 10 and 11 and on .NET Framework 4.8. Trimming, a single file and native AOT are not tested, and the settings of an extension use reflection |
+| Other packages | `Microsoft.Extensions.Configuration` 10.0.0 or later, on .NET 11 version 11.0.0 or later. Before .NET 11 also `Microsoft.Extensions.Hosting.Abstractions` 10.0.0 or later. On .NET 8, .NET 9 and .NET Framework also `Microsoft.Bcl.TimeProvider` 10.0.0 or later and `System.Text.Json` 10.0.16 or later. NuGet brings them |
 | `keyring` on Windows and macOS | nothing |
 | `keyring` on Linux | the command `secret-tool` and a running keyring, such as GNOME Keyring |
 | `1pass`, `docker`, `kube` | their command: `op`, `docker`, `kubectl` |
@@ -61,6 +61,8 @@ Write an expression into your local settings, here into the user secrets of the 
 dotnet user-secrets init
 dotnet user-secrets set Database 'retail-~{branch | slug}'
 ```
+
+An expression replaces a value where it stands, when the file is local: `secrets.json`, `appsettings.Development.json` or `launchSettings.json`. Only from `appsettings.json` does the value move, to one of the first two, because every environment reads that file.
 
 ### In a web application or a worker
 
@@ -84,7 +86,16 @@ Start it with `dotnet run`: its launch profile sets the environment `Development
 
 ### With a ConfigurationBuilder
 
-Here you add the sources yourself, and the expressions come last in the chain:
+Here you add the sources yourself. In a new project from `dotnet new console`, run the three commands above, and add the packages of the sources. The branch comes from a git repository, so make one when there is none:
+
+```sh
+dotnet add package Microsoft.Extensions.Configuration.Json
+dotnet add package Microsoft.Extensions.Configuration.UserSecrets
+dotnet add package Microsoft.Extensions.Configuration.EnvironmentVariables
+git init -b feature/abc-50
+```
+
+The expressions come last in the chain:
 
 <!-- no-run: needs the user secrets of a project and a git repository -->
 ```csharp
@@ -92,7 +103,7 @@ using DragoAnt.Configuration.Expressions;
 using Microsoft.Extensions.Configuration;
 
 var configuration = new ConfigurationBuilder()
-    .AddJsonFile("appsettings.json")
+    .AddJsonFile("appsettings.json", optional: true)
     .AddUserSecrets<Program>()
     .AddEnvironmentVariables()
     .AddExpressions(o => o.AddExtension<GitExtension>()) // must be last: values added below are not replaced
@@ -104,7 +115,20 @@ Console.WriteLine(configuration["Database"]);
 // retail-feature-abc-50
 ```
 
-Set `DOTNET_ENVIRONMENT=Development` before you run it: a console program without this variable runs as `Production`.
+Run it in `Development`: a console program without this variable runs as `Production`. In sh:
+
+```sh
+DOTNET_ENVIRONMENT=Development dotnet run
+```
+
+In PowerShell:
+
+```powershell
+$env:DOTNET_ENVIRONMENT = 'Development'
+dotnet run
+```
+
+A new console project has no `appsettings.json`, so the file is optional here. When you add one, set `CopyToOutputDirectory` for it: it is read from the folder of the built program.
 
 ### What the calls do
 

@@ -437,7 +437,7 @@ Every level counts, also `~{f(~{config(K2)})}`, which has two. The limit keeps t
 
 The value that counts has an expression, and the environment is not local. No function ran.
 
-**Fix:** on a developer machine, set `DOTNET_ENVIRONMENT=Development`. A console application without this variable runs as `Production`. In a real production environment, give the key a plain value, for example with an environment variable.
+**Fix:** on a developer machine, set `DOTNET_ENVIRONMENT=Development`, and `ASPNETCORE_ENVIRONMENT` too when it is set. A console application without these variables runs as `Production`. In a real production environment, give the key a plain value, for example with an environment variable.
 
 **Or:** for another environment than `Production`, add the environment with `o.LocalEnvironments.Add("Local")`, or call `o.ExpandEverywhere()`. A tool or a test can [pass `ExpressionMode.Expand`](builder.md#choose-the-mode-yourself). See [Environments and modes](environments.md).
 

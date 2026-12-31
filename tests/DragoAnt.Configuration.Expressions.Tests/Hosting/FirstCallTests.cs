@@ -217,6 +217,38 @@ public sealed class FirstCallTests : IDisposable
         }
     }
 
+    // Windows does not delete the current folder of a program, and Linux throws this error then.
+    [Fact]
+    public void Without_a_current_folder_only_a_value_that_needs_it_fails()
+    {
+        _variables.Set("Development", null);
+        foreach (var builder in Builders())
+        {
+            builder.AddInMemoryCollection([new("Db", "~{file(db.txt)}"), new("Plain", "~{stand}")]);
+
+            ExpressionConfigurationExtensions.AddExpressions(
+                builder,
+                o => o.AddExtension<EnvironmentExtension>().AddFunc("stand", _ => "abc-50"),
+                () => throw new FileNotFoundException());
+
+            var root = builder.Build();
+            root["Plain"].Should().Be("abc-50");
+            Fail(root).Code.Should().Be("content-root");
+        }
+    }
+
+    [Fact]
+    public void A_content_root_of_the_user_needs_no_current_folder()
+    {
+        using var temp = new TempFolder();
+        foreach (var builder in Builders())
+        {
+            ExpressionConfigurationExtensions.AddExpressions(builder, o => o.ContentRoot = temp.Path, () => throw new FileNotFoundException());
+
+            SourceOf(builder).Options.ContentRoot.Should().Be(temp.Path);
+        }
+    }
+
     [Fact]
     public void A_call_that_throws_changes_nothing()
     {

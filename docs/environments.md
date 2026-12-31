@@ -11,7 +11,7 @@ This is the rule that the .NET host uses for user secrets. A developer machine h
 | Expand | the environment is local | is replaced | run |
 | Reject | every other environment | is an [error](errors.md#not-local) | never run |
 
-- **Expressions belong in `secrets.json` or `appsettings.Development.json`.** Every environment reads `appsettings.json`, so it has only plain values.
+- **Expressions belong in a local file:** `secrets.json`, `appsettings.Development.json` or `launchSettings.json`. There an expression replaces a value where it stands. Only from `appsettings.json` does the value move, to one of the first two: every environment reads that file, so it has only plain values.
 - **Only the value that counts is checked.** When a later source has a plain value for the same key, the expression below it is ignored.
 - `~{{` and the prefix directive work in both modes. A value without an expression is the same everywhere.
 - One mode counts for all values, also after a [second call](builder.md#call-it-once-and-last).
@@ -144,7 +144,7 @@ try
 catch (ExpressionException error)
 {
     Console.WriteLine(error.Message);
-    // Database: ~{stand} is not allowed in the environment 'Production'. Local environments: Development. Source: MemoryConfigurationProvider. Fix: use a plain value here, or set DOTNET_ENVIRONMENT to a local environment on a computer of a developer. When the host has another environment, add the line o.EnvironmentName = builder.Environment.EnvironmentName; to the call. Docs: https://dragoant.github.io/Configuration/errors/#not-local
+    // Database: ~{stand} is not allowed in the environment 'Production'. Local environments: Development. Source: MemoryConfigurationProvider. Fix: use a plain value here, or set DOTNET_ENVIRONMENT, and ASPNETCORE_ENVIRONMENT when it is set, to a local environment on a computer of a developer. When the host has another environment, add the line o.EnvironmentName = builder.Environment.EnvironmentName; to the call. Docs: https://dragoant.github.io/Configuration/errors/#not-local
 }
 ```
 
@@ -154,10 +154,10 @@ The content root is the folder of the application. [Git](git.md) looks for the r
 
 - `AddExpressions` finds it: on a host it is the content root of the host. You can set `o.ContentRoot` to another folder.
 - Without a host it is the base path of the builder, which `SetBasePath` sets. Without that it is the current folder: with `dotnet run` the folder of the project. The key `contentRoot`, for example from the command line, wins over both.
-- The current folder can belong to another repository, for example when a tool starts somewhere else. Set `o.ContentRoot` then.
+- The current folder can belong to another repository, for example when a tool starts somewhere else. On Linux it can also be deleted, and then only a value that needs the folder is an [error](errors.md#content-root). Set `o.ContentRoot` in both cases.
 - With an [`ExpressionMode`](builder.md#choose-the-mode-yourself) in the call it is not looked for. Without `o.ContentRoot`, Git and a relative path are then an [error](errors.md#content-root).
 - A relative `o.ContentRoot` is an error for Git, for a relative path in `file` and for a [started command](functions.md#commands).
-- A content root that is a link is followed as text: the library goes up through the path as it is written, not through the target of the link.
+- For a content root that is a link, Git looks in the real folder first. [Git](git.md) says where this does not work.
 
 ## launchSettings.json
 

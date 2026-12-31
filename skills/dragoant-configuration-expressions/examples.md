@@ -17,7 +17,7 @@ Console.WriteLine(builder.Configuration["Database"]);
 
 `AddExpressions` finds the environment by itself. In `Development` it replaces expressions. Everywhere else it runs nothing, and an expression is an error.
 
-A program without a host takes the environment from `DOTNET_ENVIRONMENT` or `ASPNETCORE_ENVIRONMENT`, and without them it is `Production`. A test gives the mode itself, `ExpressionMode.Expand` or `ExpressionMode.Reject`: see `testing.md`.
+A program without a host takes the environment from `DOTNET_ENVIRONMENT` and `ASPNETCORE_ENVIRONMENT`, and from a key `environment` in memory, on the command line or in variables with a prefix. Each that is set must be local, and without any of them it is `Production`. A test gives the mode itself, `ExpressionMode.Expand` or `ExpressionMode.Reject`: see `testing.md`.
 
 ## A database for each branch
 
@@ -105,8 +105,8 @@ Console.WriteLine(builder.Configuration["Stand"]);
 // abc-50
 Console.WriteLine(builder.Configuration["Region"]);
 // west
-Console.WriteLine(builder.Configuration["Password"]?.Length);
-// 7
+Console.WriteLine(!string.IsNullOrEmpty(builder.Configuration["Password"]));
+// True
 ```
 
 - An empty variable is a value. A missing one is no value.

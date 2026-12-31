@@ -47,24 +47,7 @@ public static class ExpressionConfigurationExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(configure);
-
-        if (FindSource(builder) is not null)
-        {
-            return AddExpressions(
-                builder,
-                configure,
-                (options, earlier) => earlier!.Environments is { } names ? options.SettingsOf(names) : earlier);
-        }
-
-        var host = FoundHost.In(builder);
-        return AddExpressions(
-            builder,
-            options =>
-            {
-                options.UseFoundContentRoot(host.ContentRoot);
-                configure(options);
-            },
-            (options, _) => options.SettingsOf(host.EnvironmentNames));
+        return AddExpressions(builder, configure, Directory.GetCurrentDirectory);
     }
 
     /// <summary>Reads all values once and throws one <see cref="ExpressionException"/> that has every wrong key.</summary>
@@ -93,6 +76,30 @@ public static class ExpressionConfigurationExtensions
         if (section is not null)
             ArgumentException.ThrowIfNullOrWhiteSpace(section);
         return ExpressionVerifier.Find(configuration, section);
+    }
+
+    internal static IConfigurationBuilder AddExpressions(
+        IConfigurationBuilder builder,
+        Action<ExpressionOptions> configure,
+        Func<string> readCurrentFolder)
+    {
+        if (FindSource(builder) is not null)
+        {
+            return AddExpressions(
+                builder,
+                configure,
+                (options, earlier) => earlier!.Environments is { } names ? options.SettingsOf(names) : earlier);
+        }
+
+        var host = FoundHost.In(builder, readCurrentFolder);
+        return AddExpressions(
+            builder,
+            options =>
+            {
+                options.UseFoundContentRoot(host.ContentRoot);
+                configure(options);
+            },
+            (options, _) => options.SettingsOf(host.EnvironmentNames));
     }
 
     internal static IConfigurationBuilder AddExpressions(

@@ -28,7 +28,7 @@ public sealed partial class ExpressionOptions
         };
     }
 
-    internal void UseFoundContentRoot(string path)
+    internal void UseFoundContentRoot(string? path)
     {
         FoundContentRoot = path;
         ContentRoot ??= path;

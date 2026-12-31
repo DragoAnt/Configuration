@@ -120,13 +120,16 @@ A part of a key can be a secret too. A part that looks like one, or that stands 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | no `secret?`: a tool or an agent may open the file |
-| 1 | at least one `secret?`: do not open it |
 | 2 | the file cannot be read, or it does not exist yet |
+| 3 | at least one `secret?`: do not open it |
 
-- **It decides on the safe side.** Plain text is `secret?` when the key has a word such as `Password`, `Token`, `Key` or `ConnectionString`, also when it is harmless. A plain connection string without a password belongs in `appsettings.Development.json`.
+With another exit code the check did not run: 1 is a build that failed. Do not open the file then.
+
+- **It decides on the safe side.** Plain text is `secret?` when the key has a word such as `Password`, `Pin`, `Token`, `Key` or `ConnectionString`, also when it is harmless. A plain connection string without a password belongs in `appsettings.Development.json`.
+- **The words are English.** So plain text is `secret?` too when the key has a letter that is not ASCII, such as `пароль` or `größe`, and a part of the key below it is shown as `<name>`.
 - **A text after `??` counts too.** `~{keyring(smtp) ?? abc}` has a plain secret.
 - **A comment counts too**, because who opens the file reads it.
-- **It is a guess.** A short password under a key such as `Note` looks like a name, and so does a secret in the argument of a function. A short secret that is a key itself is shown, unless the name above it says that it is one. Look at your own file once before you give it to an agent.
+- **It is a guess.** A short password under a key such as `Note` or `Auth` looks like a name, and so does a secret in the argument of a function. A short secret that is a key itself is shown, unless the name above it says that it is one. Look at your own file once before you give it to an agent.
 
 ## Which value wins
 

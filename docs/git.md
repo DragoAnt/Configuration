@@ -33,7 +33,7 @@ Console.WriteLine(builder.Configuration["Urls"]);
 
 In your application, leave `o.ContentRoot` out: `AddExpressions` finds the folder of the project, with and without a host. Only when you pass an [`ExpressionMode`](builder.md#choose-the-mode-yourself), set it yourself. The examples on this page set it only because their repository is in another folder.
 
-The repository is searched from the [content root](environments.md#content-root) upwards, as git does. A worktree and a submodule work too. When the path has a symbolic link or a junction, the real folder counts first, also as in git; .NET Framework does not follow links. The files are read directly, and the command `git` is needed only for a repository in the reftable format and for a [ticket from the last commit](#ticket-from-the-last-commit).
+The repository is searched from the [content root](environments.md#content-root) upwards, as git does. A worktree and a submodule work too. When the path has a symbolic link or a junction, the real folder counts first, also as in git. A drive made with `subst` is not followed, and on .NET Framework no link is: a repository above the real folder is then not found. The files are read directly, and the command `git` is needed only for a repository in the reftable format and for a [ticket from the last commit](#ticket-from-the-last-commit).
 
 **The folders above the project must be trusted.** Whoever can create a `.git` folder in one of them, for example in `C:\` or `/tmp`, chooses the branch when your project has no repository. Git itself refuses the repository of another user, the library does not. When you expect no repository, give the branch with the key `ConfigurationExpressions:GitBranch`.
 

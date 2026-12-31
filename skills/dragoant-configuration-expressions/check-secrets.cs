@@ -1,7 +1,7 @@
 #:property PublishAot=false
 
 // Says which values of a user secrets file can be a secret, and never shows a value.
-// Exit code 0: none. 1: at least one. 2: the file cannot be read.
+// Exit code 0: none. 2: the file cannot be read. 3: at least one. A build that fails ends with 1, so 1 is not used here.
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -22,7 +22,7 @@ try
 
     var isSafe = entries.All(entry => entry.Kind != Kinds.Secret);
     Console.WriteLine(isSafe ? "No value looks like a secret." : "Do not open the file before each 'secret?' is an expression.");
-    return isSafe ? 0 : 1;
+    return isSafe ? 0 : 3;
 }
 catch (Exception error)
 {
@@ -179,15 +179,23 @@ internal static class Names
         var letters = string.Concat(name.Where(char.IsLetterOrDigit)).ToLowerInvariant();
         foreach (var each in Harmless)
             letters = letters.Replace(each, " ");
-        return letters == "sig" || words.Any(letters.Contains);
+        return letters == "sig" || words.Any(letters.Contains) || HasShortWord(name) || HasOtherLetters(name);
     });
+
+    // "Spin" and "HttpWebhook" have the same letters, so these two count only as a word, and "pw" also at the end of one, as in "dbpw".
+    private static bool HasShortWord(string name) => Regex.Matches(name, "[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
+        .Select(word => word.Value.ToLowerInvariant())
+        .Any(word => word == "pin" || word.EndsWith("pw", StringComparison.Ordinal));
+
+    // The words above are English, so a name in another language can say "password" too.
+    private static bool HasOtherLetters(string name) => name.Any(each => !char.IsAscii(each) && each != Value.Mark);
 }
 
 /// <summary>Decides on the safe side: a text is harmless only when it is known to be.</summary>
 internal static class Value
 {
     /// <summary>Stands for the result of an expression; no usual text has it.</summary>
-    private const char Mark = '\uE000';
+    public const char Mark = '\uE000';
 
     // In Turkish, "i" and "I" are not the same letter.
     private const RegexOptions IgnoreCase = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;

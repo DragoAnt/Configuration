@@ -24,6 +24,8 @@ internal static partial class Errors
 
     private const string LiteralFix = "or double the '{' when the text is not an expression.";
 
+    private const string SetVariables = "set DOTNET_ENVIRONMENT, and ASPNETCORE_ENVIRONMENT when it is set, to a local environment";
+
     public static ExpressionException UnusedVariable(string key, string source, string? near, IReadOnlyList<string> known) => InValue(
         key,
         source,
@@ -240,8 +242,8 @@ internal static partial class Errors
                 place,
                 $"is not allowed in the environment '{environment}'. Local environments: {string.Join(", ", local)}.",
                 (IsProduction(environment)
-                    ? "use a plain value here, or set DOTNET_ENVIRONMENT to a local environment on a computer of a developer."
-                    : "use a plain value here, set DOTNET_ENVIRONMENT to a local environment, "
+                    ? $"use a plain value here, or {SetVariables} on a computer of a developer."
+                    : $"use a plain value here, {SetVariables}, "
                     + $"""call o.LocalEnvironments.Add("{environment}"), or call o.ExpandEverywhere().""")
                 + (isFound ? $" When the host has another environment, add the line {TellEnvironment} to the call." : ""),
                 "not-local");

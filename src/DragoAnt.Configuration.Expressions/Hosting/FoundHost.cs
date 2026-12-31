@@ -19,14 +19,15 @@ internal sealed class FoundHost
 
     private static readonly string[] Variables = ["DOTNET_ENVIRONMENT", "ASPNETCORE_ENVIRONMENT"];
 
-    private FoundHost(EnvironmentNames environments, string contentRoot) =>
+    private FoundHost(EnvironmentNames environments, string? contentRoot) =>
         (EnvironmentNames, ContentRoot) = (environments, contentRoot);
 
     public EnvironmentNames EnvironmentNames { get; }
 
-    public string ContentRoot { get; }
+    /// <summary>Null when there is no host, no base path and no current folder.</summary>
+    public string? ContentRoot { get; }
 
-    public static FoundHost In(IConfigurationBuilder builder)
+    public static FoundHost In(IConfigurationBuilder builder, Func<string> readCurrentFolder)
     {
         IConfigurationProvider[] all = [.. Flatten(ProvidersOf(builder))];
         IConfigurationProvider[] own = [.. all.Where(IsOwn)];
@@ -38,7 +39,7 @@ internal sealed class FoundHost
         // The host completes a relative path in the same way.
         var root = Read(host ?? own, HostDefaults.ContentRootKey) is { Length: > 0 } path
             ? Path.Combine(AppContext.BaseDirectory, path)
-            : BasePathOf(builder) ?? Directory.GetCurrentDirectory();
+            : BasePathOf(builder) ?? CurrentFolder(readCurrentFolder);
         return new(environments, root);
     }
 
@@ -133,6 +134,19 @@ internal sealed class FoundHost
         .Select(Environment.GetEnvironmentVariable)
         .OfType<string>()
         .Where(name => name.Length > 0);
+
+    // Linux can delete the current folder of a running program; only a value that needs the folder may fail then.
+    private static string? CurrentFolder(Func<string> read)
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     // The type of the provider is in a package that is not referenced; it names the path of a file also when the file does not exist.
     private static string? BasePathOf(IConfigurationBuilder builder) =>

@@ -134,7 +134,7 @@ The members of the first parameter of a function are in [Context](functions.md#c
 | A deleted secret in Azure can look missing. | [Azure](azure.md#limits) |
 | Git names a worktree after the last folder of its path. | [Git](git.md#worktree) |
 | Two worktrees can get the same ports: the chance is 1 of 500. | [Git](git.md#port) |
-| A content root that is a link is followed as text. | [Environments and modes](environments.md#content-root) |
+| Git does not find the real folder behind a `subst` drive, and on .NET Framework not behind a link. | [Git](git.md) |
 
 One limit is about a failed start of a host: **a logger provider can hide the complete error.** When a logger provider reads a value with a mistake in its constructor, you can see only the error of this one key. Fix it and start again.
 
@@ -159,7 +159,8 @@ One limit is about a failed start of a host: **a logger provider can hide the co
 - a server of HashiCorp Vault,
 - KeePassXC as the keyring on Linux,
 - a service account of 1Password, a managed identity of Azure and a role of an AWS machine,
-- a newer AWS SDK than the 4.0 line.
+- a newer AWS SDK than the 4.0 line,
+- trimming, a single file and native AOT: the settings of an extension use reflection, so trimming can break them.
 
 The commands of other tools in these pages, for example to install them, were not run by the tests.
 

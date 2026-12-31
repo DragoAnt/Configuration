@@ -87,7 +87,7 @@ public abstract class HostTests : IAsyncDisposable
             .Contain("is not allowed in the environment 'Production'").And
             .Contain("appsettings.json").And
             .Contain("Fix: ").And
-            .Contain("DOTNET_ENVIRONMENT").And
+            .Contain("set DOTNET_ENVIRONMENT, and ASPNETCORE_ENVIRONMENT when it is set, to a local environment").And
             .NotContain("ExpandEverywhere").And.NotContain("LocalEnvironments.Add").And
             .EndWith("Docs: https://dragoant.github.io/Configuration/errors/#not-local"));
         lines[0].Should().StartWith("A:Z: ~{stand} ");

@@ -31,9 +31,13 @@ New and fixed:
 - `TicketFromCommit` reads the commit of your project also when the application starts in a git hook. Before, the variable `GIT_DIR` of the hook could give the ticket of another repository. The git settings `log.showSignature` and `i18n.logOutputEncoding` do not change the result any more.
 - `TicketFromCommit` is an error when git refuses to read the repository, for example because it belongs to another user. Before, there was no value, so `??` hid it.
 - `GitExtension` follows a symbolic link or a junction in the path of the project, as git does. Before, a link to a folder of a repository gave no value, or the branch of the repository around the link. .NET Framework does not follow links.
+- `AddExpressions` works also when the current folder was deleted, as can happen on Linux. Before, the call failed, also with `o.ContentRoot`. Now only a value that needs the folder is an error.
+- The fix of the error `not-local` names `ASPNETCORE_ENVIRONMENT` too. Before, it named only `DOTNET_ENVIRONMENT`, also when that one was right.
 - `~{user}` has no value for a user id without a name, as in a container that runs with any id. Before, it was an empty text, so `retail-~{user}` was the same for everybody. Use `~{user ?? app}` there.
 - On Linux, `keyring-user` gives a login with letters such as `ë` also in a session without a language. Before, it gave `*` in place of each one.
 - A command in a content root with a path longer than 258 characters has its own error text on Windows.
+- `check-secrets.cs` ends with 3 when a value can be a secret. Before, it was 1, which is also the exit code of a build that fails. Correct a script that compares the exit code.
+- `check-secrets.cs` finds a plain value under a key with the word `Pw` or `Pin`, and under a key with letters that are not ASCII, such as `пароль`, because its words are English.
 - `check-secrets.cs` finds `CONNECTION STRING` in a comment also on a computer with the Turkish language.
 - New [samples](https://dragoant.github.io/Configuration/samples/): a web application, a console application, tests and a container. `Console` and `Web` can be copied alone.
 - `check-secrets.cs` of the skill writes UTF-8, so a path or a key with letters such as `做好事` is shown and not `???`.

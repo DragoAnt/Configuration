@@ -8,7 +8,7 @@ using DragoAnt.Configuration.Expressions;
 using Microsoft.Extensions.Configuration;
 
 var configuration = new ConfigurationBuilder()
-    .AddJsonFile("appsettings.json")
+    .AddJsonFile("appsettings.json", optional: true)
     .AddUserSecrets<Program>()
     .AddEnvironmentVariables()
     .AddExpressions(o => o.AddExtension<GitExtension>()) // must be last: values added below are not replaced
@@ -18,6 +18,8 @@ configuration.VerifyExpressions();
 
 Console.WriteLine(configuration["Database"]);
 ```
+
+Without a host, the project needs the packages `Microsoft.Extensions.Configuration.Json`, `.UserSecrets` and `.EnvironmentVariables`, and the program needs `DOTNET_ENVIRONMENT=Development`. The [quickstart](quickstart.md#a-console-program-without-a-host) has all commands from a new project to the output.
 
 A later plain value is taken as it is. A later expression is an [error](#sources-that-come-later) in `VerifyExpressions()`.
 
@@ -66,7 +68,7 @@ With `Host.CreateDefaultBuilder(args)`, call `AddExpressions` at the end of the 
 
 | What | With this call |
 | --- | --- |
-| the environment | [found](environments.md#which-environment-counts): the one of the host, or without a host the one in `DOTNET_ENVIRONMENT`. When your program changes the sources or the environment of the host, [say it yourself](environments.md#say-the-environment-yourself) |
+| the environment | [found](environments.md#which-environment-counts): the one of the host, or without a host the ones in `DOTNET_ENVIRONMENT` and `ASPNETCORE_ENVIRONMENT`, and each that is set must be local. When your program changes the sources or the environment of the host, [say it yourself](environments.md#say-the-environment-yourself) |
 | the content root | [found](environments.md#content-root): the one of the host, or without a host the base path of the builder or the current folder |
 | a check of all values at the start | **not done**: call `VerifyExpressions()` after `Build()` |
 | a log | **not written**: set [`o.LoggerFactory`](logging.md) |

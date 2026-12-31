@@ -60,7 +60,7 @@ using DragoAnt.Configuration.Expressions;
 using Microsoft.Extensions.Configuration;
 
 var configuration = new ConfigurationBuilder()
-    .AddJsonFile("appsettings.json")
+    .AddJsonFile("appsettings.json", optional: true)
     .AddUserSecrets<Program>()
     .AddEnvironmentVariables()
     .AddExpressions(o => o.AddExtension<GitExtension>()) // must be last
@@ -68,6 +68,8 @@ var configuration = new ConfigurationBuilder()
 
 configuration.VerifyExpressions();
 ```
+
+It needs the packages `Microsoft.Extensions.Configuration.Json`, `.UserSecrets` and `.EnvironmentVariables`, and the variable `DOTNET_ENVIRONMENT=Development`. The [quickstart](https://dragoant.github.io/Configuration/quickstart/#a-console-program-without-a-host) has all commands from a new project to the output.
 
 The call checks nothing at the start without `VerifyExpressions()`, and writes no log without `o.LoggerFactory`. [The configuration builder](https://dragoant.github.io/Configuration/builder/) says more.
 

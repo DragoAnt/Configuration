@@ -333,6 +333,7 @@ Console.WriteLine(builder.Configuration["Author"]);
 - There is no shell. Each argument reaches the program as it is, and `|` or `%PATH%` has no special meaning.
 - The program cannot ask in the terminal: its input is closed. On .NET Framework with a UTF-8 console, the program first gets a byte order mark, 3 bytes, as its input.
 - It runs in the [content root](environments.md#content-root). Without one, it runs in the folder of the program file, such as the folder of `git`.
+- It gets the environment variables of your application. So in a git hook, `RunCommand("git", ...)` gets the `GIT_DIR` of the hook and reads that repository, which can be another one than the one of your project.
 - Only absolute folders in `PATH` are searched, not the current folder and not the folder of the application. You can also give an absolute path.
 - A `.cmd` or `.bat` file is not started. On Windows, use the `.exe` or `.com` file.
 - The output is read as UTF-8. A command whose output is not UTF-8 is an error. On Windows this can be your own .NET program: it writes other letters than ASCII in the encoding of the console, until it sets `Console.OutputEncoding = Encoding.UTF8`.
