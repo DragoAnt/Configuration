@@ -1,16 +1,13 @@
 # With a host
 
-Call `AddConfigurationExpressions` on the builder, after the last configuration source. This program needs the package `Microsoft.Extensions.Hosting`. It sets the environment in the code, so that you see a replaced value:
+Call `AddConfigurationExpressions` on the builder, after the last configuration source. This program needs the package `Microsoft.Extensions.Hosting`. It sets the environment in the code, so that you see a replaced value. In your application, write `args` there:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
-var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
-{
-    EnvironmentName = "Development",
-});
+var builder = Host.CreateApplicationBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
 builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"));
 

@@ -8,22 +8,20 @@ A function gives the value for an expression. Add it with a name, and write the 
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Database", "retail-~{stand}"),
-        new("Queue", "~{join(orders, ~{stand})}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("stand", _ => "abc-50")
-        .AddFunc("join", (_, left, right) => $"{left}-{right}"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Database", "retail-~{stand}"),
+    new("Queue", "~{join(orders, ~{stand})}"),
+]);
+builder.AddConfigurationExpressions(o => o
+    .AddFunc("stand", _ => "abc-50")
+    .AddFunc("join", (_, left, right) => $"{left}-{right}"));
 
-Console.WriteLine(configuration["Database"]);
+Console.WriteLine(builder.Configuration["Database"]);
 // retail-abc-50
-Console.WriteLine(configuration["Queue"]);
+Console.WriteLine(builder.Configuration["Queue"]);
 // orders-abc-50
 ```
 
@@ -52,16 +50,14 @@ For two functions with the same name there are two ways out: a schema or a new n
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Both", "~{stand} ~{co:stand}")])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("stand", _ => "mine")
-        .WithSchema("co", x => x.AddFunc("stand", _ => "theirs")))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Both", "~{stand} ~{co:stand}")]);
+builder.AddConfigurationExpressions(o => o
+    .AddFunc("stand", _ => "mine")
+    .WithSchema("co", x => x.AddFunc("stand", _ => "theirs")));
 
-Console.WriteLine(configuration["Both"]);
+Console.WriteLine(builder.Configuration["Both"]);
 // mine theirs
 ```
 
@@ -76,17 +72,15 @@ Console.WriteLine(configuration["Both"]);
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Ticket", "~{jira-id} in ~{team}")])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .Rename("ticket-id", "jira-id", x => x
-            .AddFunc("ticket-id", _ => "abc-50")
-            .AddFunc("team", _ => "retail")))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Ticket", "~{jira-id} in ~{team}")]);
+builder.AddConfigurationExpressions(o => o
+    .Rename("ticket-id", "jira-id", x => x
+        .AddFunc("ticket-id", _ => "abc-50")
+        .AddFunc("team", _ => "retail")));
 
-Console.WriteLine(configuration["Ticket"]);
+Console.WriteLine(builder.Configuration["Ticket"]);
 // abc-50 in retail
 ```
 
@@ -99,26 +93,24 @@ A fallback is the value for the case that a function gives none. There are two p
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("InText", "~{ticket ?? dev}"),
-        new("InCode", "~{stand}"),
-        new("Both", "~{stand ?? dev}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("ticket", _ => null)
-        .AddFunc("stand", _ => null)
-        .AddFallback("stand", _ => "abc-50"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("InText", "~{ticket ?? dev}"),
+    new("InCode", "~{stand}"),
+    new("Both", "~{stand ?? dev}"),
+]);
+builder.AddConfigurationExpressions(o => o
+    .AddFunc("ticket", _ => null)
+    .AddFunc("stand", _ => null)
+    .AddFallback("stand", _ => "abc-50"));
 
-Console.WriteLine(configuration["InText"]);
+Console.WriteLine(builder.Configuration["InText"]);
 // dev
-Console.WriteLine(configuration["InCode"]);
+Console.WriteLine(builder.Configuration["InCode"]);
 // abc-50
-Console.WriteLine(configuration["Both"]);
+Console.WriteLine(builder.Configuration["Both"]);
 // abc-50
 ```
 
@@ -150,18 +142,16 @@ Rules for a fallback in code:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Empty", "[~{empty ?? dev}]"), new("None", "[~{none ?? dev}]")])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("empty", _ => "")
-        .AddFunc("none", _ => null))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Empty", "[~{empty ?? dev}]"), new("None", "[~{none ?? dev}]")]);
+builder.AddConfigurationExpressions(o => o
+    .AddFunc("empty", _ => "")
+    .AddFunc("none", _ => null));
 
-Console.WriteLine(configuration["Empty"]);
+Console.WriteLine(builder.Configuration["Empty"]);
 // []
-Console.WriteLine(configuration["None"]);
+Console.WriteLine(builder.Configuration["None"]);
 // [dev]
 ```
 
@@ -177,17 +167,15 @@ Without a fallback, no value is an [error](errors.md#no-value).
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Db", "~{store}")])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("store", ctx => throw ctx.Fail("the contoso store is locked.", "unlock it and try again.")))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Db", "~{store}")]);
+builder.AddConfigurationExpressions(o => o
+    .AddFunc("store", ctx => throw ctx.Fail("the contoso store is locked.", "unlock it and try again.")));
 
 try
 {
-    _ = configuration["Db"];
+    _ = builder.Configuration["Db"];
 }
 catch (ExpressionException error)
 {
@@ -204,17 +192,15 @@ catch (ExpressionException error)
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Db", "~{store}")])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("store", ctx => throw ctx.Unavailable("nobody is logged in to the contoso store.", "run 'contoso login'.")))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Db", "~{store}")]);
+builder.AddConfigurationExpressions(o => o
+    .AddFunc("store", ctx => throw ctx.Unavailable("nobody is logged in to the contoso store.", "run 'contoso login'.")));
 
 try
 {
-    _ = configuration["Db"];
+    _ = builder.Configuration["Db"];
 }
 catch (ExpressionException error)
 {
@@ -229,16 +215,14 @@ Use it only when you are sure. For a store that is locked, or that refuses a log
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Db", "~{store}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("store", ReadStore))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Db", "~{store}")]);
+builder.AddConfigurationExpressions(o => o.AddFunc("store", ReadStore));
 
 try
 {
-    _ = configuration["Db"];
+    _ = builder.Configuration["Db"];
 }
 catch (ExpressionException error)
 {
@@ -265,25 +249,23 @@ A tool with a window or a terminal can ask a person when the store has nothing o
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Orders", "User Id=app;Password=~{password(orders) | conn}"),
-        new("Retail", "User Id=app;Password=~{password(retail) | conn}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o =>
-    {
-        o.FunctionTimeout = Timeout.InfiniteTimeSpan;
-        o.AddFunc("password", (ctx, name) => name == "orders" ? "abc-50" : null);
-        o.AddFallback("password", (ctx, name) => Ask(name));
-    })
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Orders", "User Id=app;Password=~{password(orders) | conn}"),
+    new("Retail", "User Id=app;Password=~{password(retail) | conn}"),
+]);
+builder.AddConfigurationExpressions(o =>
+{
+    o.FunctionTimeout = Timeout.InfiniteTimeSpan;
+    o.AddFunc("password", (ctx, name) => name == "orders" ? "abc-50" : null);
+    o.AddFallback("password", (ctx, name) => Ask(name));
+});
 
-Console.WriteLine(configuration["Orders"]);
+Console.WriteLine(builder.Configuration["Orders"]);
 // User Id=app;Password=abc-50
-Console.WriteLine(configuration["Retail"]);
+Console.WriteLine(builder.Configuration["Retail"]);
 // User Id=app;Password=typed-for-retail
 
 static string? Ask(string name) => $"typed-for-{name}";
@@ -328,18 +310,12 @@ o.AddExtension<OnePasswordExtension>(op => op.FunctionTimeout = TimeSpan.FromMin
 <!-- no-run: needs git and a repository -->
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Author", "~{author ?? nobody}")])
-    .AddExpressions(ExpressionMode.Expand, o =>
-    {
-        o.ContentRoot = AppContext.BaseDirectory;
-        o.AddFunc("author", ctx => ctx.RunCommand("git", "config", "user.name"));
-    })
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Author", "~{author ?? nobody}")]);
+builder.AddConfigurationExpressions(o => o.AddFunc("author", ctx => ctx.RunCommand("git", "config", "user.name")));
 
-Console.WriteLine(configuration["Author"]);
+Console.WriteLine(builder.Configuration["Author"]);
 ```
 
 | Case | Result |

@@ -1,6 +1,8 @@
 # Without a host
 
-`AddExpressions` works with every `IConfigurationBuilder`, for example in a tool or a test:
+This page is for a program that has no application builder, such as a tool or a test. An application with `WebApplication.CreateBuilder` or `Host.CreateApplicationBuilder` calls [`AddConfigurationExpressions`](host.md).
+
+`AddExpressions` works with every `IConfigurationBuilder`, so the examples here use a `ConfigurationBuilder`:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;

@@ -21,10 +21,8 @@ The program sets its environment in the code, so that you see the result:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
 
-var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = "Local" });
+var builder = WebApplication.CreateBuilder(["--environment=Local"]);
 builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
 builder.AddConfigurationExpressions(o =>
 {
@@ -55,7 +53,7 @@ $env:DOTNET_ENVIRONMENT = 'Development'
 dotnet run
 ```
 
-Without a host there is no environment. You give the mode yourself:
+A program [without a host](builder.md) has no environment. It uses a `ConfigurationBuilder`, and you give the mode yourself:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;

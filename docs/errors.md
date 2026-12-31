@@ -6,16 +6,14 @@ Every error says what is wrong, how to fix it, and has a link to its section on 
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Database", "retail-~{stand}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => null))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
+builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => null));
 
 try
 {
-    _ = configuration["Database"];
+    _ = builder.Configuration["Database"];
 }
 catch (ExpressionException error)
 {
@@ -27,7 +25,7 @@ catch (ExpressionException error)
 ```
 
 - The error starts with the key. **Source** is the configuration source that has the text. The text after **Fix** can be done as it is written.
-- On a host, one exception has all mistakes, one in each line. The [log](logging.md#entries) has the same text in one entry with the level `Critical`.
+- A read, as here, shows the mistake of its key. At the start of the host, one exception has all mistakes, one in each line. The [log](logging.md#entries) has the same text in one entry with the level `Critical`.
 - An environment variable that nothing in the application names is plain text, so it never has an error. See [Environment variables that are not yours](containers.md#environment-variables-that-are-not-yours).
 - An error cannot be switched off. Only for [unused variables](#unused-variable) there is a switch.
 - To get the mistakes as a list and not as an exception, or only those of one section, call [`FindExpressionMistakes`](builder.md#find-the-mistakes).

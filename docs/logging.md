@@ -63,14 +63,12 @@ For your own extension, override `ShowsResults`:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Database", "retail-~{stand}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddExtension<ContosoExtension>())
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
+builder.AddConfigurationExpressions(o => o.AddExtension<ContosoExtension>());
 
-Console.WriteLine(configuration["Database"]);
+Console.WriteLine(builder.Configuration["Database"]);
 // retail-abc-50
 
 public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
@@ -91,7 +89,7 @@ A quoted argument and a fallback are always shown as `***`: `~{stand(***) ?? ***
 
 ## Without a host
 
-Give the log yourself. Without it the entries stay in memory:
+A program [without a host](builder.md) has no log that the library can find, so give it yourself. Without it the entries stay in memory:
 
 <!-- no-run: needs the package Microsoft.Extensions.Logging.Console -->
 ```csharp
