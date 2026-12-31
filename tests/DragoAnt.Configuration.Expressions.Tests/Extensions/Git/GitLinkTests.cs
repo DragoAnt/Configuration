@@ -8,8 +8,9 @@ public sealed class GitLinkTests : IDisposable
 
     public void Dispose()
     {
-        // .NET cannot delete a folder that has a junction in it.
-        _links.ForEach(Directory.Delete);
+        // .NET cannot delete a folder that has a junction in it, and on Linux no link whose target is gone: so the last link goes first.
+        foreach (var link in Enumerable.Reverse(_links))
+            Directory.Delete(link);
         _git.Dispose();
     }
 
