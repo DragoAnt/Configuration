@@ -53,15 +53,20 @@ public sealed class GitForeignSettingsTests : IDisposable
     }
 
     [Fact]
-    public void A_folder_without_a_repository_has_no_commit_and_no_error() => new ConfigurationBuilder()
-        .AddInMemoryCollection([new("ConfigurationExpressions:GitBranch", "main"), new("Db", Text)])
-        .AddExpressions(ExpressionMode.Expand, o =>
-        {
-            o.ContentRoot = _git.AddFolder("app");
-            o.FunctionTimeout = RealCommand.Timeout;
-            o.AddExtension<GitExtension>(UseCommit);
-        })
-        .Build()["Db"].Should().Be("none");
+    public void A_folder_without_a_repository_has_no_commit_and_no_error()
+    {
+        _git.SkipInsideRepository();
+
+        new ConfigurationBuilder()
+            .AddInMemoryCollection([new("ConfigurationExpressions:GitBranch", "main"), new("Db", Text)])
+            .AddExpressions(ExpressionMode.Expand, o =>
+            {
+                o.ContentRoot = _git.AddFolder("app");
+                o.FunctionTimeout = RealCommand.Timeout;
+                o.AddExtension<GitExtension>(UseCommit);
+            })
+            .Build()["Db"].Should().Be("none");
+    }
 
     [Fact]
     public void A_check_of_signatures_is_not_a_part_of_the_subject()

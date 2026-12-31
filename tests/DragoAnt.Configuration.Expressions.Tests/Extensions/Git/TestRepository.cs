@@ -86,6 +86,10 @@ internal sealed class TestRepository(bool hasShortPath = false) : IDisposable
         Assert.SkipWhen(version < new Version(2, 45), "This git is older than 2.45, which brought reftable.");
     }
 
+    /// <summary>For a test whose folder must have no repository above it.</summary>
+    public void SkipInsideRepository() =>
+        Assert.SkipWhen(IsInRepository(_temp.Path), "The temp folder is inside a repository, so every folder in it belongs to one.");
+
     public void Dispose()
     {
         _values.ForEach(values => values.Dispose());

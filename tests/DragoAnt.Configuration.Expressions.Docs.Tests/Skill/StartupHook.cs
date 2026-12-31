@@ -10,7 +10,17 @@ internal static class StartupHook
         if (Environment.GetEnvironmentVariable(Variable) is not { Length: > 0 } name)
             return;
 
-        var culture = new CultureInfo(name);
+        CultureInfo culture;
+        try
+        {
+            culture = new(name);
+        }
+        catch (CultureNotFoundException)
+        {
+            // The program runs in the invariant mode, so it has no culture.
+            return;
+        }
+
         CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = culture;
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = culture;
     }

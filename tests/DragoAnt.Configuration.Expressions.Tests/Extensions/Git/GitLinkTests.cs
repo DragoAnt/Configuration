@@ -48,6 +48,7 @@ public sealed class GitLinkTests : IDisposable
     [Fact]
     public void A_link_out_of_a_repository_still_finds_the_one_around_it()
     {
+        _git.SkipInsideRepository();
         _git.Init();
         var link = AddLink(_git.Folder("main", "app"), _git.AddFolder("outside"));
 
