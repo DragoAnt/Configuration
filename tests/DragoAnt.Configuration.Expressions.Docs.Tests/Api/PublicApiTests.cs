@@ -9,7 +9,7 @@ public sealed class PublicApiTests
     private static readonly string[] Codes =
     [
         "argument-count", "bad-name", "bad-timeout", "command-not-found", "computed-key", "config-chain", "content-root", "cycle",
-        "empty-variable-name", "expressions-missing", "extension-not-added", "fallback-arguments", "fallback-owner", "fallback-unknown",
+        "empty-variable-name", "environment-not-certain", "expressions-missing", "extension-not-added", "fallback-arguments", "fallback-owner", "fallback-unknown",
         "format-failed", "function-failed", "function-stopped", "key-not-set", "later-override", "later-source", "must-be-last",
         "name-conflict", "no-login", "no-value", "not-local", "not-the-root", "permissions-unknown", "preset-key", "preset-list",
         "preset-section", "preset-text", "presets-off", "reads-itself", "rename", "reserved-name", "schema-in-schema", "section-name", "several-logins",

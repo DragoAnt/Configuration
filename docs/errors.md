@@ -441,7 +441,19 @@ The value that counts has an expression, and the environment is not local. No fu
 
 **Or:** for another environment than `Production`, add the environment with `o.LocalEnvironments.Add("Local")`, or call `o.ExpandEverywhere()`. A tool or a test can [pass `ExpressionMode.Expand`](builder.md#choose-the-mode-yourself). See [Environments and modes](environments.md).
 
-With `ExpressionMode.Reject` in the call, the text is `the mode is Reject, which replaces nothing`.
+When the call has found the environment and the host has another one, for example after `Sources.Clear()`, add the line `o.EnvironmentName = builder.Environment.EnvironmentName;` to the call. See [Say the environment yourself](environments.md#say-the-environment-yourself).
+
+With `ExpressionMode.Reject` in the call, the text is `the mode is Reject, which replaces nothing`. A later call of `AddConfigurationExpressions` does not change that.
+
+## Environment not certain
+
+`AddExpressions found the environment 'Development', but a host can have another one`
+
+Everything that `AddExpressions` found is local, but it cannot know if the host says the same. The sources of the host were removed or changed, the host has no defaults, or the builder has a base path from `SetBasePath`. No function ran, and nothing of the call was added.
+
+**Fix:** add the line `o.EnvironmentName = builder.Environment.EnvironmentName;` to the call.
+
+**Or:** without a host, write `o.EnvironmentName = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production";`. A tool or a test can [pass an `ExpressionMode`](builder.md#choose-the-mode-yourself). See [When it is not certain](environments.md#when-it-is-not-certain).
 
 ## Argument count
 

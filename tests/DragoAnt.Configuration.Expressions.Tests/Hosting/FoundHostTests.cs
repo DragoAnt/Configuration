@@ -24,6 +24,9 @@ public abstract class FoundHostTests : IDisposable
         { "Development", null, "Production", null, null },
         { null, null, null, "Development", null },
         { "Development", "Development", null, "Production", null },
+        { "Production", "Production", "Production", "Development", null },
+        { "Production", "Staging", null, null, "Development" },
+        { "Development", "Development", "Development", null, "Staging" },
         { null, null, null, null, "Development" },
         { "Development", null, null, "Development", "Production" },
         { null, null, "Production", "Production", "Development" },
@@ -156,7 +159,7 @@ public sealed class FoundApplicationHostTests : FoundHostTests
     }
 }
 
-/// <summary>A program can give the host a configuration that already has files.</summary>
+/// <summary>A program can give the host a configuration that already has the variables of a host and files.</summary>
 public sealed class FoundConfiguredHostTests : FoundHostTests
 {
     protected override IHost Build(string[] args, string? environment, string? contentRoot, Action<IConfigurationBuilder> configure)
@@ -165,7 +168,7 @@ public sealed class FoundConfiguredHostTests : FoundHostTests
         var file = Path.Combine(temp.Path, "hostsettings.json");
         File.WriteAllText(file, """{"environment":"Staging"}""");
         var configuration = new ConfigurationManager();
-        configuration.AddJsonFile(file);
+        configuration.AddEnvironmentVariables("DOTNET_").AddJsonFile(file);
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
         {
             Args = args,

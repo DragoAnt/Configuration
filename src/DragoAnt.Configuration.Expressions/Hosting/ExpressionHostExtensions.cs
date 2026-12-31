@@ -71,6 +71,13 @@ public static class ExpressionHostExtensions
                 options.UseContentRootOfHost(environment.ContentRootPath);
                 configure(options);
             },
-            (options, earlier) => options.SettingsOf([name, .. earlier.Environments.Except([name], StringComparer.OrdinalIgnoreCase)]));
+            (options, earlier) =>
+            {
+                if (earlier is { Mode: ExpressionMode.Reject, Environments: null })
+                    return earlier;
+
+                var names = earlier?.Environments ?? new();
+                return options.SettingsOf(names with { OfHost = [name, .. names.OfHost.Except([name], StringComparer.OrdinalIgnoreCase)] });
+            });
     }
 }

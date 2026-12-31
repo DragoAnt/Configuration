@@ -24,7 +24,7 @@ internal sealed class AwsLogin(AwsExtension settings)
     {
         if (!CanBeMissing(error))
             return false;
-        if (FindProfile() is { } profile && (UsesSso(profile) || UsesSignin(profile)))
+        if (FindLoginProfile() is { } profile && (UsesSso(profile) || UsesSignin(profile)))
             return LacksSession(profile);
 
         var config = new AmazonSecretsManagerConfig();
@@ -40,6 +40,10 @@ internal sealed class AwsLogin(AwsExtension settings)
             return CanBeMissing(again);
         }
     }
+
+    /// <summary>The profile that the user must name in a login, or null when a login without a name is right.</summary>
+    public string? FindNameToLogIn() =>
+        FindProfile() is { } chosen && FindLoginProfile() is { } login && login.Name != chosen.Name ? login.Name : settings.Profile;
 
     // The check uses internal types that a newer SDK can move: without an answer the login is not called missing.
     private bool LacksSession(CredentialProfile profile)
@@ -65,6 +69,16 @@ internal sealed class AwsLogin(AwsExtension settings)
     // Other types below AmazonClientException name another reason, such as an assembly that is not there.
     private static bool CanBeMissing(Exception error) =>
         error is ProfileNotFoundException || error.GetType() == typeof(AmazonClientException);
+
+    // A profile with a role has no login: it uses the one of its source profile, which can have a role too.
+    private CredentialProfile? FindLoginProfile()
+    {
+        var profile = FindProfile();
+        HashSet<string> seen = [];
+        while (profile?.Options.SourceProfile is { Length: > 0 } source && seen.Add(source))
+            profile = new CredentialProfileStoreChain().TryGetProfile(source, out var next) ? next : null;
+        return profile;
+    }
 
     private CredentialProfile? FindProfile()
     {

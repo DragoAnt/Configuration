@@ -229,7 +229,7 @@ internal static partial class Errors
         "config-chain",
         isMistake: true);
 
-    public static ExpressionException NotLocal(ErrorPlace place, string? environment, IEnumerable<string> local) =>
+    public static ExpressionException NotLocal(ErrorPlace place, string? environment, bool isFound, IEnumerable<string> local) =>
         environment is null
             ? InExpression(
                 place,
@@ -239,10 +239,11 @@ internal static partial class Errors
             : InExpression(
                 place,
                 $"is not allowed in the environment '{environment}'. Local environments: {string.Join(", ", local)}.",
-                IsProduction(environment)
+                (IsProduction(environment)
                     ? "use a plain value here, or set DOTNET_ENVIRONMENT to a local environment on a computer of a developer."
                     : "use a plain value here, set DOTNET_ENVIRONMENT to a local environment, "
-                    + $"""call o.LocalEnvironments.Add("{environment}"), or call o.ExpandEverywhere().""",
+                    + $"""call o.LocalEnvironments.Add("{environment}"), or call o.ExpandEverywhere().""")
+                + (isFound ? $" When the host has another environment, add the line {TellEnvironment} to the call." : ""),
                 "not-local");
 
     public static ExpressionException ArgumentCount(ErrorPlace place, int expected, int actual) => InExpression(

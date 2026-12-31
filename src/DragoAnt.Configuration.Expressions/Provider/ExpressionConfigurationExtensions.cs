@@ -31,9 +31,10 @@ public static class ExpressionConfigurationExtensions
     /// <remarks>
     /// In an application this is the main call, on <c>builder.Configuration</c>. In an environment that is not local, an expression is an
     /// error when its key is read; call <see cref="VerifyExpressions"/> after <c>Build()</c> to find all mistakes at once.
-    /// The environment and the content root come from the host. Without a host the environment is the key <c>environment</c> in memory, on the
-    /// command line or in variables with a prefix, then <c>DOTNET_ENVIRONMENT</c> and <c>ASPNETCORE_ENVIRONMENT</c>, where both must be local,
-    /// and otherwise <c>Production</c>.
+    /// The environment and the content root come from the host. Without a host the key <c>environment</c> in memory, on the command line or in
+    /// variables with a prefix counts together with <c>DOTNET_ENVIRONMENT</c> and <c>ASPNETCORE_ENVIRONMENT</c>: each that is set must be
+    /// local, and without any of them it is <c>Production</c>. When the host can have another environment than the found one, the call throws:
+    /// set <see cref="ExpressionOptions.EnvironmentName"/> then.
     /// The log of the host is not known here: set <see cref="ExpressionOptions.LoggerFactory"/>, or the entries, also the warnings, stay in
     /// memory until a later call sets it or adds the host. After an earlier call it adds to it and keeps its mode, its environment and its
     /// settings, and the sources in between are replaced too. When the call throws, nothing of it is added:
@@ -52,7 +53,7 @@ public static class ExpressionConfigurationExtensions
             return AddExpressions(
                 builder,
                 configure,
-                (options, earlier) => earlier.Environments.Count > 0 ? options.SettingsOf(earlier.Environments) : earlier);
+                (options, earlier) => earlier!.Environments is { } names ? options.SettingsOf(names) : earlier);
         }
 
         var host = FoundHost.In(builder);
@@ -97,14 +98,20 @@ public static class ExpressionConfigurationExtensions
     internal static IConfigurationBuilder AddExpressions(
         IConfigurationBuilder builder,
         Action<ExpressionOptions> configure,
-        Func<ExpressionOptions, EvaluationSettings, EvaluationSettings> settings)
+        Func<ExpressionOptions, EvaluationSettings?, EvaluationSettings> settings)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
         var sources = builder.Sources;
-        var source = FindSource(builder) ?? new ExpressionConfigurationSource();
-        source.Options.Apply(configure);
-        source.Settings = settings(source.Options, source.Settings);
+        var earlier = FindSource(builder);
+        var source = earlier ?? new ExpressionConfigurationSource();
+        var chosen = source.Settings;
+        source.Options.Apply(options =>
+        {
+            configure(options);
+            chosen = settings(options, earlier?.Settings);
+        });
+        source.Settings = chosen;
 
         // ConfigurationManager loads every source again after a Remove, and values that were set in code are lost; so there the old entry stays.
         if (builder is not IConfigurationRoot)

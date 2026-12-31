@@ -34,6 +34,15 @@ public sealed partial class ExpressionOptions
     /// <example><code>o.LocalEnvironments.Add("Local");</code></example>
     public ISet<string> LocalEnvironments { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Development" };
 
+    /// <summary>The name of the environment; null by default, so <c>AddExpressions</c> finds it.</summary>
+    /// <remarks>
+    /// Set it when the program changes the environment or the sources of its host. It wins over what is found, but in a call of
+    /// <c>AddConfigurationExpressions</c> the environment of the host must be local too. With an <see cref="ExpressionMode"/> in the call it
+    /// does not count: <see href="https://dragoant.github.io/Configuration/environments/#say-the-environment-yourself"/>
+    /// </remarks>
+    /// <example><code>builder.Configuration.AddExpressions(o => o.EnvironmentName = builder.Environment.EnvironmentName);</code></example>
+    public string? EnvironmentName { get; set; }
+
     /// <summary>The folder where the git repository and relative paths are looked for, and where commands run.</summary>
     /// <remarks>
     /// By default it is the content root of the host. Without a host it is the base path of the configuration builder, or the current folder.

@@ -104,7 +104,7 @@ internal sealed class AwsStore(AwsExtension settings)
 
     private string LoginFix()
     {
-        var profile = settings.Profile switch
+        var profile = _login.FindNameToLogIn() switch
         {
             null or "" => "",
             var name when name.Contains(' ') => $" --profile \"{name}\"",

@@ -17,16 +17,19 @@ internal static class SourceKind
 
     public static bool IsCommandLine(IConfigurationProvider provider) => Find(provider, $"{CommandLine}Provider") is not null;
 
-    public static bool IsFile(IConfigurationProvider provider) => Find(provider, $"{Root}.FileConfigurationProvider") is not null;
+    /// <summary>Says if the provider reads the file with this path; only its text tells the path without a package reference.</summary>
+    public static bool IsFile(IConfigurationProvider provider, string path) =>
+        Find(provider, $"{Root}.FileConfigurationProvider") is not null
+        && $"{provider}".IndexOf($"'{path}'", StringComparison.OrdinalIgnoreCase) >= 0;
 
     /// <summary>Says if the provider has all variables of the process.</summary>
-    /// <remarks>
-    /// Before version 6 the text never has the prefix. Then no provider counts, because a key with a prefix must be replaced.
-    /// </remarks>
+    /// <remarks>When the prefix is hidden the provider does not count, because a key with a prefix must be replaced.</remarks>
     public static bool IsWholeEnvironment(IConfigurationProvider provider) =>
-        Find(provider, $"{Variables}Provider") is { } type
-        && type.Assembly.GetName().Version is { Major: >= 6 }
-        && PrefixOf(provider) is null;
+        Find(provider, $"{Variables}Provider") is not null && !HidesPrefix(provider) && PrefixOf(provider) is null;
+
+    /// <summary>Says if the provider reads variables and nobody can know their prefix: before version 6 its text never has it.</summary>
+    public static bool HidesPrefix(IConfigurationProvider provider) =>
+        Find(provider, $"{Variables}Provider") is { } type && type.Assembly.GetName().Version is not { Major: >= 6 };
 
     /// <summary>The prefix of the variables that the provider reads, or null.</summary>
     public static string? PrefixOf(IConfigurationProvider provider)

@@ -33,14 +33,60 @@ An expression cannot be replaced when, for example, its function is not added or
 
 ## Which environment counts
 
-`AddExpressions` finds the environment by itself. It takes the first of these:
+`AddExpressions` finds the environment by itself:
 
-1. On a host, the environment that the host has read. The key `environment` in `appsettings.json` and a variable `ENVIRONMENT` do not change it.
-2. Without a host, the key `environment` of a source in memory, of the command line, or of environment variables with a prefix.
-3. Without a host, the variables `DOTNET_ENVIRONMENT` and `ASPNETCORE_ENVIRONMENT`. When both are set, both must be local.
-4. `Production`.
+- **On a usual host** it is the environment that the host has read. The key `environment` in `appsettings.json` and a variable `ENVIRONMENT` do not change it. Usual hosts are `WebApplication.CreateBuilder`, `CreateSlimBuilder`, `Host.CreateApplicationBuilder`, `Host.CreateDefaultBuilder` and `WebApplicationFactory`.
+- **Without a host** it is the key `environment` of a source in memory, of the command line, or of environment variables with a prefix, together with the variables `DOTNET_ENVIRONMENT` and `ASPNETCORE_ENVIRONMENT`. Each of them that is set must be local. A file does not count, and neither does a section of it.
+- **When nothing is set** it is `Production`.
 
 When you pass an `ExpressionMode`, no environment counts: see [Choose the mode yourself](builder.md#choose-the-mode-yourself).
+
+### When it is not certain
+
+Sometimes the call cannot know what the host has read:
+
+- the sources of the host were removed, for example with `Sources.Clear()`, or a source between them names another environment,
+- the code has set `builder.Configuration["Environment"]` to another name than the one of the host,
+- the host has no defaults, such as `Host.CreateEmptyApplicationBuilder` and `new HostBuilder()`, or it is the `WebHost` of ASP.NET Core 2,
+- there is no host, but the builder has a base path from `SetBasePath`. It looks the same as a host without sources.
+
+Then every place that can name the environment counts, and nothing is guessed:
+
+| The names that are found | Result |
+| --- | --- |
+| one of them is not local | an expression is an [error](errors.md#not-local) |
+| none | the same, with the environment `Production` |
+| all are local | the call is the error [`environment-not-certain`](errors.md#environment-not-certain) |
+
+## Say the environment yourself
+
+`o.EnvironmentName` wins over what the call finds. Take the name from the host:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.Sources.Clear();
+builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
+builder.Configuration.AddExpressions(o =>
+{
+    o.EnvironmentName = builder.Environment.EnvironmentName;
+    o.AddFunc("stand", _ => "abc-50");
+}); // must be last
+
+Console.WriteLine(builder.Configuration["Database"]);
+// retail-abc-50
+```
+
+- With `Host.CreateDefaultBuilder` the name is `context.HostingEnvironment.EnvironmentName` in `ConfigureAppConfiguration`.
+- Without a host, write `o.EnvironmentName = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production";`.
+- Do not write `"Development"` as a fixed text: then the functions run in production too.
+- In a call of [`AddConfigurationExpressions`](host.md) the environment of the host counts too, so both must be local.
+
+**The call cannot see two changes.** Set `o.EnvironmentName` when your program does this:
+
+- It changes `builder.Environment.EnvironmentName` after the builder was made. The configuration still has the old name.
+- It makes an empty host with a content root, and then adds the same sources as a usual host by hand. The empty host has not read their environment.
 
 ## Add a local environment
 
@@ -98,7 +144,7 @@ try
 catch (ExpressionException error)
 {
     Console.WriteLine(error.Message);
-    // Database: ~{stand} is not allowed in the environment 'Production'. Local environments: Development. Source: MemoryConfigurationProvider. Fix: use a plain value here, or set DOTNET_ENVIRONMENT to a local environment on a computer of a developer. Docs: https://dragoant.github.io/Configuration/errors/#not-local
+    // Database: ~{stand} is not allowed in the environment 'Production'. Local environments: Development. Source: MemoryConfigurationProvider. Fix: use a plain value here, or set DOTNET_ENVIRONMENT to a local environment on a computer of a developer. When the host has another environment, add the line o.EnvironmentName = builder.Environment.EnvironmentName; to the call. Docs: https://dragoant.github.io/Configuration/errors/#not-local
 }
 ```
 

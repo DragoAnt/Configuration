@@ -5,8 +5,11 @@ namespace DragoAnt.Configuration.Expressions.Evaluation;
 
 internal sealed record EvaluationSettings(ExpressionMode Mode, string? EnvironmentName)
 {
-    /// <summary>All environments that must be local, or none when the program has passed the mode.</summary>
-    public IReadOnlyList<string> Environments { get; init; } = [];
+    /// <summary>What decides about the mode, or null when the program has passed it.</summary>
+    public EnvironmentNames? Environments { get; init; }
+
+    /// <summary>Says if nobody has told the environment, so that the program can correct it.</summary>
+    public bool IsFound { get; init; }
 }
 
 /// <summary>A key that config() or var() got from another expression; it can be a secret, so an error shows the other two.</summary>
@@ -54,9 +57,9 @@ internal sealed class TemplateEvaluator(
             throw Errors.Syntax(key, raw.Source, parsed.Error!);
 
         var origin = new Origin(key, raw, values, parsed.Prefix, computing);
-        var (mode, environmentName) = settings();
-        if (mode == ExpressionMode.Reject && template.Parts.OfType<ExpressionPart>().FirstOrDefault() is { } first)
-            throw Errors.NotLocal(PlaceOf(first, origin), environmentName, options.LocalEnvironments);
+        var current = settings();
+        if (current.Mode == ExpressionMode.Reject && template.Parts.OfType<ExpressionPart>().FirstOrDefault() is { } first)
+            throw Errors.NotLocal(PlaceOf(first, origin), current.EnvironmentName, current.IsFound, options.LocalEnvironments);
 
         Check(template, origin);
 

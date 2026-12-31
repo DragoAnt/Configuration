@@ -57,7 +57,7 @@ A key directly in the section `ConfigurationExpressions` has a name that the pac
 
 ### not-local
 
-The environment is not in the local list, so expressions are not replaced. The usual reason on a developer machine: `ASPNETCORE_ENVIRONMENT` or `DOTNET_ENVIRONMENT` is not set, and the application runs as `Production`. **Fix:** set it to `Development` in the launch profile. In a real production environment, override the key with a plain value. Do not call `ExpandEverywhere()` without being asked.
+The environment is not in the local list, so expressions are not replaced. The usual reason on a developer machine: `ASPNETCORE_ENVIRONMENT` or `DOTNET_ENVIRONMENT` is not set, and the application runs as `Production`. **Fix:** set it to `Development` in the launch profile. When the code changes the sources or the environment of its host, for example with `Sources.Clear()`, add `o.EnvironmentName = builder.Environment.EnvironmentName;` to the call. In a real production environment, override the key with a plain value. Do not call `ExpandEverywhere()` without being asked, and never write a fixed name such as `"Development"` into `o.EnvironmentName`.
 
 ### cycle
 
@@ -176,6 +176,10 @@ The code has `o.MustBeLast = true`, and a source was added after the expressions
 ## In the registration
 
 These errors come from the call that adds the functions. That call then changes nothing.
+
+### environment-not-certain
+
+All names of the environment that the call found are local, but the host can have another one: its sources were removed or changed, it has no defaults, or the builder has a base path from `SetBasePath`. **Fix:** add `o.EnvironmentName = builder.Environment.EnvironmentName;` to the call. With `Host.CreateDefaultBuilder` it is `context.HostingEnvironment.EnvironmentName`. Without a host, write `o.EnvironmentName = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production";`. Never write a fixed `"Development"` there: then the functions run in production too.
 
 ### name-conflict
 

@@ -13,7 +13,7 @@ public sealed partial class OwnSettingsTests
     private static readonly string[] VariablesOfOtherTools =
     [
         "PATH", "HOME", "LC_ALL", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "VAULT_ADDR", "VAULT_TOKEN",
-        "AWS_ACCESS_KEY_ID", "AWS_WEB_IDENTITY_TOKEN_FILE", "AWS_PROFILE", "DOTNET_", "DOTNET_ENVIRONMENT", "ASPNETCORE_ENVIRONMENT",
+        "AWS_ACCESS_KEY_ID", "AWS_WEB_IDENTITY_TOKEN_FILE", "AWS_PROFILE", "DOTNET_", "ASPNETCORE_", "DOTNET_ENVIRONMENT", "ASPNETCORE_ENVIRONMENT",
     ];
 
     private static readonly string[] ReadersOfVariables =

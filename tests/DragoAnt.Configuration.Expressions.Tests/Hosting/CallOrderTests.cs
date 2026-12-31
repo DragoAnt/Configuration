@@ -82,6 +82,29 @@ public sealed class CallOrderTests : IDisposable
         SourceOf(builder.Configuration).Settings.EnvironmentName.Should().Be("Staging");
     }
 
+    [Fact]
+    public void A_call_with_the_mode_Reject_stays_strict_after_the_call_on_the_host()
+    {
+        var builder = CreateBuilder("Development");
+        builder.Configuration.AddExpressions(ExpressionMode.Reject, AddStand);
+
+        builder.AddConfigurationExpressions(_ => { }).AddConfigurationExpressions(_ => { });
+
+        builder.Configuration.Invoking(it => it["Db"]).Should().Throw<ExpressionException>()
+            .Which.Message.Should().Contain("the mode is Reject");
+    }
+
+    [Fact]
+    public void A_call_with_the_mode_Expand_is_not_enough_on_a_host_that_is_not_local()
+    {
+        var builder = CreateBuilder("Production");
+        builder.Configuration.AddExpressions(ExpressionMode.Expand, AddStand);
+
+        builder.AddConfigurationExpressions(_ => { });
+
+        builder.Configuration.Invoking(it => it["Db"]).Should().Throw<ExpressionException>().Which.Code.Should().Be("not-local");
+    }
+
     [Theory]
     [InlineData(null, "host")]
     [InlineData("contoso", "contoso")]

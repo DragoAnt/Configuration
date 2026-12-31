@@ -76,7 +76,7 @@ Here your callback runs in `Build`, not in the call. So a mistake in it, for exa
 
 `AddExpressions` on the configuration builder does the first three too.
 
-**Both calls in one application** work together, in any order. There is one check, and when the two find different environments, the stricter one counts: an expression is replaced only when both are local.
+**Both calls in one application** work together, in any order. There is one check, and when the two find different environments, the stricter one counts: an expression is replaced only when both are local. An earlier `AddExpressions(ExpressionMode.Reject, ...)` stays strict too.
 
 ## The check at the start
 

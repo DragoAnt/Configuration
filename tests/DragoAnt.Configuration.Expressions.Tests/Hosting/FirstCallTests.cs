@@ -62,7 +62,7 @@ public sealed class FirstCallTests : IDisposable
     [InlineData("prefix")]
     [InlineData("chain")]
     [InlineData("chain of a host")]
-    public void The_key_of_the_configuration_wins_over_the_variables(string kind)
+    public void A_key_that_is_not_local_counts_although_the_variables_are_local(string kind)
     {
         foreach (var builder in Builders())
         {
@@ -100,47 +100,67 @@ public sealed class FirstCallTests : IDisposable
         }
     }
 
-    [Fact]
-    public void An_empty_host_reads_no_variable_and_so_does_the_call()
+    [Theory]
+    [InlineData("memory")]
+    [InlineData("prefix")]
+    public void A_key_that_is_local_does_not_hide_a_variable_that_is_not(string kind)
     {
-        _variables.Set("Development", "Development");
-        var builder = Host.CreateEmptyApplicationBuilder(null);
+        _variables.Set("Development", "Staging");
+        foreach (var builder in Builders())
+        {
+            _ = kind == "memory"
+                ? builder.AddInMemoryCollection([new("environment", "Development")])
+                : builder.AddEnvironmentVariables("DOTNET_");
 
-        Add(builder.Configuration);
-
-        SourceOf(builder.Configuration).Settings.EnvironmentName.Should().Be(builder.Environment.EnvironmentName).And.Be("Production");
+            CallResult.Of(builder).Should().Be("not-local: Staging");
+        }
     }
 
     [Fact]
-    public void An_older_host_without_defaults_reads_no_variable_and_so_does_the_call()
+    public void A_key_that_is_local_is_enough_without_a_variable()
     {
-        _variables.Set("Development", "Development");
-        string? expected = null;
-        string? actual = null;
-
-        using var host = new HostBuilder()
-            .ConfigureAppConfiguration((context, configuration) =>
-            {
-                Add(configuration);
-                (expected, actual) = (context.HostingEnvironment.EnvironmentName, SourceOf(configuration).Settings.EnvironmentName);
-            })
-            .Build();
-
-        actual.Should().Be(expected).And.Be("Production");
+        foreach (var builder in Builders())
+            CallResult.Of(builder.AddInMemoryCollection([new("environment", "Development")])).Should().Be(CallResult.Replaced);
     }
 
-    [Fact]
-    public void The_variables_count_when_an_application_has_removed_the_sources_of_its_host()
+    [Theory]
+    [InlineData("Production", "Dev", "not-local: Production")]
+    [InlineData("Development", "Test", CallResult.Replaced)]
+    public void A_section_of_a_file_does_not_choose_the_environment(string variable, string section, string expected)
     {
-        _variables.Set("Development", null);
-        var builder = Host.CreateApplicationBuilder([]);
-        builder.Configuration.Sources.Clear();
-        builder.Configuration.AddEnvironmentVariables();
+        using var temp = new TempFolder();
+        var file = Path.Combine(temp.Path, "contoso.json");
+        File.WriteAllText(file, """{"Dev":{"environment":"Development"},"Test":{"environment":"Test"}}""");
+        _variables.Set(variable, null);
+        foreach (var builder in Builders())
+        {
+            builder.AddConfiguration(new ConfigurationBuilder().AddJsonFile(file).Build().GetSection(section));
 
-        Add(builder.Configuration);
+            CallResult.Of(builder).Should().Be(expected);
+        }
+    }
 
-        SourceOf(builder.Configuration).Settings.EnvironmentName.Should().Be(builder.Environment.EnvironmentName).And.Be("Development");
-        PathOf(builder.Configuration).Should().Be(Path.TrimEndingDirectorySeparator(builder.Environment.ContentRootPath));
+    [Theory]
+    [InlineData("Development", null, CallResult.NotCertain)]
+    [InlineData("Development", "Staging", "not-local: Staging")]
+    [InlineData(null, null, "not-local: Production")]
+    public void With_a_base_path_the_builder_can_belong_to_a_host(string? dotnet, string? aspNetCore, string expected)
+    {
+        _variables.Set(dotnet, aspNetCore);
+        foreach (var builder in Builders())
+            CallResult.Of(builder.SetBasePath(AppContext.BaseDirectory)).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("Development", "Production", "not-local: Production")]
+    [InlineData("Development", "Development", CallResult.Replaced)]
+    [InlineData(null, "Development", "not-local: Production")]
+    public void Variables_with_an_unknown_prefix_only_make_it_stricter(string? variable, string value, string expected)
+    {
+        _variables.Set(variable, null);
+        IConfigurationBuilder builder = new ConfigurationManager();
+
+        CallResult.Of(builder.Add(new OldVariables(value))).Should().Be(expected);
     }
 
     [Fact]

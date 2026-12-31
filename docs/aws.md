@@ -137,8 +137,8 @@ The variable `AWS_ENDPOINT_URL` of the AWS SDK works too.
 
 | You see | Do |
 | --- | --- |
-| no login was found | run `aws login` or `aws sso login`, and check the name in `Profile`; the id is [`store-unavailable`](errors.md#store-unavailable) |
-| the call of AWS failed with `AmazonClientException` | the login is expired, or there is no region: run `aws login` or `aws sso login`, and set `Region`. For a profile with a role, log in to its source profile |
+| no login was found | run the command in the error, and check the name in `Profile`; the id is [`store-unavailable`](errors.md#store-unavailable). For a profile with a role, the command names its source profile |
+| the call of AWS failed with `AmazonClientException` | the login is expired, or there is no region: run the command in the error, and set `Region` |
 | failed with `ExpiredTokenException` | log in again with `aws login` or `aws sso login` |
 | failed with `AccessDeniedException` | use an account that may read the value |
 | failed with `DecryptionFailure` | ask for the right to use the key of the secret |

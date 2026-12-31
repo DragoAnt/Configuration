@@ -52,6 +52,7 @@ The constant has the name of the function, for example to add a [fallback in cod
 | Option | Default | What it does | Page |
 | --- | --- | --- | --- |
 | `o.LocalEnvironments` | `Development` | the environments where expressions are replaced | [Add a local environment](environments.md#add-a-local-environment) |
+| `o.EnvironmentName` | `null` | the environment, when the call cannot find the one of the host | [Say the environment yourself](environments.md#say-the-environment-yourself) |
 | `o.ContentRoot` | `null` | the folder for git, for relative paths and for commands; the call finds it, unless you pass an `ExpressionMode` | [Content root](environments.md#content-root) |
 | `o.FunctionTimeout` | `30 seconds` | the time that a function has, and that a failure is kept | [Timeout](functions.md#timeout) |
 | `o.LoggerFactory` | `null` | where the log goes; with `null` nothing is written, but with `AddConfigurationExpressions` it goes to the log of the host | [Set the log yourself](logging.md#set-the-log-yourself) |

@@ -66,7 +66,7 @@ With `Host.CreateDefaultBuilder(args)`, call `AddExpressions` at the end of the 
 
 | What | With this call |
 | --- | --- |
-| the environment | [found](environments.md#which-environment-counts): the one of the host, or without a host the one in `DOTNET_ENVIRONMENT` |
+| the environment | [found](environments.md#which-environment-counts): the one of the host, or without a host the one in `DOTNET_ENVIRONMENT`. When your program changes the sources or the environment of the host, [say it yourself](environments.md#say-the-environment-yourself) |
 | the content root | [found](environments.md#content-root): the one of the host, or without a host the base path of the builder or the current folder |
 | a check of all values at the start | **not done**: call `VerifyExpressions()` after `Build()` |
 | a log | **not written**: set [`o.LoggerFactory`](logging.md) |

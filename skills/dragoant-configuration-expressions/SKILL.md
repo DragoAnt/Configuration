@@ -99,7 +99,7 @@ var configuration = new ConfigurationBuilder()
 configuration.VerifyExpressions();
 ```
 
-The environment comes from the host. Without a host it comes from `DOTNET_ENVIRONMENT` or `ASPNETCORE_ENVIRONMENT`, and without them it is `Production`.
+The environment comes from the host. Without a host it comes from `DOTNET_ENVIRONMENT` and `ASPNETCORE_ENVIRONMENT`, and without them it is `Production`. When the code calls `Sources.Clear()`, changes `builder.Environment` or makes an empty host, add `o.EnvironmentName = builder.Environment.EnvironmentName;` to the call. With `SetBasePath` and no host, add `o.EnvironmentName = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production";`.
 
 ## The local environment: secrets.json
 

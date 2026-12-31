@@ -10,6 +10,15 @@ internal static partial class Errors
         "add the source before the call that adds the expressions, "
         + "or call AddExpressions(_ => { }) on the configuration builder after the source";
 
+    private const string TellEnvironment = "o.EnvironmentName = builder.Environment.EnvironmentName;";
+
+    public static ExpressionException EnvironmentNotCertain(string found) => InCall(
+        $"AddExpressions found the environment '{found}', but a host can have another one: its sources were removed or changed, "
+        + "or it has no defaults, or the builder only has a base path.",
+        $"add the line {TellEnvironment} to the call. "
+        + """Without a host, write o.EnvironmentName = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production"; there.""",
+        "environment-not-certain");
+
     public static ExpressionException NameConflicts(
         IReadOnlyList<string> functions,
         IReadOnlyList<string> fallbacks,
