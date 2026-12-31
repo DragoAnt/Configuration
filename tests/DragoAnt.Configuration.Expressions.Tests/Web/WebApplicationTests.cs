@@ -26,6 +26,20 @@ public sealed class WebApplicationTests : ApplicationBuilderTests
         builder.WebHost.GetSetting(WebHostDefaults.ServerUrlsKey).Should().Be("http://localhost:5005");
     }
 
+    [Fact]
+    public async Task A_web_application_is_built_in_one_chain()
+    {
+        await using WebApplication application = WebApplication.CreateBuilder(Arguments).AddConfigurationExpressions(_ => { }).Build();
+        var builder = WebApplication.CreateBuilder(Arguments);
+
+        WebApplicationBuilder called = ExpressionHostExtensions.AddConfigurationExpressions(builder, _ => { });
+        IHostBuilder older = builder.Host.AddConfigurationExpressions(_ => { });
+
+        application.Should().NotBeNull();
+        called.Should().BeSameAs(builder);
+        older.Should().BeSameAs(builder.Host);
+    }
+
     protected override void CreateBuilder(string environment, string contentRoot)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions

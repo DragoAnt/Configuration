@@ -13,7 +13,7 @@ In code, do not parse the text:
 - `ExpressionException.Code` is the heading here, such as `no-value`. With several mistakes it is the one of the first.
 - `ExpressionException.Mistakes` has `Code`, `Key`, `Source` and `Message` of each mistake, and `Keys` has the keys.
 - The entry of the log has the properties `Count`, `Code1`, `Key1`, `Source1`, `Docs1`, then `Code2` and so on.
-- `bad-name`, `bad-timeout`, `section-name` and `preset-key` can be an `ArgumentException`, with the same id in `error.Data["Code"]`.
+- `bad-name`, `bad-timeout`, `section-name` and `preset-key` can be an `ArgumentException`, with the same id in `error.Data["Code"]`. `ExpressionException` has its id there too.
 
 An error never shows a result, a quoted argument, a fallback, or the message of an exception from a function: it shows `***` or only the type. For a text that is wrong or unknown it shows only the position, counted from 0, because that text can be a part of a password. Open the file at the key to see it.
 
@@ -40,7 +40,7 @@ The function ran and there is nothing: a missing variable, file or entry, or no 
 
 ### key-not-set
 
-`config` or `var` reads a key that no source has, often because of a typo. It is never a secret that is missing in a store. **Fix:** correct the name, or add the key that the error names: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`. A name in quotes or from another expression is not shown. `??` replaces it.
+`config` or `var` reads a key that no source has, often because of a typo. It is never a secret that is missing in a store. **Fix:** when the error says `Did you mean`, take that name for `var`. Else correct the name, or add the key that the error names: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`. A name in quotes or from another expression is not shown. `??` replaces it.
 
 ### unused-variable
 

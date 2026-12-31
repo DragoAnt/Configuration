@@ -16,6 +16,18 @@ internal sealed class SourceValues(
 
     public bool RemembersReads => false;
 
+    public IEnumerable<string> VariableNames
+    {
+        get
+        {
+            var vars = options.Section.Vars;
+            var names = Providers.SelectMany(provider => SourceKeys.LeavesIn(provider, vars));
+            return preset is null
+                ? names
+                : names.Concat(ProvidersBefore.SelectMany(provider => SourceKeys.LeavesIn(provider, Presets.KeyOf(preset.Name, vars))));
+        }
+    }
+
     private PresetSection Presets => options.Section.Presets;
 
     // After a second call of AddExpressions the chain can have two of our providers: a result must not be read as raw text.

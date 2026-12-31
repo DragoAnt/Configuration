@@ -83,7 +83,7 @@ public static void ExpressionConfigurationExtensions.VerifyExpressions(this ICon
 public static IReadOnlyList<ExpressionMistake> ExpressionConfigurationExtensions.FindExpressionMistakes(this IConfigurationRoot configuration, string? section = null)
 
 static class ExpressionHostExtensions in Microsoft.Extensions.Hosting
-public static IHostApplicationBuilder ExpressionHostExtensions.AddConfigurationExpressions(this IHostApplicationBuilder builder, Action<ExpressionOptions> configure)
+public static TBuilder ExpressionHostExtensions.AddConfigurationExpressions<TBuilder>(this TBuilder builder, Action<ExpressionOptions> configure) where TBuilder : IHostApplicationBuilder
 public static IHostBuilder ExpressionHostExtensions.AddConfigurationExpressions(this IHostBuilder builder, Action<ExpressionOptions> configure)
 
 sealed class DockerExtension : ExpressionExtension<ExpressionContext> in DragoAnt.Configuration.Expressions

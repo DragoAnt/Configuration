@@ -19,8 +19,8 @@ dotnet test --solution Configuration.slnx
 `tests/DragoAnt.Configuration.Expressions.Package.Tests` is not in the solution, because it installs the packed packages. CI runs it with the packages of each build. To run it here, use a new version each time, because NuGet keeps the old one in its cache:
 
 ```sh
-dotnet pack Configuration.slnx -c Release -p:Version=1.0.0-local.1 -o packages
-dotnet test --project tests/DragoAnt.Configuration.Expressions.Package.Tests -p:Version=1.0.0-local.1 -p:RestoreAdditionalProjectSources=../../packages
+dotnet pack Configuration.slnx -c Release -p:Version=1.0.0-try.1 -o packages
+dotnet test --project tests/DragoAnt.Configuration.Expressions.Package.Tests -p:Version=1.0.0-try.1 -p:RestoreAdditionalProjectSources=../../packages
 ```
 
 The tests use [xUnit v3](https://xunit.net/docs/getting-started/v3/cmdline) on the [Microsoft Testing Platform](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-intro) and [AwesomeAssertions](https://github.com/AwesomeAssertions/AwesomeAssertions). The build uses [DragoAnt.Build.Sdk](https://github.com/DragoAnt/Build.Sdk).

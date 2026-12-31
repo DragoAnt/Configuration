@@ -10,6 +10,12 @@ internal static class SourceKeys
     public static IEnumerable<string> Of(IConfigurationProvider provider) =>
         Walk(ChildrenOf(provider, null), key => ChildrenOf(provider, key));
 
+    /// <summary>The keys of the section that have no keys below them, without the path of the section.</summary>
+    public static IEnumerable<string> LeavesIn(IConfigurationProvider provider, string section) =>
+        Walk(ChildrenOf(provider, section), key => ChildrenOf(provider, key))
+            .Where(key => PresetSection.Children(provider, key).Count == 0)
+            .Select(key => key[(section.Length + 1)..]);
+
     /// <summary>Says if a key is the section itself or below it.</summary>
     public static bool IsIn(string section, string key) =>
         key.StartsWith(section, StringComparison.OrdinalIgnoreCase)

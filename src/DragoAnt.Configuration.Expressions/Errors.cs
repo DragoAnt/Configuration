@@ -14,6 +14,7 @@ internal readonly record struct ErrorPlace(string Key, string Source, string Exp
 internal static partial class Errors
 {
     public const string FormatCode = "format-failed";
+    public const string CodeInData = "Code";
 
     private const string CommandNotFoundCode = "command-not-found";
     private const string KeyNotSetCode = "key-not-set";
@@ -250,9 +251,9 @@ internal static partial class Errors
         $"write {expected}; quote an argument that has a comma, like 'a, b'.",
         "argument-count");
 
-    public static ExpressionException NoValue(ErrorPlace place) => InExpression(
+    public static ExpressionException NoValue(ErrorPlace place, string? nearVariable) => InExpression(
         place,
-        "has no value.",
+        $"has no value.{(nearVariable is null ? "" : $" A variable that the function reads is not set.{DidYouMean(nearVariable)}")}",
         "set the value where the function reads it, or add a fallback with ??.",
         "no-value");
 
@@ -275,9 +276,10 @@ internal static partial class Errors
         $"set TicketStyles or TicketProjects of the git extension to the names of your branches, set {branchKey}, or add a fallback with ??.",
         "no-value");
 
-    public static ExpressionException KeyNotSet(ErrorPlace place, string key, string? description) => InExpression(
+    public static ExpressionException KeyNotSet(ErrorPlace place, string key, string? description, string? near) => InExpression(
         place,
-        $"has no value: the key {key} is not set.{(description is null ? "" : $" It is: {description.TrimEnd().TrimEnd('.')}.")}",
+        $"has no value: the key {key} is not set.{(description is null ? "" : $" It is: {description.TrimEnd().TrimEnd('.')}.")}"
+        + DidYouMean(near),
         $"add {key} to a configuration source, or add a fallback with ??.",
         KeyNotSetCode);
 

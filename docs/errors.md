@@ -47,7 +47,7 @@ These ids say what a program can do when a secret does not come:
 | [`store-unavailable`](#store-unavailable) | this machine cannot use the store: no tool, no keyring or no login | ask for the login, or skip a live test |
 | [`function-stopped`](#function-stopped) | the store is there, but it is locked or refused | show the text after `Fix:` |
 
-A few mistakes in the arguments of a call are an `ArgumentException` of .NET: [Bad name](#bad-name), [Bad timeout](#bad-timeout), [Section name](#section-name) and [Preset key](#preset-key). They have the id in `error.Data["Code"]`.
+A few mistakes in the arguments of a call are an `ArgumentException` of .NET: [Bad name](#bad-name), [Bad timeout](#bad-timeout), [Section name](#section-name) and [Preset key](#preset-key). They have the id in `error.Data["Code"]`, and `ExpressionException` has it there too, so a program can read it in one place.
 
 **What an error hides.** A quoted argument and a fallback are shown as `***`. For a wrong text or an unknown name you see only the position, because the text can be a part of a real password. The position counts from 0. A result and the message of another exception are never shown.
 
@@ -467,13 +467,15 @@ For `~{preset}` the error names the key that chooses the [preset](presets.md), b
 
 For `~{keyring-user(my-db)}` the error has the command that stores the entry, with `NAME` for the name of the entry. The expression in the error shows this name as you wrote it, but never a quoted or computed one.
 
+When your function reads a variable with [`ctx.ReadVariable`](functions.md#context) that is not set, and a similar one exists, the error adds `Did you mean Domain?`.
+
 A key that `config` or `var` does not find is another error, [Key not set](#key-not-set).
 
 ## Key not set
 
-`Main: ~{var(Domain)} has no value: the key ConfigurationExpressions:Vars:Domain is not set.`
+`Main: ~{var(Domian)} has no value: the key ConfigurationExpressions:Vars:Domian is not set. Did you mean Domain?`
 
-`config` or `var` reads a key that no source has. Often the name has a typo. So this error has its own id, and nobody takes it for a secret that is missing in a store.
+`config` or `var` reads a key that no source has. Often the name has a typo. So this error has its own id, and nobody takes it for a secret that is missing in a store. For `var` the error names a similar variable that is set or declared, when there is one.
 
 **Fix:** correct the name, or add the key to a configuration source: `~{var(Domain)}` needs `ConfigurationExpressions:Vars:Domain`. With another [section name](variables.md#the-section-of-the-package) the error shows that one. When the code [declares the variable](variables.md#declare-a-variable), the error also shows its description.
 

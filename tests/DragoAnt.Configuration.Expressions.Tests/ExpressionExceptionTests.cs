@@ -27,6 +27,15 @@ public sealed class ExpressionExceptionTests
     }
 
     [Fact]
+    public void The_data_has_the_code_and_nothing_else()
+    {
+        var error = Fail(Build(("A", "~{none}"), ("B", "~{x")));
+
+        error.Data.Keys.Should().BeEquivalentTo(new[] { "Code" });
+        error.Data["Code"].Should().Be("no-value").And.Be(error.Code);
+    }
+
+    [Fact]
     public void A_mistake_in_the_code_has_no_key()
     {
         var add = () => new ExpressionOptions().AddFunc("config", _ => "");

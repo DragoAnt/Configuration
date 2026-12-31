@@ -1,3 +1,6 @@
+using Amazon.Runtime;
+using Amazon.Runtime.CredentialManagement;
+
 namespace DragoAnt.Configuration.Expressions.Tests;
 
 /// <summary>A program asks for a login that is missing, but not for one that is there and refused.</summary>
@@ -51,6 +54,21 @@ public sealed class AwsMissingLoginTests
             x.HasSsoToken = _ => true;
         }).Should().Contain("the call of AWS failed with AmazonClientException.").And
             .Contain($"Fix: run 'aws sso login --profile {profile}'").And.EndWith("#function-stopped");
+    }
+
+    [Theory]
+    [InlineData(typeof(TypeLoadException))]
+    [InlineData(typeof(MissingMethodException))]
+    [InlineData(typeof(IOException))]
+    public void A_check_of_the_login_that_fails_does_not_say_that_the_login_is_missing(Type type)
+    {
+        using var aws = Text();
+        Func<CredentialProfileOptions, bool> failing = _ => throw (Exception)Activator.CreateInstance(type)!;
+
+        new AwsLogin(new() { Profile = "contoso-sso", HasSsoToken = failing }).IsMissing(new AmazonClientException("expired"))
+            .Should().BeFalse();
+        AwsReader.Fail("aws-secret(contoso)", x => (x.ServiceUrl, x.Profile, x.HasSsoToken) = (aws.Url, "contoso-sso", failing)).Should()
+            .EndWith("#function-stopped");
     }
 
     [Theory]

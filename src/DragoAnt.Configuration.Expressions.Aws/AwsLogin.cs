@@ -22,7 +22,7 @@ internal sealed class AwsLogin(AwsExtension settings)
         if (!CanBeMissing(error))
             return false;
         if (FindSsoProfile() is { } profile)
-            return !settings.HasSsoToken(profile.Options);
+            return LacksSsoToken(profile);
 
         var config = new AmazonSecretsManagerConfig();
         if (!string.IsNullOrEmpty(settings.Profile))
@@ -35,6 +35,19 @@ internal sealed class AwsLogin(AwsExtension settings)
         catch (Exception again)
         {
             return CanBeMissing(again);
+        }
+    }
+
+    // The check uses an internal type that a newer SDK can move: without an answer the login is not called missing.
+    private bool LacksSsoToken(CredentialProfile profile)
+    {
+        try
+        {
+            return !settings.HasSsoToken(profile.Options);
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 

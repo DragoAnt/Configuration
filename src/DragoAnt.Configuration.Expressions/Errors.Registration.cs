@@ -196,12 +196,12 @@ internal static partial class Errors
         string? source = null,
         bool isMistake = false) => new(new Mistake(code, null, source, Text(problem, fix, code))) { IsMistake = isMistake };
 
-    // These exceptions belong to .NET, so the code is in their data.
+    // These exceptions belong to .NET, so the code is only in their data.
     private static T WithCode<T>(string code, Func<string, T> create)
         where T : Exception
     {
         var error = create(code);
-        error.Data["Code"] = code;
+        error.Data[CodeInData] = code;
         return error;
     }
 

@@ -21,11 +21,24 @@ It works with three builders:
 
 | Builder | Where to call it |
 | --- | --- |
-| `Host.CreateApplicationBuilder(args)` | its own statement, as above |
-| `WebApplication.CreateBuilder(args)` | its own statement, as in the [Quickstart](quickstart.md#4-add-the-expressions-to-the-application) |
+| `Host.CreateApplicationBuilder(args)` | its own statement, as above, or [in one chain](#in-one-chain) |
+| `WebApplication.CreateBuilder(args)` | its own statement, as in the [Quickstart](quickstart.md#4-add-the-expressions-to-the-application), or [in one chain](#in-one-chain) |
 | `Host.CreateDefaultBuilder(args)` | in the chain, after `ConfigureAppConfiguration`, as [below](#hostcreatedefaultbuilder) |
 
-The call returns the interface `IHostApplicationBuilder` or `IHostBuilder`. So with the first two builders it cannot stand in the same line as `CreateBuilder`.
+## In one chain
+
+The call returns the builder with its own type. So when you add no other source and no service, `Build` can follow at once:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+
+var app = WebApplication.CreateBuilder(["--environment=Development", "--Database=retail-~{stand}"])
+    .AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"))
+    .Build();
+
+Console.WriteLine(app.Configuration["Database"]);
+// retail-abc-50
+```
 
 ## Host.CreateDefaultBuilder
 
