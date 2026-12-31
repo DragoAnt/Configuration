@@ -30,6 +30,8 @@ Linux needs the command `secret-tool` and a running keyring:
 | Fedora | `sudo dnf install libsecret` |
 | Alpine | `apk add libsecret` |
 
+A session without a language, such as `LC_ALL=C`, works too: a name and a login can have any letter.
+
 ## Log in
 
 The keyring is normally open when you are logged in to the desktop. When it is locked, you get an error:

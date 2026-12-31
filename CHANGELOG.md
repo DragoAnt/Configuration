@@ -27,6 +27,13 @@ New and fixed:
 - `ExpressionException` has its id also in `Data["Code"]`, like the exceptions of .NET that the package throws.
 - The error `name-conflict` first says how to give your function another name, and then how to use a schema.
 - `aws-secret` and `aws-param` work with `aws login` of the AWS CLI 2.32 and newer, which needs no IAM Identity Center. Without a session the error is `store-unavailable`, and its fix names `aws login` and `aws sso login`. The Aws package has the new dependency `AWSSDK.Signin`, which brings `BouncyCastle.Cryptography` to an application on .NET Framework.
+- `TicketFromCommit` reads the commit of your project also when the application starts in a git hook. Before, the variable `GIT_DIR` of the hook could give the ticket of another repository. The git settings `log.showSignature` and `i18n.logOutputEncoding` do not change the result any more.
+- `TicketFromCommit` is an error when git refuses to read the repository, for example because it belongs to another user. Before, there was no value, so `??` hid it.
+- `GitExtension` follows a symbolic link or a junction in the path of the project, as git does. Before, a link to a folder of a repository gave no value, or the branch of the repository around the link. .NET Framework does not follow links.
+- `~{user}` has no value for a user id without a name, as in a container that runs with any id. Before, it was an empty text, so `retail-~{user}` was the same for everybody. Use `~{user ?? app}` there.
+- On Linux, `keyring-user` gives a login with letters such as `ë` also in a session without a language. Before, it gave `*` in place of each one.
+- A command in a content root with a path longer than 258 characters has its own error text on Windows.
+- `check-secrets.cs` finds `CONNECTION STRING` in a comment also on a computer with the Turkish language.
 - New [samples](https://dragoant.github.io/Configuration/samples/): a web application, a console application, tests and a container. `Console` and `Web` can be copied alone.
 - CI installs the packed engine into the samples, and all three packed packages into a test project for each framework. A release runs this test project before the push.
 

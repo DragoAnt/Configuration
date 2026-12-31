@@ -7,6 +7,8 @@ namespace DragoAnt.Configuration.Expressions;
 /// <example><code>o.AddExtension&lt;EnvironmentExtension&gt;();</code></example>
 public sealed class EnvironmentExtension : ExpressionExtension<ExpressionContext>
 {
+    internal Func<string> ReadUser { get; set; } = () => Environment.UserName;
+
     /// <inheritdoc/>
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;
 
@@ -14,7 +16,8 @@ public sealed class EnvironmentExtension : ExpressionExtension<ExpressionContext
     protected internal override void AddBuiltIns() =>
         AddFunc(Names.Env, (_, name) => Environment.GetEnvironmentVariable(name))
             .AddFunc(Names.File, LocalFile.Read)
-            .AddFunc(Names.User, _ => Environment.UserName)
+            // Empty for a user id without a name, as in a container with any id: "retail-~{user}" would be the same for everybody.
+            .AddFunc(Names.User, _ => ReadUser() is { Length: > 0 } user ? user : null)
             .AddFunc(Names.Machine, _ => Environment.MachineName.ToLowerInvariant());
 
     /// <summary>The names of the functions of this extension, for a fallback or a test.</summary>
@@ -42,7 +45,7 @@ public sealed class EnvironmentExtension : ExpressionExtension<ExpressionContext
 
         /// <summary>Gives the name of the user that runs the application: <c>~{user}</c>.</summary>
         /// <remarks>
-        /// The name can have a space: <see href="https://dragoant.github.io/Configuration/environment/#user"/>,
+        /// The name can have a space. A user id without a name, as in some containers, has no value: <see href="https://dragoant.github.io/Configuration/environment/#user"/>,
         /// special characters: <see href="https://dragoant.github.io/Configuration/formats/#the-formats"/>
         /// </remarks>
         /// <example><code>"Main": "Server=db;User ID=~{user | conn}"</code></example>

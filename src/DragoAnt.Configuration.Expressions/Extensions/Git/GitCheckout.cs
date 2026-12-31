@@ -6,6 +6,13 @@ namespace DragoAnt.Configuration.Expressions;
 /// <summary>The branch, the last commit and the worktree of one extension instance, each read once.</summary>
 internal sealed class GitCheckout
 {
+    // Git sets them for its hooks, and then the command would read the repository of the hook.
+    private static readonly (string, string?)[] WithoutHook =
+    [
+        ("GIT_DIR", null), ("GIT_COMMON_DIR", null), ("GIT_WORK_TREE", null), ("GIT_INDEX_FILE", null), ("GIT_OBJECT_DIRECTORY", null),
+        ("GIT_ALTERNATE_OBJECT_DIRECTORIES", null),
+    ];
+
     private readonly ReadOnce _branch = new();
     private readonly ReadOnce _worktree = new();
     private readonly ReadOnce _subject = new();
@@ -40,12 +47,20 @@ internal sealed class GitCheckout
 
     public string? Worktree(ExpressionContext context) => _worktree.Get(() => Read(context, GitHeadReader.ReadWorktree));
 
-    private string? Subject(ExpressionContext context) => _subject.Get(() =>
+    private string? Subject(ExpressionContext context) => _subject.Get(() => Read(context, root =>
     {
-        // Without it the command would run in the folder of git itself.
-        context.RequireExistingContentRoot();
-        return context.RunCommand("git", "log", "-1", "--format=%s");
-    });
+        // The settings of the user can put a check of the signature before the text, and write it in another encoding.
+        if (RunGit(context, "-c", "log.showSignature=false", "log", "-1", "--format=%s", "--encoding=UTF-8") is { } subject)
+            return subject;
+
+        // 1 says that there is no commit yet; for a repository of another user it is 128, as for every other failure.
+        return !GitHeadReader.HasRepository(root)
+            || CommandRunner.RunWithExitCode(context, "git", ["rev-parse", "--verify", "--quiet", "HEAD"], WithoutHook).ExitCode == 1
+                ? null
+                : throw context.Fail(
+                    "git cannot read the last commit.",
+                    "run 'git log -1' in the folder of the project: it prints the reason, for example that the folder belongs to another user.");
+    }));
 
     private static string? Read(ExpressionContext context, Func<string, string?> read)
     {
@@ -70,15 +85,18 @@ internal sealed class GitCheckout
     private static string? AskGit(ExpressionContext context, string gitFolder)
     {
         var repository = $"--git-dir={gitFolder}";
-        if (context.RunCommand("git", repository, "symbolic-ref", "HEAD") is { } reference)
+        if (RunGit(context, repository, "symbolic-ref", "HEAD") is { } reference)
             return reference;
-        if (context.RunCommand("git", repository, "rev-parse", "--verify", "--quiet", "HEAD") is not null)
+        if (RunGit(context, repository, "rev-parse", "--verify", "--quiet", "HEAD") is not null)
             return null;
 
         throw context.Fail(
             "git cannot read the repository, which uses the reftable format.",
             "install git 2.45 or later, and run 'git status' in the folder of the project.");
     }
+
+    private static string? RunGit(ExpressionContext context, params string[] arguments) =>
+        CommandRunner.Run(context, "git", arguments, WithoutHook);
 
     private sealed class ReadOnce
     {

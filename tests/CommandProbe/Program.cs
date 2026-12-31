@@ -35,6 +35,10 @@ switch (args)
         Console.WriteLine(Environment.CurrentDirectory);
         return 0;
 
+    case ["user"]:
+        Console.WriteLine($"[{Environment.UserName}]");
+        return 0;
+
     case ["sleep", var processIdFile]:
         return Sleep(processIdFile);
 

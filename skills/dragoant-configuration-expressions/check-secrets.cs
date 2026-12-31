@@ -188,6 +188,9 @@ internal static class Value
     /// <summary>Stands for the result of an expression; no usual text has it.</summary>
     private const char Mark = '\uE000';
 
+    // In Turkish, "i" and "I" are not the same letter.
+    private const RegexOptions IgnoreCase = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+
     private static readonly string[] Stores = ["1pass", "keyring", "vault", "aws-secret", "aws-param", "azure-secret"];
 
     public static string KindOf(string key, string text)
@@ -213,7 +216,7 @@ internal static class Value
         if (TemplateReader.Read(comment) is not { } parts || !CallsIn(parts).All(IsSafe))
             return false;
 
-        var text = Regex.Replace(Render(parts, withFallbacks: true), "[\"']|(?<=connection) (?=string)", "", RegexOptions.IgnoreCase).Trim();
+        var text = Regex.Replace(Render(parts, withFallbacks: true), "[\"']|(?<=connection) (?=string)", "", IgnoreCase).Trim();
         return IsHarmless(text, isSecret: false)
             && !Regex.Matches(text, @"\b(?<name>\w+)(?=(?<is>\s*[:=]|\s+(is|was)\b)?\s*(?<value>\S*)\s*(?<end>$)?)").Any(each =>
                 Names.SaySecret(each.Groups["name"].Value)
@@ -337,7 +340,7 @@ internal static class Value
     private static bool IsRandomWord(string word) =>
         Regex.Matches(word.TrimEnd("0123456789".ToCharArray()), "(?<=[0-9])(?=[A-Za-z])|(?<=[A-Za-z])(?=[0-9])").Count >= 3
         || Regex.IsMatch(word, "^([0-9]{16,}|[a-z]{24,}|[A-Z]{24,})$")
-        || (word.Length >= 16 && Regex.IsMatch(word, "[bcdfghjklmnpqrstvwxz]{5,}", RegexOptions.IgnoreCase));
+        || (word.Length >= 16 && Regex.IsMatch(word, "[bcdfghjklmnpqrstvwxz]{5,}", IgnoreCase));
 
     // A number at the end of a word is usual; other changes between letters, digits and capitals are not.
     private static int CountChanges(string word) =>

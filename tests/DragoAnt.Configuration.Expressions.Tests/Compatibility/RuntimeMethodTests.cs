@@ -10,6 +10,7 @@ public sealed class RuntimeMethodTests
         ProcessCompatibility.KillOfRuntime.Should().BeNull();
         HttpCompatibility.SendOfRuntime.Should().BeNull();
         UnixModeCompatibility.ReaderOfRuntime.Should().BeNull();
+        LinkCompatibility.ResolverOfRuntime.Should().BeNull();
     }
 #else
     [Fact]
@@ -18,6 +19,7 @@ public sealed class RuntimeMethodTests
         ProcessCompatibility.KillOfRuntime.Should().NotBeNull();
         HttpCompatibility.SendOfRuntime.Should().NotBeNull();
         UnixModeCompatibility.ReaderOfRuntime.Should().NotBeNull();
+        LinkCompatibility.ResolverOfRuntime.Should().NotBeNull();
     }
 
     [Fact]

@@ -70,6 +70,10 @@ internal sealed class KeyringContainer : IAsyncDisposable
     public Task<Reply> SecretTool(string[] arguments, CancellationToken cancellation) =>
         Run("""secret-tool "$@" """, arguments, cancellation);
 
+    /// <summary>Calls the tool as in a service or over ssh: the session has no language.</summary>
+    public Task<Reply> SecretToolWithoutLanguage(string[] arguments, string charset, CancellationToken cancellation) =>
+        Run("export LC_ALL=C CHARSET=\"$1\"\nshift\nsecret-tool \"$@\"", [charset, .. arguments], cancellation);
+
     /// <summary>Calls the tool for a German user as on a server: without the address of a D-Bus session.</summary>
     public Task<Reply> SecretToolWithoutSession(string[] arguments, string locale, CancellationToken cancellation) =>
         RunInGerman("""secret-tool "$@" """, arguments, locale, cancellation);

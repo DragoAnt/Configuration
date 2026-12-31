@@ -12,6 +12,7 @@ internal sealed class FakeCommand : IDisposable
 {
     private readonly ConcurrentQueue<string[]> _calls = new();
     private readonly ConcurrentQueue<string> _locales = new();
+    private readonly ConcurrentQueue<string> _charsets = new();
     private readonly CancellationTokenSource _end = new();
     private readonly Func<string[], Reply?> _answer;
     private readonly Task _listener;
@@ -45,6 +46,9 @@ internal sealed class FakeCommand : IDisposable
 
     /// <summary>The variable LC_ALL of each call, or an empty text.</summary>
     public IReadOnlyList<string> Locales => [.. _locales];
+
+    /// <summary>The variable CHARSET of each call, or an empty text.</summary>
+    public IReadOnlyList<string> Charsets => [.. _charsets];
 
     public void Dispose()
     {
@@ -91,8 +95,9 @@ internal sealed class FakeCommand : IDisposable
             return;
 
         var call = JsonSerializer.Deserialize<string[]>(line)!;
-        string[] arguments = [.. call.Skip(1)];
+        string[] arguments = [.. call.Skip(2)];
         _locales.Enqueue(call[0]);
+        _charsets.Enqueue(call[1]);
         _calls.Enqueue(arguments);
         if (GetReply(arguments) is not { } reply)
         {

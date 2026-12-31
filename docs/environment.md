@@ -67,6 +67,8 @@ Keep a file with a password out of git.
 
 `~{user}` is the name of the user who runs the application. A name can have a space, so write `User ID=~{user | conn}` in a connection string.
 
+A user id without a name, as in a container that runs with any id, has no value: `~{user ?? app}`.
+
 ## machine
 
 `~{machine}` is the name of the machine in lower case. With it each developer can have an own queue or topic: `"Queue": "orders-~{machine}"`.
