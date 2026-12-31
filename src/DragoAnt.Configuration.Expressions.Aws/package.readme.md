@@ -7,7 +7,7 @@ Write `~{aws-secret(name)}` or `~{aws-param(name)}` in a value of `appsettings.j
 ## Use it
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions.Aws --prerelease
+dotnet add package DragoAnt.Configuration.Expressions.Aws
 aws sso login --profile contoso-dev
 ```
 

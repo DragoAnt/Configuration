@@ -6,8 +6,6 @@ Write `~{...}` in a value of `appsettings.json`, `secrets.json` or `launchSettin
 [![NuGet](https://img.shields.io/nuget/v/DragoAnt.Configuration.Expressions.svg)](https://www.nuget.org/packages/DragoAnt.Configuration.Expressions)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-There is only a beta now, so the install command needs `--prerelease`.
-
 ## Give it to your AI agent
 
 The agent skill is in [skills/dragoant-configuration-expressions](https://github.com/DragoAnt/Configuration/tree/main/skills/dragoant-configuration-expressions). The NuGet package has the same folder below `skills`. Copy the folder to the place where your agent looks for skills. Then ask, for example:
@@ -22,7 +20,7 @@ The settings file holds only the reference to the password, so an agent that rea
 ## Use it
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions --prerelease
+dotnet add package DragoAnt.Configuration.Expressions
 ```
 
 `appsettings.Development.json`:

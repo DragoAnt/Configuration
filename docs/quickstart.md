@@ -15,10 +15,8 @@ git init -b feature/abc-50
 ## 2. Add the package
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions --prerelease
+dotnet add package DragoAnt.Configuration.Expressions
 ```
-
-`--prerelease` is needed while there is only a beta.
 
 ## 3. Write an expression
 

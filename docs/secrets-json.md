@@ -86,6 +86,8 @@ app.Run();
 
 `check-secrets.cs` is a program in one file. It is a part of the [agent skill](https://github.com/DragoAnt/Configuration/tree/main/skills/dragoant-configuration-expressions), and it needs the .NET SDK 10 or newer. Take the whole folder: the file `Directory.Build.props` in it keeps the build settings of your repository away.
 
+**Keep the folder out of a project folder**, unless a folder above it starts with a dot, such as `.claude`. Otherwise the project compiles the file too, and its build fails with `CS9298`. The same happens with a NuGet cache inside of a project folder.
+
 ```sh
 dotnet run --file <folder of the skill>/check-secrets.cs -- .
 ```

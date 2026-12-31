@@ -17,7 +17,7 @@ The settings file has the name of a secret, and AWS has the password:
 - An AWS account, and a login that may read the value.
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions.Aws --prerelease
+dotnet add package DragoAnt.Configuration.Expressions.Aws
 ```
 
 ## Install

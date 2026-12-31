@@ -38,10 +38,10 @@ The same for people: [the documentation](https://dragoant.github.io/Configuratio
 ## Add the package
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions --prerelease
+dotnet add package DragoAnt.Configuration.Expressions
 ```
 
-`--prerelease` is needed while there is only a beta. AWS and Azure have their own packages, with the same option: `DragoAnt.Configuration.Expressions.Aws` and `DragoAnt.Configuration.Expressions.Azure`.
+AWS and Azure have their own packages: `DragoAnt.Configuration.Expressions.Aws` and `DragoAnt.Configuration.Expressions.Azure`.
 
 <!-- no-run: starts a host that waits -->
 ```csharp

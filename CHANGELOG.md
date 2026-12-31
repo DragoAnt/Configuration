@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0
+
+The first stable version. The code of the packages is the same as in 0.1.0-beta.2; its changes are in the list below.
+
+- From now on a breaking change of the public API, the syntax or an error id comes only with a new major version.
+- New [samples](https://dragoant.github.io/Configuration/samples/): a web application, a console application, tests and a container. CI installs the packed package into them.
+
 ## 0.1.0-beta.2
 
 ### DragoAnt.Configuration.Expressions

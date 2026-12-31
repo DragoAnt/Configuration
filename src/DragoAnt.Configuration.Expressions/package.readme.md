@@ -7,7 +7,7 @@ Write `~{...}` in a value of `appsettings.json`, `secrets.json` or `launchSettin
 ## Use it
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions --prerelease
+dotnet add package DragoAnt.Configuration.Expressions
 ```
 
 This program runs as it is:
