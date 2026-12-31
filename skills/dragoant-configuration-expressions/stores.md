@@ -252,7 +252,7 @@ No setup. The repository is found from the content root upwards.
 
 ```jsonc
 {
-  "Main": "Server=db;Database=~{branch ?? main | conn}",
+  "Main": "Server=db;Database=retail-~{branch ?? main | slug}",
   "Stand": "retail-~{ticket ?? dev | lower}",
   "Queue": "orders-~{worktree ?? main}",
   "Url": "http://localhost:~{port(5000)}"

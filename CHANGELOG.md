@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0
+## 1.0.0 - 2026-12-31
 
 The first stable version.
 
@@ -23,7 +23,7 @@ New and fixed:
 - New [samples](https://dragoant.github.io/Configuration/samples/): a web application, a console application, tests and a container. `Console` and `Web` can be copied alone.
 - CI installs the packed packages into the samples and into a test project for each framework. A release runs this test project before the push.
 
-## 0.1.0-beta.2
+## 0.1.0-beta.2 - 2026-12-31
 
 ### DragoAnt.Configuration.Expressions
 
@@ -44,7 +44,7 @@ New and fixed:
     | `CommandTimeout`, on the options and on an extension | `FunctionTimeout` |
     | `AddBuiltInFunctions` | `AddBuiltIns` |
 
-- `GitContext` extends `ExpressionContext`, so `ctx.Expression.RunCommand(...)` is now `ctx.RunCommand(...)`. `ctx.Branch` is `null` without a branch; before, it ended the function with no value. The compiler does not warn: on a detached `HEAD`, `$"feature-{ctx.Branch}"` is now `feature-`, and `??` does not replace it. Check every use of `ctx.Branch`: write `ctx.Branch ?? throw ctx.NoValue()` to keep the old behaviour. `ctx.Worktree` is new and is also `null` when there is none.
+- `GitContext` extends `ExpressionContext`, so `ctx.Expression.RunCommand(...)` is now `ctx.RunCommand(...)`. `ctx.Branch` is `null` without a branch; before, it ended the function with no value. The compiler does not warn: on a detached `HEAD`, `$"feature-{ctx.Branch}"` is now `feature-`, and `??` does not replace it. Check every use of `ctx.Branch`: write `ctx.Branch ?? throw ctx.NoValue()` to keep the old behavior. `ctx.Worktree` is new and is also `null` when there is none.
 - The constructor of `ExpressionOptions` is internal. You get the options in the callback of `AddExpressions` or `AddConfigurationExpressions`.
 - The last part of the link in some errors has a new name: `failed-by-author` is `function-stopped`, `command-timeout` is `bad-timeout`, and `source-added-later` is `source-inserted`.
 - `config` with a key that nobody sets has the new id `key-not-set`. It was `no-value`, which now only means that a function or a store has nothing.
@@ -94,7 +94,7 @@ New and fixed:
 
 - Without any login, `azure-secret` has the new id `store-unavailable`. Before, it was `failed-by-author`. A login that is refused is `function-stopped`.
 
-## 0.1.0-beta.1
+## 0.1.0-beta.1 - 2026-12-30
 
 The first beta. The packages have builds for .NET Standard 2.0, .NET 10 and .NET 11, so they also work on .NET 8, .NET 9 and .NET Framework 4.8.
 

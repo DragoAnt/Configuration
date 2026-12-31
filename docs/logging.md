@@ -15,7 +15,7 @@ To see every replaced expression, set the level `Debug` for one category:
 The log then has entries like these:
 
 ```text
-Database: replaced ~{branch} = feature/abc-50 in 1 ms. Source: JsonConfigurationProvider for 'appsettings.Development.json' (Optional)
+Database: replaced ~{branch | slug} = feature/abc-50 in 1 ms. Source: JsonConfigurationProvider for 'appsettings.Development.json' (Optional)
 ConnectionStrings:Main: replaced ~{1pass(op://dev/retail/password) | conn} in 812 ms. Source: JsonConfigurationProvider for 'appsettings.Development.json' (Optional)
 Expressions were replaced in 2 values. Functions ran 2 times and took 813 ms.
 ```
@@ -34,6 +34,7 @@ Expressions were replaced in 2 values. Functions ran 2 times and took 813 ms.
 | Information | 8 | an [environment variable that is not yours](containers.md#environment-variables-that-are-not-yours) has an expression with a known function, and it was not replaced | the key, never the value, and how to have it replaced |
 
 - Each expression is logged once for each key.
+- The result in an entry is the one of the function, before a format such as `slug`.
 - An entry without a time used a result that was already there.
 - At most 10,000 replaced expressions and 1,000 fallback warnings are written.
 - Configuration is read before logging exists. The entries wait in memory and are written when the host starts. Later entries are written at once.

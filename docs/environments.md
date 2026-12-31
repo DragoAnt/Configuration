@@ -15,6 +15,21 @@ This is the rule that the .NET host uses for user secrets. A developer machine h
 - `~{{` and the prefix directive work in both modes. A value without an expression is the same everywhere.
 - Each call of `AddConfigurationExpressions` chooses the mode again. The last call counts, for all values.
 
+Will my application start? For a value with an expression:
+
+```mermaid
+flowchart TD
+    value["A setting has an expression"] --> later{"Does a later source have<br/>a plain value for the key?"}
+    later -- yes --> plain["It starts with the plain value"]
+    later -- no --> local{"Is the environment local?"}
+    local -- no --> error["The start stops with an error"]
+    local -- yes --> replaced{"Can the expression<br/>be replaced?"}
+    replaced -- yes --> works["It starts with the real value"]
+    replaced -- no --> error
+```
+
+An expression cannot be replaced when, for example, its function is not added or the store is locked. The start also checks the [names in the section of the package](variables.md#check-of-the-names). An [environment variable that is not yours](containers.md#environment-variables-that-are-not-yours) stays plain text and stops nothing.
+
 ## Add a local environment
 
 The program sets its environment in the code, so that you see the result:
@@ -96,7 +111,7 @@ The variables of a launch profile are a configuration source, so an expression w
       "commandName": "Project",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "ConnectionStrings__Main": "Server=localhost;Database=~{branch | conn}"
+        "ConnectionStrings__Main": "Server=localhost;Database=retail-~{branch | slug}"
       }
     }
   }

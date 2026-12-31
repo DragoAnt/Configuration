@@ -48,7 +48,7 @@ The file is here. Create it, when it does not exist:
 ```jsonc
 {
   "ConnectionStrings": {
-    "Main": "Server=~{var(Server)};Database=~{branch ?? main | conn};User Id=~{keyring-user(my-db) | conn}; Password=~{keyring(my-db) | conn}"
+    "Main": "Server=~{var(Server)};Database=retail-~{branch ?? main | slug};User Id=~{keyring-user(my-db) | conn}; Password=~{keyring(my-db) | conn}"
   },
   // the service that runs on this machine
   "Payments": {

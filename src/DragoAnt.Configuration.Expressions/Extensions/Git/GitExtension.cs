@@ -93,7 +93,7 @@ public sealed class GitExtension : ExpressionExtension<GitContext>
         /// <see href="https://dragoant.github.io/Configuration/git/#branch"/>,
         /// special characters: <see href="https://dragoant.github.io/Configuration/formats/#the-formats"/>
         /// </remarks>
-        /// <example><code>"Main": "Server=db;Database=~{branch ?? main | conn}"</code></example>
+        /// <example><code>"Main": "Server=db;Database=retail-~{branch ?? main | slug}"</code></example>
         public const string Branch = "branch";
 
         /// <summary>Gives the id of the task from the branch, as it is written there: <c>~{ticket}</c>.</summary>

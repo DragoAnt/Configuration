@@ -4,9 +4,9 @@
 [![NuGet](https://img.shields.io/nuget/v/DragoAnt.Configuration.Expressions.svg)](https://www.nuget.org/packages/DragoAnt.Configuration.Expressions)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Write `~{...}` in a value of `appsettings.json`, `secrets.json` or `launchSettings.json`, and .NET configuration replaces it when the value is read. The value can come from the git branch, an environment variable, a file, the keyring of the system, 1Password, Vault, AWS, Azure or your own function. The files keep only the expression, so they need no plain password, and one profile works for every branch.
+Your .NET settings file has a password, or you edit it for every branch. Write an expression such as `~{branch}` there, and the library replaces it when the value is read. Only in development: in every other environment an expression stops the start.
 
-![Three parts: a settings file with expressions, the values that the code reads on the branch feature/abc-50, and the error for a mistyped variable with its fix](docs/images/overview.png)
+![On the left a settings file: the name of the database has an expression for the git branch, and the password is a reference to the keyring. In the middle the library asks git and the keyring. On the right your code reads the database retail-feature-abc-50 and the real password.](docs/images/idea.svg)
 
 ## Give it to your AI agent
 
@@ -29,6 +29,8 @@ The settings file holds only the reference to the password, so an agent that rea
 | `keyring` on Linux | the command `secret-tool` and a running keyring, such as GNOME Keyring |
 | `1pass`, `docker`, `kube` | their command: `op`, `docker`, `kubectl` |
 
+**What it starts and reads on your machine:** the files of `.git`, and sometimes the command `git`, with `GitExtension`. The commands `op`, `docker`, `kubectl`, `security` (macOS) or `secret-tool` (Linux) start only when you use their function. [Security](https://dragoant.github.io/Configuration/concepts/security/#the-commands-it-starts) has the details. Found a security problem? [Report it in private](https://github.com/DragoAnt/Configuration/security/policy).
+
 ## Use it
 
 ```sh
@@ -39,13 +41,34 @@ dotnet add package DragoAnt.Configuration.Expressions
 
 ```jsonc
 {
-  "ConnectionStrings": {
-    "Main": "Server=localhost;Database=~{branch | conn};Password=~{1pass(op://dev/retail/password) | conn}"
-  }
+  "Database": "retail-~{branch | slug}"
 }
 ```
 
-`Program.cs`:
+`Program.cs` of a web project:
+
+<!-- no-run: needs the settings file and a git repository -->
+```csharp
+using DragoAnt.Configuration.Expressions;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.AddConfigurationExpressions(o => o.AddExtension<GitExtension>());
+
+Console.WriteLine(builder.Configuration["Database"]);
+// retail-feature-abc-50
+```
+
+This is the output of `dotnet run` on the branch `feature/abc-50`. `slug` makes a name from the branch: small letters, digits and `-`. This example needs no account.
+
+A password can come from a store. This connection string needs 1Password and its command `op`:
+
+```jsonc
+{
+  "ConnectionStrings": {
+    "Main": "Server=localhost;Database=retail-~{branch | slug};User ID=app;Password=~{1pass(op://dev/retail/password) | conn}"
+  }
+}
+```
 
 <!-- no-run: needs a web host and a 1Password account -->
 ```csharp
@@ -61,24 +84,25 @@ app.MapGet("/", () => "ok");
 app.Run();
 ```
 
-On the branch `feature/abc-50` the database is `feature/abc-50`. Your code reads `ConnectionStrings:Main` as before.
+`| conn` puts quotes around a password with a special character such as `;`, so that it does not break the connection string. You have one connection string per branch and no secrets in `appsettings`, and your code reads `ConnectionStrings:Main` as before.
 
-This program needs no account and runs as it is in a web project. It sets the environment in the code, because expressions are replaced only in `Development`:
+The picture shows a settings file, the values that the code reads, and the error for a typo:
 
-```csharp
-using DragoAnt.Configuration.Expressions;
-
-var builder = WebApplication.CreateBuilder(["--environment=Development"]);
-builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
-builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"));
-
-Console.WriteLine(builder.Configuration["Database"]);
-// retail-abc-50
-```
+![Three parts: a settings file with expressions, the values that the code reads on the branch feature/abc-50, and the error for a mistyped variable with its fix](docs/images/overview.webp)
 
 For a program without a host, read [Without a host](https://dragoant.github.io/Configuration/builder/).
 
+## When not to use it
+
+- **Secrets in production.** Use your secret store, or a configuration provider for it.
+- **One plain local password and nothing else.** `dotnet user-secrets` is enough.
+- **Services that you start together.** .NET Aspire starts them and gives them their addresses and connection strings.
+
+[Comparison](https://dragoant.github.io/Configuration/concepts/compare/) has a table of these and other tools.
+
 ## Which function
+
+An expression is a placeholder that calls a function. Other names for this are substitution and interpolation.
 
 | You want | Write | Add |
 | --- | --- | --- |
@@ -100,7 +124,7 @@ For a program without a host, read [Without a host](https://dragoant.github.io/C
 | a value that many settings use, from the section `ConfigurationExpressions:Vars` | `~{var(Domain)}` | nothing, it is built in |
 | another key of the configuration | `~{config(Section:Key)}` | nothing, it is built in |
 | the name of the chosen [preset](https://dragoant.github.io/Configuration/presets/) | `~{preset}` | `o.UsePresets()` |
-| your own value | `~{stand}` | `o.AddFunc("stand", ctx => ...)` |
+| your own value | `~{developer}` | `o.AddFunc("developer", ctx => ...)` |
 
 [Reference](https://dragoant.github.io/Configuration/reference/) has all functions, formats and options.
 
@@ -127,11 +151,19 @@ Everything is on [dragoant.github.io/Configuration](https://dragoant.github.io/C
 | [Containers and CI](https://dragoant.github.io/Configuration/containers/) | `docker run`, secrets as files |
 | [Testing](https://dragoant.github.io/Configuration/testing/) | overrides in `WebApplicationFactory` |
 | [Security](https://dragoant.github.io/Configuration/concepts/security/) | what it protects from, and what not |
-| [Comparison](https://dragoant.github.io/Configuration/concepts/compare/) | other packages for the same job |
+| [Comparison](https://dragoant.github.io/Configuration/concepts/compare/) | the tools that people use today, and other packages for the same job |
 
 ## Questions, ideas and honest criticism
 
 All three are welcome in the [issues](https://github.com/DragoAnt/Configuration/issues). A small example is worth more than a long text. To change the code, read [CONTRIBUTING](CONTRIBUTING.md).
+
+## Other tools by the same author
+
+Each one works alone:
+
+- [MonoRepo](https://github.com/DragoAnt/MonoRepo): build against the local source of a package.
+- [Build.Sdk](https://github.com/DragoAnt/Build.Sdk): the same packaging and versions for every repository.
+- [Roslyn](https://github.com/DragoAnt/Roslyn): rules and helpers for analyzers.
 
 ## License
 

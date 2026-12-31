@@ -24,9 +24,11 @@ Replace the content of `appsettings.Development.json`:
 
 ```jsonc
 {
-  "Database": "retail-~{branch}"
+  "Database": "retail-~{branch | slug}"
 }
 ```
+
+`slug` makes a name from the branch: small letters, digits and `-`. So the `/` of the branch becomes a `-`.
 
 ## 4. Add the expressions to the application
 
@@ -55,10 +57,10 @@ dotnet run
 Open the address that the console shows. The page has this text:
 
 ```text
-retail-feature/abc-50
+retail-feature-abc-50
 ```
 
-Stop the application, change the branch with `git checkout -b feature/abc-51`, and start it again. The text is now `retail-feature/abc-51`. The branch is read once, so a running application keeps the old one.
+Stop the application, change the branch with `git checkout -b feature/abc-51`, and start it again. The text is now `retail-feature-abc-51`. The branch is read once, so a running application keeps the old one.
 
 **It works only in development.** `dotnet run` uses the launch profile, which sets the environment `Development`. In every other environment the application does not start with this value. [Environments and modes](environments.md) says why, and how to change it.
 
@@ -71,7 +73,7 @@ You need the 1Password app and its command-line tool `op`. [1Password](1password
 
     ```jsonc
     {
-      "Database": "retail-~{branch}",
+      "Database": "retail-~{branch | slug}",
       "ConnectionStrings": {
         "Main": "Server=localhost;User ID=app;Password=~{1pass(op://dev/retail/password) | conn}"
       }
@@ -96,7 +98,7 @@ You need the 1Password app and its command-line tool `op`. [1Password](1password
 
 4. Run the application and approve the request of 1Password.
 
-`| conn` makes the password safe for a connection string. Without it, a password with `;` breaks the string. [Formats](formats.md) shows more.
+`| conn` puts quotes around a password with a special character such as `;`, so that it does not break the connection string. [Formats](formats.md) shows more.
 
 ## Write a value once
 
@@ -108,7 +110,7 @@ Two connection strings often have the same server, database and password. Put th
   "ConfigurationExpressions": {
     "Vars": {
       "Server": "db.contoso.example",
-      "Database": "retail-~{branch}",
+      "Database": "retail-~{branch | slug}",
       "Password": "~{keyring(contoso)}"
     }
   },

@@ -10,7 +10,7 @@ In bash or zsh:
 docker run --rm \
   -e DOTNET_ENVIRONMENT=Development \
   -e ConfigurationExpressions__GitBranch="$(git branch --show-current)" \
-  -e 'ConnectionStrings__Main=Server=db;Database=~{branch | conn}' \
+  -e 'ConnectionStrings__Main=Server=db;Database=retail-~{branch | slug}' \
   contoso-orders
 ```
 
@@ -18,7 +18,7 @@ In PowerShell, where `\` does not continue a line:
 
 ```powershell
 $branch = git branch --show-current
-docker run --rm -e DOTNET_ENVIRONMENT=Development -e "ConfigurationExpressions__GitBranch=$branch" -e 'ConnectionStrings__Main=Server=db;Database=~{branch | conn}' contoso-orders
+docker run --rm -e DOTNET_ENVIRONMENT=Development -e "ConfigurationExpressions__GitBranch=$branch" -e 'ConnectionStrings__Main=Server=db;Database=retail-~{branch | slug}' contoso-orders
 ```
 
 **Put an expression in single quotes.** Without them the shell reads the brackets, the spaces and the `|`. [Shells](syntax.md#shells) says more.

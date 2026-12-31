@@ -13,7 +13,7 @@ File.WriteAllText(Path.Combine(project, ".git", "HEAD"), "ref: refs/heads/featur
 var builder = WebApplication.CreateBuilder(["--environment=Development"]);
 builder.Configuration.AddInMemoryCollection(
 [
-    new("Database", "Server=db;Database=~{branch | conn}"),
+    new("Database", "Server=db;Database=retail-~{branch | slug}"),
     new("Queue", "orders-~{worktree ?? main}"),
     new("Urls", "http://localhost:~{port(5000)}"),
 ]);
@@ -24,7 +24,7 @@ builder.AddConfigurationExpressions(o =>
 });
 
 Console.WriteLine(builder.Configuration["Database"]);
-// Server=db;Database=feature/abc-50
+// Server=db;Database=retail-feature-abc-50
 Console.WriteLine(builder.Configuration["Queue"]);
 // orders-main
 Console.WriteLine(builder.Configuration["Urls"]);

@@ -46,7 +46,7 @@ The image needs only the published files:
 dotnet publish Web -o publish
 docker build -t contoso-web -f Web/Dockerfile publish
 docker run --rm -p 8080:8080 contoso-web
-docker run --rm -e "Database=retail-~{branch}" contoso-web
+docker run --rm -e "Database=retail-~{branch | slug}" contoso-web
 ```
 
 The first container answers at `http://localhost:8080/settings`. The second one ends with the error.

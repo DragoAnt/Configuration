@@ -25,6 +25,7 @@ Console.WriteLine(builder.Configuration["Queue"]);
 // orders-abc-50
 ```
 
+- `stand` is only a name. In the examples of this documentation it is one of several test environments, and `abc-50` is the one for the ticket `abc-50`.
 - The first parameter is the [context](#context). The other parameters are the arguments. All arguments are strings.
 - `AddFunc` takes a function with 0 to 3 arguments. `AddFuncAny` takes any number of them as a list.
 - A function is not async, because reading configuration is not async.

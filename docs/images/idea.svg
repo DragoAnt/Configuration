@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" role="img" aria-labelledby="t d">
+<title id="t">How DragoAnt.Configuration.Expressions works</title>
+<desc id="d">The settings file in git has only references. The library asks the git branch and the keyring when a value is read. Your code gets the real values. Only in development.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#58a6ff"/></marker></defs>
+<style>.h{font:600 19px "Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#e6edf3}.n{font:400 17px "Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#9da7b3}.c{font:400 16px Consolas,Menlo,"DejaVu Sans Mono",monospace;fill:#e6edf3}.k{fill:#7ee787}.x{fill:#ffa657;font-weight:700}.b{fill:#161b22;stroke:#30363d;stroke-width:1.5}.l{stroke:#58a6ff;stroke-width:2.5;fill:none}</style>
+<rect width="1200" height="470" rx="14" fill="#0d1117"/>
+<rect class="b" x="30" y="40" width="420" height="230" rx="12"/>
+<text class="h" x="52" y="76">Settings file, in git</text><text class="n" x="52" y="101">only references, no password</text>
+<text class="c" x="52" y="146"><tspan class="k">"Database"</tspan>:</text><text class="c" x="72" y="171">"retail-<tspan class="x">~{branch | slug}</tspan>"</text>
+<text class="c" x="52" y="206"><tspan class="k">"Password"</tspan>:</text><text class="c" x="72" y="231">"<tspan class="x">~{keyring(contoso)}</tspan>"</text>
+<rect x="530" y="90" width="200" height="130" rx="12" fill="#1f2d45" stroke="#58a6ff" stroke-width="2"/>
+<text class="h" x="630" y="136" text-anchor="middle">Expressions</text><text class="n" x="630" y="163" text-anchor="middle">replaced when</text><text class="n" x="630" y="186" text-anchor="middle">a value is read</text>
+<rect class="b" x="810" y="40" width="360" height="230" rx="12"/>
+<text class="h" x="832" y="76">Your code</text><text class="n" x="832" y="101">reads the real values as before</text>
+<text class="c" x="832" y="146"><tspan class="k">Database</tspan></text><text class="c" x="852" y="171">retail-feature-abc-50</text>
+<text class="c" x="832" y="206"><tspan class="k">Password</tspan></text><text class="c" x="852" y="231">•••••••• <tspan class="n">only in memory</tspan></text>
+<path class="l" d="M450 155H526" marker-end="url(#a)"/><path class="l" d="M730 155H806" marker-end="url(#a)"/>
+<rect class="b" x="395" y="320" width="215" height="76" rx="12"/><text class="h" x="502" y="351" text-anchor="middle">Git branch</text><text class="c" x="502" y="377" text-anchor="middle">feature/abc-50</text>
+<rect class="b" x="650" y="320" width="215" height="76" rx="12"/><text class="h" x="757" y="351" text-anchor="middle">Keyring</text><text class="n" x="757" y="377" text-anchor="middle">of your computer</text>
+<path class="l" d="M520 320C540 280 570 262 592 226" marker-end="url(#a)"/><path class="l" d="M740 320C720 280 690 262 668 226" marker-end="url(#a)"/>
+<text class="n" x="600" y="441" text-anchor="middle"><tspan class="h">Only in development.</tspan> In every other environment an expression stops the start.</text>
+</svg>
