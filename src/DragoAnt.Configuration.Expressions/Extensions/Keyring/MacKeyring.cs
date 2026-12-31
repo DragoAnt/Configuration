@@ -78,9 +78,11 @@ internal static partial class MacKeyring
         && output.All(char.IsAsciiHexDigitLower)
         && Convert.FromHexString(output).Any(value => value is < 0x20 or > 0x7E);
 
+#pragma warning disable MA0009 // Both patterns match a line in only one way, so they need no time limit.
     [GeneratedRegex(HexadecimalPattern, HexadecimalOptions)]
     private static partial Regex HexadecimalPassword();
 
     [GeneratedRegex(AccountPattern, HexadecimalOptions)]
     private static partial Regex Account();
+#pragma warning restore MA0009
 }

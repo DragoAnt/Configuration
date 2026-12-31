@@ -45,6 +45,7 @@ internal static class VaultClient
         try
         {
             // An own thread: Send can wait for a free thread of the pool, also after the token is cancelled.
+#pragma warning disable VSTHRD002 // A configuration value is read without await.
             return Task.Factory
                 .StartNew(
                     () => Send(client, context, request),
@@ -54,6 +55,7 @@ internal static class VaultClient
                 .WaitAsync(context.CancellationToken)
                 .GetAwaiter()
                 .GetResult();
+#pragma warning restore VSTHRD002
         }
         catch (Exception error) when (error is HttpRequestException or IOException && !context.CancellationToken.IsCancellationRequested)
         {

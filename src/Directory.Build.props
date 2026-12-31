@@ -1,6 +1,11 @@
 <Project>
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
+  <!-- The last release on nuget.org: dotnet pack fails when a public member of it is missing. -->
+  <PropertyGroup>
+    <DASDK_PackageValidationBaselineVersion>0.2.0</DASDK_PackageValidationBaselineVersion>
+  </PropertyGroup>
+
   <PropertyGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
     <PolyArgumentExceptions>true</PolyArgumentExceptions>
     <!-- Hides the polyfills from the test projects, which see our internal types. -->

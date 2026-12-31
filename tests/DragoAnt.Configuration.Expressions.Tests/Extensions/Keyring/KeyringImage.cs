@@ -41,7 +41,7 @@ internal static class KeyringImage
     private static async Task<IImage> BuildOnce()
     {
         using var folder = new TempFolder();
-        File.WriteAllText(Path.Combine(folder.Path, "Dockerfile"), Dockerfile.Replace("\r\n", "\n"));
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "Dockerfile"), Dockerfile.Replace("\r\n", "\n"));
         var image = new ImageFromDockerfileBuilder().WithDockerfileDirectory(folder.Path).Build();
         await image.CreateAsync();
         return image;
