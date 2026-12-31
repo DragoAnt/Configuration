@@ -23,7 +23,7 @@ dotnet pack Configuration.slnx -c Release -p:Version=0.2.0-try.1 -o packages
 dotnet test --project tests/DragoAnt.Configuration.Expressions.Package.Tests -p:Version=0.2.0-try.1 -p:RestoreAdditionalProjectSources=../../packages
 ```
 
-The tests use [xUnit v3](https://xunit.net/docs/getting-started/v3/cmdline) on the [Microsoft Testing Platform](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-intro) and [AwesomeAssertions](https://github.com/AwesomeAssertions/AwesomeAssertions). The build uses [DragoAnt.Build.Sdk](https://github.com/DragoAnt/Build.Sdk).
+The tests use [xUnit v3](https://xunit.net/docs/getting-started/v3/cmdline) on the [Microsoft Testing Platform](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-intro) and [AwesomeAssertions](https://github.com/AwesomeAssertions/AwesomeAssertions). The build uses [DragoAnt.Build.Sdk.Own](https://github.com/DragoAnt/Build.Sdk.Own), our settings on top of [DragoAnt.Build.Sdk](https://github.com/DragoAnt/Build.Sdk).
 
 ## Where to look
 

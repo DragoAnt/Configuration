@@ -158,8 +158,10 @@ internal static class CommandRunner
     {
         // A child that still runs holds the pipes open; the output of the command itself is complete.
         var end = Task.WhenAll(output.End, error.End);
+#pragma warning disable VSTHRD002 // A configuration value is read without await.
         if (Task.WaitAny([end], PipeLimit) == 0)
             end.GetAwaiter().GetResult();
+#pragma warning restore VSTHRD002
     }
 
     private static void Stop(Process process)

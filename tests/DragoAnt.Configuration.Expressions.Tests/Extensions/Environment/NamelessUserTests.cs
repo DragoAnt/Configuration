@@ -26,7 +26,10 @@ public sealed class NamelessUserTests
             .Build();
         await container.StartAsync(cancellation);
         foreach (var file in new[] { $"{Probe.Name}.dll", $"{Probe.Name}.runtimeconfig.json" })
-            await container.CopyAsync(File.ReadAllBytes(Path.Combine(Probe.Folder, file)), $"/probe/{file}", ct: cancellation);
+        {
+            var bytes = await File.ReadAllBytesAsync(Path.Combine(Probe.Folder, file), cancellation);
+            await container.CopyAsync(bytes, $"/probe/{file}", ct: cancellation);
+        }
 
         var result = await container.ExecAsync(["dotnet", $"/probe/{Probe.Name}.dll", "user"], cancellation);
 

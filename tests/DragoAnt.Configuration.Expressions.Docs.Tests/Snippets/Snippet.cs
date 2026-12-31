@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -73,7 +74,7 @@ internal sealed class Snippet
             .. result.Diagnostics
                 .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
                 .Select(diagnostic => $"{_block.Page}:{_block.Line + LineOf(diagnostic)}: the csharp block at line {_block.Line} "
-                    + $"does not compile: {diagnostic.Id} {diagnostic.GetMessage()}"),
+                    + $"does not compile: {diagnostic.Id} {diagnostic.GetMessage(CultureInfo.InvariantCulture)}"),
         ];
     }
 

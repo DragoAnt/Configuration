@@ -23,11 +23,13 @@ internal static class LocalFile
         var file = FullPath(context, path);
 
         // An own thread: a pipe can block for ever when it is opened, and no token ends that.
+#pragma warning disable VSTHRD002 // A configuration value is read without await.
         return Task.Factory
             .StartNew(() => ReadText(context, file), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)
             .WaitAsync(context.CancellationToken)
             .GetAwaiter()
             .GetResult();
+#pragma warning restore VSTHRD002
     }
 
     private static string? ReadText(ExpressionContext context, string file)

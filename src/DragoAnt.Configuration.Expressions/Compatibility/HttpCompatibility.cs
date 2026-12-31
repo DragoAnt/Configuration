@@ -15,7 +15,9 @@ internal static class HttpCompatibility
         CancellationToken cancellationToken) =>
         SendOfRuntime is { } send
             ? send(client, request, option, cancellationToken)
+#pragma warning disable VSTHRD002 // .NET Framework has only SendAsync.
             : client.SendAsync(request, option, cancellationToken).GetAwaiter().GetResult();
+#pragma warning restore VSTHRD002
 }
 
 /// <summary>The handler of the runtime with the proxy rules of .NET.</summary>

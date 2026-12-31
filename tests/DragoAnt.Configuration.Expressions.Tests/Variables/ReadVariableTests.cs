@@ -159,7 +159,7 @@ public sealed class ReadVariableTests
 
         _ = root["Db"];
 
-        _log.Entries.Single(entry => entry.Text.StartsWith("Db: ")).Text.Contains(" = ").Should().Be(isShown);
+        _log.Entries.Single(entry => entry.Text.StartsWith("Db: ", StringComparison.Ordinal)).Text.Contains(" = ").Should().Be(isShown);
     }
 
     [Fact]

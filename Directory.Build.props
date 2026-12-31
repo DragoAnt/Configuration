@@ -1,7 +1,6 @@
 <Project>
 
   <PropertyGroup>
-    <DASDK_OwnerDefaults>true</DASDK_OwnerDefaults>
     <TargetFrameworks>netstandard2.0;net10.0;net11.0</TargetFrameworks>
     <RootNamespace>DragoAnt.Configuration.Expressions</RootNamespace>
     <PackageProjectUrl>https://dragoant.github.io/Configuration/</PackageProjectUrl>
@@ -15,6 +14,6 @@
     <LowestMicrosoftVersion Condition="'$(TargetFramework)' == 'net11.0'">11.0.0</LowestMicrosoftVersion>
   </PropertyGroup>
 
-  <Import Project="Sdk.props" Sdk="DragoAnt.Build.Sdk" />
+  <Import Project="Sdk.props" Sdk="DragoAnt.Build.Sdk.Own" />
 
 </Project>

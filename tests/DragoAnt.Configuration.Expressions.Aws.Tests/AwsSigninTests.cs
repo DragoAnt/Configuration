@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -100,7 +101,7 @@ public sealed class AwsSigninTests : IDisposable
     private void KeepSession(string expiresAt)
     {
         using var hash = SHA256.Create();
-        var name = string.Concat(hash.ComputeHash(Encoding.UTF8.GetBytes(Session)).Select(part => part.ToString("x2")));
+        var name = string.Concat(hash.ComputeHash(Encoding.UTF8.GetBytes(Session)).Select(part => part.ToString("x2", CultureInfo.InvariantCulture)));
         File.WriteAllText(
             Path.Combine(AwsEnvironment.SessionFolder, $"{name}.json"),
             $$"""

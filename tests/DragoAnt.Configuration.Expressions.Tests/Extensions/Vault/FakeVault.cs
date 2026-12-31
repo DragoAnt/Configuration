@@ -45,7 +45,9 @@ internal sealed class FakeVault : IAsyncDisposable
 
     public ValueTask DisposeAsync()
     {
+#pragma warning disable VSTHRD103 // CancelAsync needs a thread of the pool.
         _end.Cancel();
+#pragma warning restore VSTHRD103
         _listener.Stop();
         return default;
     }

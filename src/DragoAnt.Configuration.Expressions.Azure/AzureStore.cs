@@ -69,7 +69,9 @@ internal sealed class AzureStore(AzureExtension settings)
         try
         {
             // The SDK needs a free thread of the pool to see the token, so the wait ends here and not in the SDK.
+#pragma warning disable VSTHRD002 // A configuration value is read without await.
             return Task.Run(call, ctx.CancellationToken).WaitAsync(ctx.CancellationToken).GetAwaiter().GetResult().Value;
+#pragma warning restore VSTHRD002
         }
         catch (RequestFailedException error) when (isNothing(error))
         {

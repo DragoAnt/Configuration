@@ -13,6 +13,11 @@
     <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net48;$(TargetFrameworks)</TargetFrameworks>
   </PropertyGroup>
 
+  <!-- A function of an extension returns its value without await, and many tests are about a function that waits for a task. -->
+  <PropertyGroup>
+    <DASDK_RulesSkip>$(DASDK_RulesSkip);VSTHRD002</DASDK_RulesSkip>
+  </PropertyGroup>
+
   <!-- The coverage tool of the test SDK brings 10.0.10, which has known vulnerabilities. -->
   <ItemGroup>
     <PackageReference Include="System.Text.Json" Version="$(MicrosoftVersion)" />

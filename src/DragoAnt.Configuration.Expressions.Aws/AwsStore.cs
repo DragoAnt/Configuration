@@ -71,7 +71,9 @@ internal sealed class AwsStore(AwsExtension settings)
         try
         {
             // The SDK looks for the login without the token, so the wait ends here and not in the SDK.
+#pragma warning disable VSTHRD002 // A configuration value is read without await.
             return Task.Run(() => CallWithLogin(ctx, call), ctx.CancellationToken).WaitAsync(ctx.CancellationToken).GetAwaiter().GetResult();
+#pragma warning restore VSTHRD002
         }
         // By type, not by code: the login with SSO has a ResourceNotFoundException too, for a wrong role.
         catch (Exception error) when (error is SecretNotFoundException or ParameterNotFoundException)
