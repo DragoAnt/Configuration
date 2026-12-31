@@ -24,6 +24,7 @@ public sealed class GitTicketPatternTests : IDisposable
     [Fact]
     public void Without_a_pattern_the_styles_count_again() => Open("feature/ABC-50", git =>
     {
+        git.TicketProjects = ["ABC"];
         git.TicketPattern = "task_(?<ticket>[0-9]+)";
         git.TicketPattern = null;
     }).Read("~{ticket}").Should().Be("ABC-50");

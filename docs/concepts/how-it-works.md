@@ -2,6 +2,23 @@
 
 The library adds one more provider at the end of the configuration. It stores no values. When your code reads a key, it takes the text from the sources before it and replaces the expressions.
 
+The sources lie on each other like layers, each one wins over those below it, and the expressions are the last layer under your code:
+
+```mermaid
+flowchart BT
+    base["appsettings.json"] --> development["appsettings.Development.json"]
+    development --> secrets["user secrets"]
+    secrets --> variables["environment variables"]
+    variables --> arguments["command line"]
+    arguments --> expressions["the expressions"]
+    stores["git, keyring, 1Password<br/>and other stores"] -. "asked only for an expression" .-> expressions
+    expressions --> code["your code"]
+```
+
+This is the order of a standard host, such as `WebApplication.CreateBuilder`. It loads the user secrets only in `Development`.
+
+What happens when your code reads one key:
+
 ```mermaid
 flowchart TD
     read["Your code reads a key"] --> later{"Does a source after<br/>the expressions have it?"}

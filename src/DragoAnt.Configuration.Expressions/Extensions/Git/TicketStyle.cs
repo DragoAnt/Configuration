@@ -8,7 +8,7 @@ public enum TicketStyle
 {
     /// <summary>Letters and a number, as in Jira, YouTrack and Linear: <c>feature/ABC-50-login</c> gives <c>ABC-50</c>.</summary>
     /// <remarks>
-    /// The default. The id is at the start of the name or after a <c>/</c>:
+    /// The default. It needs <see cref="GitExtension.TicketProjects"/>. The id is at the start of the name or after a <c>/</c>:
     /// <see href="https://dragoant.github.io/Configuration/git/#ticket"/>
     /// </remarks>
     /// <example><code>git.TicketStyles = TicketStyle.Key;</code></example>
@@ -22,8 +22,9 @@ public enum TicketStyle
     /// <example><code>git.TicketStyles = TicketStyle.Number;</code></example>
     Number = 2,
 
-    /// <summary>The key or number in the brackets of Conventional Commits: <c>feat(ABC-50): text</c> gives <c>ABC-50</c>.</summary>
+    /// <summary>The number or key in the brackets of Conventional Commits: <c>fix(#123): text</c> gives <c>123</c>.</summary>
     /// <remarks>
+    /// A key, as in <c>feat(ABC-50)</c>, counts only when its project is in <see cref="GitExtension.TicketProjects"/>.
     /// Brackets with another text, as in <c>feat(login)</c>, give no ticket:
     /// <see href="https://dragoant.github.io/Configuration/git/#ticket"/>
     /// </remarks>

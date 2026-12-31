@@ -26,24 +26,22 @@ The key `ConfigurationExpressions:Preset` has the name of the preset. This progr
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Orders", "https://orders~{var(Suffix)}"),
-        new("ConfigurationExpressions:Vars:Suffix", ".dev.contoso.example"),
-        new("ConfigurationExpressions:Presets:stage:ConfigurationExpressions:Vars:Suffix", ".stage.contoso.example"),
-        new("ConfigurationExpressions:Preset", "stage"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o.UsePresets())
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Orders", "https://orders~{var(Suffix)}"),
+    new("ConfigurationExpressions:Vars:Suffix", ".dev.contoso.example"),
+    new("ConfigurationExpressions:Presets:stage:ConfigurationExpressions:Vars:Suffix", ".stage.contoso.example"),
+    new("ConfigurationExpressions:Preset", "stage"),
+]);
+builder.AddConfigurationExpressions(o => o.UsePresets());
 
-Console.WriteLine(configuration["Orders"]);
+Console.WriteLine(builder.Configuration["Orders"]);
 // https://orders.stage.contoso.example
 ```
 
-On a host, write `builder.AddConfigurationExpressions(o => o.UsePresets().AddExtension<GitExtension>())`. The extension is for `~{branch}` in the preset `feature`. `slug` makes the branch right for an address: `feature/abc-50` becomes `feature-abc-50`.
+For the whole file above, write `builder.AddConfigurationExpressions(o => o.UsePresets().AddExtension<GitExtension>())`. The extension is for `~{branch}` in the preset `feature`. `slug` makes the branch right for an address: `feature/abc-50` becomes `feature-abc-50`.
 
 - No value or an empty value for the key chooses no preset. Upper and lower case do not matter.
 - One configuration has one preset. For several at the same time, see [Several environments in one process](builder.md#several-environments-in-one-process).
@@ -126,6 +124,7 @@ A new preset in `secrets.json` works too.
 | Mistake | Error |
 | --- | --- |
 | a key of the presets or `~{preset}`, but no `o.UsePresets()` | [Presets off](errors.md#presets-off) |
+| a text on `ConfigurationExpressions:Presets` or on the name of a preset, often a typo for `ConfigurationExpressions:Preset` | [Preset section](errors.md#preset-section) |
 | the name does not exist | [Unknown preset](errors.md#unknown-preset), with all names |
 | a comma in the choice or in the name of a preset, or a list under the key that chooses | [Several presets](errors.md#several-presets): only one can be chosen |
 | a variable in a preset has a typo in its name | [Unused variable](errors.md#unused-variable), also when the preset is not chosen |

@@ -1,3 +1,8 @@
+using Amazon.Runtime.CredentialManagement;
+using Amazon.Runtime.Credentials.Internal;
+using Amazon.Util;
+using Amazon.Util.Internal;
+
 namespace DragoAnt.Configuration.Expressions;
 
 /// <summary>Reads values from AWS Secrets Manager and Parameter Store with the login of the AWS CLI.</summary>
@@ -25,6 +30,10 @@ public sealed class AwsExtension : ExpressionExtension<ExpressionContext>
     /// <remarks><see href="https://dragoant.github.io/Configuration/aws/#test-container"/></remarks>
     /// <example><code>o.AddExtension&lt;AwsExtension&gt;(aws => aws.ServiceUrl = "http://localhost:5001");</code></example>
     public string? ServiceUrl { get; set; }
+
+    /// <summary>Says if the AWS CLI has kept a login with SSO, also an expired one; a test replaces it.</summary>
+    internal Func<CredentialProfileOptions, bool> HasSsoToken { get; set; } = profile =>
+        new SSOTokenFileCache(CryptoUtilFactory.CryptoInstance, new FileRetriever(), new DirectoryRetriever()).Exists(profile);
 
     /// <inheritdoc/>
     protected override ExpressionContext CreateContext(ExpressionContext context) => context;

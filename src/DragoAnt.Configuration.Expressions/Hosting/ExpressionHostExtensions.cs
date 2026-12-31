@@ -13,15 +13,17 @@ public static class ExpressionHostExtensions
     /// <summary>Replaces expressions in a local environment and checks all values at the start of the host; call it after the last source.</summary>
     /// <remarks>
     /// A value is replaced as soon as the call returns. In an environment that is not local, an expression stops the start.
+    /// The builder comes back with its own type, so <c>Build()</c> can follow in the same chain.
     /// A second call adds to the first: its functions and settings count for all values, and the sources in between are replaced too.
     /// A setting that it does not name keeps its value, also a switch such as <see cref="ExpressionOptions.UseTextFormats"/>.
     /// When the call throws, nothing of it is added:
     /// <see href="https://dragoant.github.io/Configuration/host/#call-it-a-second-time"/>
     /// </remarks>
     /// <example><code>builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));</code></example>
-    public static IHostApplicationBuilder AddConfigurationExpressions(
-        this IHostApplicationBuilder builder,
+    public static TBuilder AddConfigurationExpressions<TBuilder>(
+        this TBuilder builder,
         Action<ExpressionOptions> configure)
+        where TBuilder : IHostApplicationBuilder
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(configure);

@@ -6,15 +6,8 @@
     <ImportDirectoryPackagesProps>false</ImportDirectoryPackagesProps>
   </PropertyGroup>
 
+  <!-- For check.cs: without it NuGet takes a newer package when this version is missing. -->
   <PropertyGroup>
-    <ExpressionsVersion Condition="'$(ExpressionsVersion)' == ''">0.1.0-beta.2</ExpressionsVersion>
-  </PropertyGroup>
-
-  <PropertyGroup>
-    <LangVersion>latest</LangVersion>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <!-- Without it NuGet takes a newer package when this version is missing. -->
     <WarningsAsErrors>$(WarningsAsErrors);NU1603</WarningsAsErrors>
   </PropertyGroup>
 

@@ -16,6 +16,7 @@ internal sealed class AwsStore(AwsExtension settings)
     private const int LongestCode = 64;
 
     private readonly object _gate = new();
+    private readonly AwsLogin _login = new(settings);
     private AmazonSecretsManagerClient? _secrets;
     private AmazonSimpleSystemsManagementClient? _parameters;
 
@@ -70,16 +71,28 @@ internal sealed class AwsStore(AwsExtension settings)
         try
         {
             // The SDK looks for the login without the token, so the wait ends here and not in the SDK.
-            return Task.Run(call, ctx.CancellationToken).WaitAsync(ctx.CancellationToken).GetAwaiter().GetResult();
+            return Task.Run(() => CallWithLogin(ctx, call), ctx.CancellationToken).WaitAsync(ctx.CancellationToken).GetAwaiter().GetResult();
         }
         // By type, not by code: the login with SSO has a ResourceNotFoundException too, for a wrong role.
         catch (Exception error) when (error is SecretNotFoundException or ParameterNotFoundException)
         {
             throw ctx.NoValue();
         }
-        catch (Exception error) when (!ctx.CancellationToken.IsCancellationRequested)
+        catch (Exception error) when (error is not ExpressionException && !ctx.CancellationToken.IsCancellationRequested)
         {
             throw ctx.Fail($"the call of AWS failed with {CodeOf(error)}.", LoginFix());
+        }
+    }
+
+    private async Task<T> CallWithLogin<T>(ExpressionContext ctx, Func<Task<T>> call)
+    {
+        try
+        {
+            return await call().ConfigureAwait(false);
+        }
+        catch (Exception error) when (_login.IsMissing(error))
+        {
+            throw ctx.Unavailable("no login was found.", LoginFix());
         }
     }
 
@@ -108,7 +121,7 @@ internal sealed class AwsStore(AwsExtension settings)
                 return _secrets;
 
             var config = Configure(new AmazonSecretsManagerConfig());
-            return _secrets = FindSsoLogin() is { } login ? new(login, config) : new(config);
+            return _secrets = _login.FindSso() is { } login ? new(login, config) : new(config);
         }
     }
 
@@ -120,30 +133,9 @@ internal sealed class AwsStore(AwsExtension settings)
                 return _parameters;
 
             var config = Configure(new AmazonSimpleSystemsManagementConfig());
-            return _parameters = FindSsoLogin() is { } login ? new(login, config) : new(config);
+            return _parameters = _login.FindSso() is { } login ? new(login, config) : new(config);
         }
     }
-
-    // The search of the SDK refuses a profile with SSO, from the settings and from the environment.
-    private AWSCredentials? FindSsoLogin()
-    {
-        var name = settings.Profile;
-        if (string.IsNullOrEmpty(name))
-        {
-            if (IsSet("AWS_ACCESS_KEY_ID") || IsSet("AWS_WEB_IDENTITY_TOKEN_FILE"))
-                return null;
-            name = IsSet("AWS_PROFILE") ? Environment.GetEnvironmentVariable("AWS_PROFILE") : "default";
-        }
-
-        var profiles = new CredentialProfileStoreChain();
-        return profiles.TryGetProfile(name, out var profile)
-            && !string.IsNullOrEmpty(profile.Options.SsoAccountId)
-            && profiles.TryGetAWSCredentials(name, out var login)
-                ? login
-                : null;
-    }
-
-    private static bool IsSet(string variable) => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(variable));
 
     private T Configure<T>(T config)
         where T : ClientConfig

@@ -1,43 +1,41 @@
 # Examples
 
-Every program here is complete. The lines after a `Console.WriteLine` that start with `//` are its output. The examples keep the values in the code, so that you can run them. In an application the values are in `appsettings.json`.
+Every program here is a complete `Program.cs` of a web project. The lines after a `Console.WriteLine` that start with `//` are its output. The examples keep the values and the environment in the code, so that you can run them. In an application the values are in `appsettings.json`, and `args` stands in place of `["--environment=Development"]`: do not copy that list into an application.
 
 ## The smallest one
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Database", "retail-~{stand}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", ctx => "abc-50"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
+builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));
 
-Console.WriteLine(configuration["Database"]);
+Console.WriteLine(builder.Configuration["Database"]);
 // retail-abc-50
 ```
 
-`ExpressionMode.Expand` replaces expressions. `ExpressionMode.Reject` runs nothing, and an expression is an error. On a host builder, `AddConfigurationExpressions` chooses the mode from the environment.
+`AddConfigurationExpressions` chooses the mode from the environment. In `Development` it replaces expressions. Everywhere else it runs nothing, and an expression is an error.
+
+A program without a host has no environment. There, call `AddExpressions` on a `ConfigurationBuilder` with `ExpressionMode.Expand` or `ExpressionMode.Reject`. `testing.md` has examples.
 
 ## A database for each branch
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Main", "Server=db;Database=retail-~{stand}"),
-        // Only for this example: without this key the branch comes from the git repository.
-        new("ConfigurationExpressions:GitBranch", "feature/abc-50"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddExtension<GitExtension>(git => git
-            .AddFunc("stand", ctx => ctx.Branch?.Split('/')[^1])))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Main", "Server=db;Database=retail-~{stand}"),
+    // Only for this example: without this key the branch comes from the git repository.
+    new("ConfigurationExpressions:GitBranch", "feature/abc-50"),
+]);
+builder.AddConfigurationExpressions(o => o
+    .AddExtension<GitExtension>(git => git
+        .AddFunc("stand", ctx => ctx.Branch?.Split('/')[^1])));
 
-Console.WriteLine(configuration["Main"]);
+Console.WriteLine(builder.Configuration["Main"]);
 // Server=db;Database=retail-abc-50
 ```
 
@@ -64,23 +62,21 @@ In `launchSettings.json` one profile is enough for all branches. The variables o
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Db", "Server=db;Password=~{password | conn};Database=retail"),
-        new("Queue", "amqp://app:~{password | url}@mq"),
-        new("Json", """{"pwd":"~{password | json}"}"""),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("password", ctx => "a;b@c\"d"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Db", "Server=db;Password=~{password | conn};Database=retail"),
+    new("Queue", "amqp://app:~{password | url}@mq"),
+    new("Json", """{"pwd":"~{password | json}"}"""),
+]);
+builder.AddConfigurationExpressions(o => o.AddFunc("password", ctx => "a;b@c\"d"));
 
-Console.WriteLine(configuration["Db"]);
+Console.WriteLine(builder.Configuration["Db"]);
 // Server=db;Password='a;b@c"d';Database=retail
-Console.WriteLine(configuration["Queue"]);
+Console.WriteLine(builder.Configuration["Queue"]);
 // amqp://app:a%3Bb%40c%22d@mq
-Console.WriteLine(configuration["Json"]);
+Console.WriteLine(builder.Configuration["Json"]);
 // {"pwd":"a;b@c\"d"}
 ```
 
@@ -92,30 +88,24 @@ A standard name such as `trim` can be used again only when its group is off: `o.
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
 Environment.SetEnvironmentVariable("CONTOSO_STAND", "abc-50");
 File.WriteAllText("db.txt", "hunter2\n");
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Stand", "~{env(CONTOSO_STAND)}"),
-        new("Region", "~{env(CONTOSO_REGION) ?? west}"),
-        new("Password", "~{file(db.txt)}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o =>
-    {
-        o.ContentRoot = Directory.GetCurrentDirectory();
-        o.AddExtension<EnvironmentExtension>();
-    })
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Stand", "~{env(CONTOSO_STAND)}"),
+    new("Region", "~{env(CONTOSO_REGION) ?? west}"),
+    new("Password", "~{file(db.txt)}"),
+]);
+builder.AddConfigurationExpressions(o => o.AddExtension<EnvironmentExtension>());
 
-Console.WriteLine(configuration["Stand"]);
+Console.WriteLine(builder.Configuration["Stand"]);
 // abc-50
-Console.WriteLine(configuration["Region"]);
+Console.WriteLine(builder.Configuration["Region"]);
 // west
-Console.WriteLine(configuration["Password"]?.Length);
+Console.WriteLine(builder.Configuration["Password"]?.Length);
 // 7
 ```
 
@@ -126,21 +116,19 @@ Console.WriteLine(configuration["Password"]?.Length);
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("ConfigurationExpressions:Vars:Domain", "~{stand}.contoso.com"),
-        new("Api", "https://api.~{var(Domain)}"), // the short form of the next line
-        new("Shop", "https://shop.~{config(ConfigurationExpressions:Vars:Domain)}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", ctx => "abc-50"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("ConfigurationExpressions:Vars:Domain", "~{stand}.contoso.com"),
+    new("Api", "https://api.~{var(Domain)}"), // the short form of the next line
+    new("Shop", "https://shop.~{config(ConfigurationExpressions:Vars:Domain)}"),
+]);
+builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));
 
-Console.WriteLine(configuration["Api"]);
+Console.WriteLine(builder.Configuration["Api"]);
 // https://api.abc-50.contoso.com
-Console.WriteLine(configuration["Shop"]);
+Console.WriteLine(builder.Configuration["Shop"]);
 // https://shop.abc-50.contoso.com
 ```
 
@@ -150,27 +138,25 @@ The first value wins: the function, the fallback in code, the fallback in the te
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("A", "~{none ?? text}"),
-        new("B", "~{broken ?? text}"),
-        new("C", "~{replaced ?? text}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("none", ctx => null)
-        .AddFunc("broken", ctx => throw new TimeoutException())
-        .AddFunc("replaced", ctx => throw new TimeoutException())
-        .AddFallback("replaced", ctx => "code"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("A", "~{none ?? text}"),
+    new("B", "~{broken ?? text}"),
+    new("C", "~{replaced ?? text}"),
+]);
+builder.AddConfigurationExpressions(o => o
+    .AddFunc("none", ctx => null)
+    .AddFunc("broken", ctx => throw new TimeoutException())
+    .AddFunc("replaced", ctx => throw new TimeoutException())
+    .AddFallback("replaced", ctx => "code"));
 
-Console.WriteLine(configuration["A"]);
+Console.WriteLine(builder.Configuration["A"]);
 // text
 try
 {
-    Console.WriteLine(configuration["B"]);
+    Console.WriteLine(builder.Configuration["B"]);
 }
 catch (ExpressionException error)
 {
@@ -178,38 +164,36 @@ catch (ExpressionException error)
     // B: ~{broken ?? ***} failed with TimeoutException.
 }
 
-Console.WriteLine(configuration["C"]);
+Console.WriteLine(builder.Configuration["C"]);
 // code
 ```
 
 - `null` is no value. An exception is a failure. `??` replaces only no value.
-- A fallback in code also replaces a failure. The log has a warning, and the fallback stays until the process ends.
+- A fallback in code also replaces a failure. The log has a warning, and the fallback stays as long as the configuration lives.
 - For a function of an extension, write the fallback inside `AddExtension`: `op => op.AddFallback(OnePasswordExtension.Names.OnePass, (ctx, reference) => ...)`.
 
 ## Your own function
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Queue", "~{queue(orders, abc-50)}"),
-        new("Team", "~{team(sales)}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("queue", (ctx, name, stand) => $"{name}-{stand}")
-        .AddFunc("team", (ctx, name) => name == "retail"
-            ? "Robin Poe"
-            : throw ctx.Fail("this team is not known.", "use the team retail.")))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Queue", "~{queue(orders, abc-50)}"),
+    new("Team", "~{team(sales)}"),
+]);
+builder.AddConfigurationExpressions(o => o
+    .AddFunc("queue", (ctx, name, stand) => $"{name}-{stand}")
+    .AddFunc("team", (ctx, name) => name == "retail"
+        ? "Robin Poe"
+        : throw ctx.Fail("this team is not known.", "use the team retail.")));
 
-Console.WriteLine(configuration["Queue"]);
+Console.WriteLine(builder.Configuration["Queue"]);
 // orders-abc-50
 try
 {
-    Console.WriteLine(configuration["Team"]);
+    Console.WriteLine(builder.Configuration["Team"]);
 }
 catch (ExpressionException error)
 {
@@ -232,14 +216,12 @@ One method adds everything, and every project calls it:
 ```csharp
 using Contoso.Configuration;
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Main", "Server=~{sql-server};Database=retail-~{stand}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddContoso())
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Main", "Server=~{sql-server};Database=retail-~{stand}")]);
+builder.AddConfigurationExpressions(o => o.AddContoso());
 
-Console.WriteLine(configuration["Main"]);
+Console.WriteLine(builder.Configuration["Main"]);
 // Server=sql.contoso.com;Database=retail-dev
 
 namespace Contoso.Configuration
@@ -257,15 +239,13 @@ An extension of your own is needed only when the functions share settings or a c
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Api", "https://~{contoso-host(api)}")])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddExtension<ContosoExtension>(contoso => contoso.Domain = "test.contoso.com"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Api", "https://~{contoso-host(api)}")]);
+builder.AddConfigurationExpressions(o => o
+    .AddExtension<ContosoExtension>(contoso => contoso.Domain = "test.contoso.com"));
 
-Console.WriteLine(configuration["Api"]);
+Console.WriteLine(builder.Configuration["Api"]);
 // https://api.test.contoso.com
 
 public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
@@ -284,17 +264,15 @@ Read a setting inside the function, as here: `AddBuiltIns` runs before the callb
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("A", "~{stand} ~{co:stand} ~{old-stand}")])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("stand", ctx => "abc-50")
-        .WithSchema("co", x => x.AddFunc("stand", ctx => "dev"))
-        .Rename("stand", "old-stand", x => x.AddFunc("stand", ctx => "test")))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("A", "~{stand} ~{co:stand} ~{old-stand}")]);
+builder.AddConfigurationExpressions(o => o
+    .AddFunc("stand", ctx => "abc-50")
+    .WithSchema("co", x => x.AddFunc("stand", ctx => "dev"))
+    .Rename("stand", "old-stand", x => x.AddFunc("stand", ctx => "test")));
 
-Console.WriteLine(configuration["A"]);
+Console.WriteLine(builder.Configuration["A"]);
 // abc-50 dev test
 ```
 
@@ -304,20 +282,18 @@ Console.WriteLine(configuration["A"]);
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("A", "write ~{{stand} to get ~{stand}"),
-        new("B", "~{prefix($)}~{a} ~{b} ${stand}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", ctx => "abc-50"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("A", "write ~{{stand} to get ~{stand}"),
+    new("B", "~{prefix($)}~{a} ~{b} ${stand}"),
+]);
+builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));
 
-Console.WriteLine(configuration["A"]);
+Console.WriteLine(builder.Configuration["A"]);
 // write ~{stand} to get abc-50
-Console.WriteLine(configuration["B"]);
+Console.WriteLine(builder.Configuration["B"]);
 // ~{a} ~{b} abc-50
 ```
 
@@ -327,19 +303,15 @@ Console.WriteLine(configuration["B"]);
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 
-var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = "Production" });
+var builder = WebApplication.CreateBuilder(["--environment=Production"]);
 builder.Logging.ClearProviders(); // only for this example: the host logs the same error
 builder.Configuration.AddInMemoryCollection([new("Main", "retail-~{stand}"), new("Queue", "~{stand}")]);
 builder.AddConfigurationExpressions(o => o.AddFunc("stand", ctx => "abc-50"));
 
-using var host = builder.Build();
 try
 {
-    host.Start();
+    builder.Build().Run();
 }
 catch (ExpressionException error)
 {

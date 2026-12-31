@@ -14,6 +14,7 @@ internal sealed class NameCheck
     private readonly VariableUsage _usage;
     private readonly List<FoundKey> _keys = [];
     private readonly List<IConfigurationProvider> _withPresets = [];
+    private readonly List<(string Key, IConfigurationProvider Provider)> _presetTexts = [];
 
     public NameCheck(ExpressionOptions options, IEnumerable<IConfigurationProvider> providers, ForeignKeys foreign)
     {
@@ -63,6 +64,13 @@ internal sealed class NameCheck
         where name.Contains(PresetSection.Separator, StringComparison.Ordinal)
         select Errors.PresetNameWithComma(Section.Presets.KeyOf(name, null), SourceOf(provider));
 
+    /// <summary>A text on the section of the presets or on a preset, often the choice with a typo in its key.</summary>
+    public IEnumerable<ExpressionException> FindPresetTexts() => _options.PresetKey is not { } presetKey
+        ? []
+        : _presetTexts
+            .OrderBy(found => found.Key, ConfigurationKeyComparer.Instance)
+            .Select(found => Errors.PresetSectionWithText(found.Key, SourceOf(found.Provider), presetKey));
+
     /// <summary>A choice and presets that nothing reads; an empty choice chooses nothing, so it is no mistake.</summary>
     public IEnumerable<ExpressionException> FindKeysWithoutPresets()
     {
@@ -96,7 +104,7 @@ internal sealed class NameCheck
     }
 
     // An inner configuration hides the names of its files. One with its own expressions has its own names.
-    private static IEnumerable<IConfigurationProvider> SourcesOf(IEnumerable<IConfigurationProvider> providers) =>
+    internal static IEnumerable<IConfigurationProvider> SourcesOf(IEnumerable<IConfigurationProvider> providers) =>
         providers.SelectMany(provider => provider switch
         {
             ExpressionConfigurationProvider => [],
@@ -116,6 +124,8 @@ internal sealed class NameCheck
             _usage.AddText(key, text ?? "");
             var isInPresets = Section.Presets.Contains(key);
             hasPresets |= isInPresets && (key.Length > Section.Presets.Path.Length || !string.IsNullOrEmpty(text));
+            if (isInPresets && !string.IsNullOrEmpty(text) && Section.Presets.FindKeyInPreset(key) is null)
+                _presetTexts.Add((key, provider));
             if (isInPresets && _options.PresetKey is null)
                 continue;
 

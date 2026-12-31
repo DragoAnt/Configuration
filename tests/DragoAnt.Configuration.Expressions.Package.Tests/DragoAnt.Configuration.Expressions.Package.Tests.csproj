@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net9.0;net10.0;net11.0</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net48;$(TargetFrameworks)</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Without it NuGet takes a newer package when this version is missing. -->
+    <WarningsAsErrors>$(WarningsAsErrors);NU1603</WarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DragoAnt.Configuration.Expressions" Version="$(Version)" />
+    <PackageReference Include="DragoAnt.Configuration.Expressions.Aws" Version="$(Version)" />
+    <PackageReference Include="DragoAnt.Configuration.Expressions.Azure" Version="$(Version)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
+    <!-- An application brings it for the host. -->
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" Condition="'$(TargetFramework)' != 'net11.0'" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <!-- CI runs these tests with coverage too. -->
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="AwesomeAssertions" />
+    <Using Include="Xunit" />
+    <Using Remove="System.Net.Http" Condition="'$(TargetFramework)' == 'net48'" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="ProjectAssetsFile" Value="$(ProjectAssetsFile)" />
+    <AssemblyMetadata Include="TargetFramework" Value="$(TargetFramework)" />
+  </ItemGroup>
+
+</Project>

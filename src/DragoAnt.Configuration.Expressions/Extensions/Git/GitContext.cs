@@ -21,7 +21,10 @@ public sealed class GitContext : ExpressionContext
     public string? Branch => _checkout.Branch(this);
 
     /// <summary>The id of the task as it is written, or null when there is no ticket or no branch.</summary>
-    /// <remarks><see href="https://dragoant.github.io/Configuration/git/#ticket"/></remarks>
+    /// <remarks>
+    /// As <c>~{ticket}</c>, it is an error when <see cref="GitExtension.TicketProjects"/> is needed and empty:
+    /// <see href="https://dragoant.github.io/Configuration/git/#ticket"/>
+    /// </remarks>
     /// <example><code>git.AddFunc("stand", ctx => ctx.Ticket is { } id ? $"feature-{id.ToLowerInvariant()}" : null);</code></example>
     public string? Ticket => _checkout.Ticket(this, _tickets);
 

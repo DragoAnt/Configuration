@@ -9,7 +9,7 @@ The folder [samples](https://github.com/DragoAnt/Configuration/tree/main/samples
 | `Web.Tests` | xUnit v3 and `WebApplicationFactory`: both presets, and a start in `Production` |
 | `Web/Dockerfile` | the published application in a container, in the environment `Production` |
 
-You need the .NET SDK 10 or newer.
+To run a sample you need the .NET SDK 10. With a newer SDK, also install the runtimes of .NET 10 and ASP.NET Core 10: without them the samples build, but they do not start. `Console` and `Web` can be copied alone. `Web.Tests` tests `Web`, so copy both, and `global.json` with them for `dotnet test`.
 
 ## Run them
 
@@ -46,18 +46,18 @@ The image needs only the published files:
 dotnet publish Web -o publish
 docker build -t contoso-web -f Web/Dockerfile publish
 docker run --rm -p 8080:8080 contoso-web
-docker run --rm -e 'Database=retail-~{branch}' contoso-web
+docker run --rm -e "Database=retail-~{branch | slug}" contoso-web
 ```
 
 The first container answers at `http://localhost:8080/settings`. The second one ends with the error.
 
 ## Check a package
 
-`check.cs` proves that a packed package works in all samples. CI runs it for every change. From the root of the repository:
+`check.cs` proves that a packed package works in all samples. CI runs it for every change. Packing needs the .NET SDK that [global.json](https://github.com/DragoAnt/Configuration/blob/main/global.json) of the repository names, and the samples need the runtime of .NET 10. From the root of the repository:
 
 ```sh
-dotnet pack src/DragoAnt.Configuration.Expressions -c Release -p:Version=0.1.0-local.1 -o packages
-dotnet run samples/check.cs -- 0.1.0-local.1 packages
+dotnet pack src/DragoAnt.Configuration.Expressions -c Release -p:Version=1.0.0-try.1 -o packages
+dotnet run samples/check.cs -- 1.0.0-try.1 packages
 ```
 
 - Use a new version for each new package, because NuGet keeps the old one in its cache.

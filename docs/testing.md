@@ -4,16 +4,14 @@ A test puts a plain value over the expression. The function does not run, so the
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
 var runs = 0;
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Password", "~{password}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("password", _ => $"real {++runs}"))
-    .AddInMemoryCollection([new("Password", "test")])
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Password", "~{password}")]);
+builder.AddConfigurationExpressions(o => o.AddFunc("password", _ => $"real {++runs}"));
+builder.Configuration.AddInMemoryCollection([new("Password", "test")]);
 
-Console.WriteLine(configuration["Password"]);
+Console.WriteLine(builder.Configuration["Password"]);
 // test
 Console.WriteLine(runs);
 // 0
@@ -52,21 +50,20 @@ A test adds its values last on purpose. With [`o.MustBeLast = true`](builder.md#
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-using var configuration = new ConfigurationManager();
-configuration.AddInMemoryCollection([new("Password", "~{password}")]);
-configuration.AddExpressions(ExpressionMode.Expand, o =>
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Password", "~{password}")]);
+builder.AddConfigurationExpressions(o =>
 {
     o.MustBeLast = true;
     o.AddFunc("password", _ => "real");
 });
 
-configuration.AddInMemoryCollection([new("Password", "test")]);
-configuration.AddExpressions(_ => { });
+builder.Configuration.AddInMemoryCollection([new("Password", "test")]);
+builder.Configuration.AddExpressions(_ => { });
 
-configuration.VerifyExpressions();
-Console.WriteLine(configuration["Password"]);
+builder.Configuration.VerifyExpressions();
+Console.WriteLine(builder.Configuration["Password"]);
 // test
 ```
 
@@ -94,7 +91,7 @@ A test project gets a copy of the settings files of the application, and an appl
 
 ## Test your own functions
 
-Test a function through a small configuration. The key, the expression and the error are then the same as in the application:
+Test a function through a small configuration. The key, the expression and the error are then the same as in the application. Such a test starts no application, so this example and the next two use a `ConfigurationBuilder`, see [Without a host](builder.md):
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
@@ -156,7 +153,7 @@ string Decide(string section)
 - With xUnit v3, skip with `Assert.Skip(mistakes[0].Message)`. The message never has a secret.
 - Every other id is a real mistake, such as [`key-not-set`](errors.md#key-not-set) for a typo or [`function-stopped`](errors.md#function-stopped) for a locked store. So the test fails and nobody misses it.
 - Your own function around a command-line tool gives `command-not-found` when the tool is not installed. To skip then too, turn it into `store-unavailable`, see [Unavailable](functions.md#unavailable).
-- AWS cannot tell a missing login from a wrong profile, so there it is `function-stopped`.
+- A login that is expired or refused is `function-stopped`, so the test fails. Only a missing login skips it.
 
 ## Check the settings files in CI
 

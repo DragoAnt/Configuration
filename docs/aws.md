@@ -17,7 +17,7 @@ The settings file has the name of a secret, and AWS has the password:
 - An AWS account, and a login that may read the value.
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions.Aws --prerelease
+dotnet add package DragoAnt.Configuration.Expressions.Aws
 ```
 
 ## Install
@@ -102,23 +102,21 @@ The port on your machine is 5001, because macOS often uses 5000 itself.
 <!-- no-run: needs a container -->
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
 // The container accepts every key, but the SDK needs one.
 Environment.SetEnvironmentVariable("AWS_ACCESS_KEY_ID", "test");
 Environment.SetEnvironmentVariable("AWS_SECRET_ACCESS_KEY", "test");
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Password", "~{aws-secret(contoso/db, password) ?? dev}")])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddExtension<AwsExtension>(aws =>
-        {
-            aws.ServiceUrl = "http://localhost:5001";
-            aws.Region = "eu-west-1";
-        }))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Password", "~{aws-secret(contoso/db, password) ?? dev}")]);
+builder.AddConfigurationExpressions(o => o
+    .AddExtension<AwsExtension>(aws =>
+    {
+        aws.ServiceUrl = "http://localhost:5001";
+        aws.Region = "eu-west-1";
+    }));
 
-Console.WriteLine(configuration["Password"]);
+Console.WriteLine(builder.Configuration["Password"]);
 ```
 
 The variable `AWS_ENDPOINT_URL` of the AWS SDK works too.
@@ -127,7 +125,8 @@ The variable `AWS_ENDPOINT_URL` of the AWS SDK works too.
 
 | You see | Do |
 | --- | --- |
-| the call of AWS failed with `AmazonClientException` | there is no login or no region: run `aws sso login`, and check `Profile` and `Region` |
+| no login was found | run `aws sso login`, and check the name in `Profile`; the id is [`store-unavailable`](errors.md#store-unavailable) |
+| the call of AWS failed with `AmazonClientException` | the login with SSO is expired, or there is no region: run `aws sso login`, and set `Region`. For a profile with a role, log in to its source profile |
 | failed with `ExpiredTokenException` | log in again with `aws sso login` |
 | failed with `AccessDeniedException` | use an account that may read the value |
 | failed with `DecryptionFailure` | ask for the right to use the key of the secret |
@@ -138,7 +137,7 @@ The variable `AWS_ENDPOINT_URL` of the AWS SDK works too.
 | took longer than 30 s | check the network and the login, or set a longer [`FunctionTimeout`](functions.md#timeout) |
 | has no value | check the name and the region: a secret belongs to one region |
 
-A missing login has the id `function-stopped`, not [`store-unavailable`](errors.md#store-unavailable): the SDK gives the same error for a missing login, a wrong profile and a missing region.
+A missing login and a profile that does not exist have the id [`store-unavailable`](errors.md#store-unavailable). A login that is expired or refused, a profile that is not complete and a missing region are [`function-stopped`](errors.md#function-stopped).
 
 An error shows only the code of AWS, never its message. `??` hides an error only with [`FallbackOnFailure`](functions.md#fallbacks). A server error is tried one more time.
 

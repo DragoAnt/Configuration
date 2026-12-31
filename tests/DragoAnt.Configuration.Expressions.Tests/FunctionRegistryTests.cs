@@ -26,6 +26,19 @@ public sealed class FunctionRegistryTests
     }
 
     [Fact]
+    public void A_conflict_with_a_function_or_a_format_of_the_package_says_how_to_rename_yours()
+    {
+        var function = () => new ExpressionOptions().AddFunc("ticket", _ => "own").AddExtension<GitExtension>();
+        var format = () => new ExpressionOptions().AddFormat("slug", value => value);
+
+        function.Should().Throw<ExpressionException>().Which.Message.Should()
+            .Contain("Fix: give a function another name, also with o.Rename(").And.Contain("o.WithSchema(").And.EndWith(Docs + "name-conflict");
+        format.Should().Throw<ExpressionException>().Which.Message.Should()
+            .Contain("Fix: give a format another name, also with o.Rename(").And.Contain("o.UseTextFormats = false").And
+            .EndWith(Docs + "name-conflict");
+    }
+
+    [Fact]
     public void A_call_with_a_conflict_registers_nothing()
     {
         var options = WithTwoFunctions();

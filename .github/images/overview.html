@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}body{width:1100px;padding:28px;background:#0d1117;color:#e6edf3;font:16px/1.55 Consolas,"DejaVu Sans Mono",Menlo,monospace}
+.p{border:1px solid #30363d;border-radius:10px;background:#161b22;overflow:hidden}.p+.p{margin-top:18px}
+h2{font:600 14px/1 "Segoe UI",system-ui,sans-serif;color:#9da7b3;padding:12px 18px;border-bottom:1px solid #30363d}
+pre{padding:16px 18px;font:inherit;white-space:pre-wrap}.k{color:#7ee787}.s{color:#a5d6ff}.x{color:#ffa657;font-weight:700}.r{color:#ff7b72;font-weight:700}.g{color:#9da7b3}
+</style>
+<div class="p"><h2>appsettings.Development.json, in git: expressions work only in development</h2><pre>{
+  <span class="k">"Database"</span>: <span class="s">"retail-<b class="x">~{branch ?? dev | slug}</b>"</span>,
+  <span class="k">"Orders"</span>:   <span class="s">"https://orders.<b class="x">~{var(Domain)}</b>"</span>,
+  <span class="k">"Login"</span>:    <span class="s">"<b class="x">~{keyring-user(contoso-samples) ?? app}</b>"</span>,
+  <span class="k">"ConfigurationExpressions"</span>: { <span class="k">"Vars"</span>: { <span class="k">"Domain"</span>: <span class="s">"dev.contoso.example"</span> } }
+}</pre></div>
+<div class="p"><h2>What your code reads on the branch feature/abc-50</h2><pre><span class="k">Database</span>  retail-feature-abc-50
+<span class="k">Orders</span>    https://orders.dev.contoso.example
+<span class="k">Login</span>     app   <span class="g">the fallback, because this computer has no such entry</span></pre></div>
+<div class="p"><h2>A typing error, Domian, stops the start and says what to do</h2><pre><span class="r">crit:</span> Orders: <span class="x">~{var(Domian)}</span> has no value: the key ConfigurationExpressions:Vars:Domian is not set. <span class="x">Did you mean Domain?</span> Source: JsonConfigurationProvider for 'appsettings.Development.json' (Optional). <span class="k">Fix:</span> add ConfigurationExpressions:Vars:Domian to a configuration source, or add a fallback with ??. <span class="k">Docs:</span> https://dragoant.github.io/Configuration/errors/#key-not-set</pre></div>

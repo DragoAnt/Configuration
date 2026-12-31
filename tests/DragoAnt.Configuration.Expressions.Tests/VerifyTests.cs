@@ -81,7 +81,7 @@ public sealed class VerifyTests
     {
         var root = Add(
             new ConfigurationBuilder(),
-            ("ConfigurationExpressions:Presets:A", "~{none}"),
+            ("ConfigurationExpressions:Presets:A:B", "~{none}"),
             ("CONFIGURATIONEXPRESSIONS:PRESETS:B:C", "~{none}"),
             ("ConfigurationExpressions:Vars:A", "~{none}"),
             ("A:ConfigurationExpressions:Presets", "~{none}"),

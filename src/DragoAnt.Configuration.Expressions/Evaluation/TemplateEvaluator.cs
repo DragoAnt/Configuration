@@ -222,9 +222,19 @@ internal sealed class TemplateEvaluator(
             throw Errors.HiddenKeyNotSet(place);
 
         var key = KeyOf(part.Name, Replace(part.Arguments[0].Value, origin));
-        var variable = options.Section.FindVariable(key) is { } name ? registry.FindVariable(name) : null;
-        throw Errors.KeyNotSet(place, key, variable?.Description);
+        var name = options.Section.FindVariable(key);
+        var description = name is null ? null : registry.FindVariable(name)?.Description;
+        var near = name is null || part.Name != Names.Var ? null : FindNearVariable(name, origin);
+        throw Errors.KeyNotSet(place, key, description, near);
     }
+
+    // A declared name is right: only its value is missing. A source can have the name itself with null.
+    private string? FindNearVariable(string name, Origin origin) => registry.FindVariable(name) is not null
+        ? null
+        : NearName.Find(
+            name,
+            origin.Values.VariableNames.Concat(registry.Variables.Select(variable => variable.Name))
+                .Where(known => !string.Equals(known, name, StringComparison.OrdinalIgnoreCase)));
 
     private void Log(ExpressionPart part, FunctionEntry? function, Result result, TimeSpan? time, Origin origin)
     {

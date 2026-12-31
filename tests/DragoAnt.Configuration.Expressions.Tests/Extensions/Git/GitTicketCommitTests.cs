@@ -26,14 +26,14 @@ public sealed class GitTicketCommitTests : IDisposable
     [InlineData(TicketStyle.Scope, "feat(login): add the page", null)]
     [InlineData(TicketStyle.Scope, "Call the method(ABC-50)", null)]
     public void The_id_is_at_the_start_of_the_subject(TicketStyle style, string subject, string? ticket) =>
-        new TicketFinder { Style = style }.InSubject(subject).Should().Be(ticket);
+        new TicketFinder { Style = style, Projects = ["ABC", "UTF"] }.InSubject(subject).Should().Be(ticket);
 
     [Fact]
     public void The_last_commit_counts_only_when_it_is_allowed_and_the_branch_has_no_ticket()
     {
         var folder = InitWithCommit("OPS-7 Add the login");
 
-        _git.Open(folder).Read(Text).Should().Be("none");
+        _git.Open(folder, UseProjects).Read(Text).Should().Be("none");
         _git.Open(folder, ReadCommit).Read(Text).Should().Be("OPS-7");
         TestRepository.Git(folder, "checkout", "-b", "feature/ABC-50");
         _git.Open(folder, ReadCommit).Read(Text).Should().Be("ABC-50");
@@ -88,7 +88,13 @@ public sealed class GitTicketCommitTests : IDisposable
         values.Read("~{stand}").Should().Be("OPS-7");
     }
 
-    private static void ReadCommit(GitExtension git) => git.TicketFromCommit = true;
+    private static void UseProjects(GitExtension git) => git.TicketProjects = ["ABC", "OPS"];
+
+    private static void ReadCommit(GitExtension git)
+    {
+        UseProjects(git);
+        git.TicketFromCommit = true;
+    }
 
     private static void Commit(string folder, string message) =>
         TestRepository.Git(folder, "commit", "--allow-empty", "-m", message);

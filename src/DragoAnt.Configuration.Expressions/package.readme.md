@@ -1,39 +1,41 @@
 # DragoAnt.Configuration.Expressions
 
-Write `~{...}` in a value of `appsettings.json`, `secrets.json` or `launchSettings.json`, and .NET configuration replaces it when the value is read. The value can come from the git branch, an environment variable, a file, the keyring of the system, 1Password, Vault, Docker, Kubernetes or your own function.
+Your .NET settings file has a password, or you edit it for every branch. Write an expression such as `~{branch}` there, and the library replaces it when the value is read. Only in development: in every other environment an expression stops the start.
 
 [Documentation](https://dragoant.github.io/Configuration/) · [Release notes](https://github.com/DragoAnt/Configuration/releases) · [Issues](https://github.com/DragoAnt/Configuration/issues)
 
 ## Use it
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions --prerelease
+dotnet add package DragoAnt.Configuration.Expressions
 ```
 
-This program runs as it is:
+This program runs as it is in a web project. It sets the environment in the code, because expressions are replaced only in `Development`:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Database", "retail-~{stand}"),
-        new("Main", "Server=db;Password=~{password | conn}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("stand", _ => "abc-50")
-        .AddFunc("password", _ => "ab;cd"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Database", "retail-~{branch | slug}"),
+    new("Main", "Server=db;Password=~{password | conn}"),
+    // Only for this example: without this key the branch comes from the git repository.
+    new("ConfigurationExpressions:GitBranch", "feature/abc-50"),
+]);
+builder.AddConfigurationExpressions(o => o
+    .AddExtension<GitExtension>()
+    .AddFunc("password", _ => "ab;cd"));
 
-Console.WriteLine(configuration["Database"]);
-// retail-abc-50
-Console.WriteLine(configuration["Main"]);
+Console.WriteLine(builder.Configuration["Database"]);
+// retail-feature-abc-50
+Console.WriteLine(builder.Configuration["Main"]);
 // Server=db;Password="ab;cd"
 ```
 
-In a web application or a worker, call `builder.AddConfigurationExpressions(o => o.AddExtension<GitExtension>())` after the last configuration source. `~{branch}` in a settings file is then the current git branch.
+`slug` makes a name from the branch. `conn` puts quotes around a password with a special character such as `;`, so that it does not break the connection string.
+
+In your own web application or worker, put the values into `appsettings.Development.json`, and call `builder.AddConfigurationExpressions(...)` after the last configuration source.
 
 ## Functions
 

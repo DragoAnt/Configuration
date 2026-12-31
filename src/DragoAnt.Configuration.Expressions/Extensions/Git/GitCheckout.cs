@@ -18,6 +18,9 @@ internal sealed class GitCheckout
 
     public string? Ticket(ExpressionContext context, TicketFinder tickets)
     {
+        // Before the branch is read, so that the mistake is found on every branch.
+        if (tickets.MissesProjects)
+            throw Errors.TicketProjectsMissing();
         if (Branch(context) is not { } branch)
             return null;
 

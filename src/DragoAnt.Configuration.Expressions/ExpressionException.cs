@@ -15,11 +15,12 @@ public sealed class ExpressionException : InvalidOperationException
         Details = mistakes;
         Mistakes = [.. mistakes.Select(mistake => new ExpressionMistake(mistake))];
         Keys = [.. mistakes.Select(mistake => mistake.Key).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
+        Data[Errors.CodeInData] = Code;
     }
 
     /// <summary>The stable id of the mistake, such as <c>no-value</c>; it is also the last part of the link in the message.</summary>
     /// <remarks>
-    /// With several mistakes it is the id of the first one, and <see cref="Mistakes"/> has all:
+    /// With several mistakes it is the id of the first one, and <see cref="Mistakes"/> has all. <c>Data["Code"]</c> has the same id:
     /// <see href="https://dragoant.github.io/Configuration/errors/#read-an-error"/>
     /// </remarks>
     /// <example><code>if (error.Code == "no-value") Console.Error.WriteLine(error.Keys[0]);</code></example>

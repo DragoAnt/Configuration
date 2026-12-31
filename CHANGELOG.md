@@ -1,6 +1,30 @@
 # Changelog
 
-## 0.1.0-beta.2
+## 1.0.0 - 2026-12-31
+
+The first stable version.
+
+**From now on** a breaking change of the public API, the syntax, the names and meaning of functions, formats, setting keys and options, their defaults, or an error id comes only with a major version. A minor version can add functions, formats and options. When your application has its own function or format with the new name, the start fails with `name-conflict`, and the error says how to rename yours or to switch the new one off.
+
+**Breaking**, compared with 0.1.0-beta.2:
+
+- A text on `ConfigurationExpressions:Presets`, or on the name of a preset in it, is the new error `preset-section` at the start. Before, it was ignored. Write the name of the preset into `ConfigurationExpressions:Preset`.
+- `~{ticket}` and `ctx.Ticket` need `TicketProjects` for `TicketStyle.Key`, the default. Without it they are the error `ticket-settings`, which `??` does not hide. Before, `release/beta-1` had the ticket `beta-1`. Add `git.TicketProjects = ["ABC"]` with the projects of your team.
+- `TicketStyle.Scope` finds a key such as `feat(ABC-50)` only when its project is in `TicketProjects`. Without projects only a number in the brackets counts, as in `fix(#123)`. Before, any 2 to 10 letters were a project, so `fix(utf-8)` had the ticket `utf-8`. When your team writes keys, add `git.TicketProjects = ["ABC"]`.
+- Only the package can derive from `ExpressionExtension` directly, and the context of `ExpressionExtension<TContext>` must extend `ExpressionContext`. Derive your extension from `ExpressionExtension<TContext>`.
+- Without a login for AWS, or with a profile that does not exist, `aws-secret` and `aws-param` have the id `store-unavailable`. Before, it was `function-stopped`, which stays for a login that is refused or expired, and when the package cannot check for a kept login with SSO, for example because a newer AWS SDK has moved a type. Correct a program that compares the id.
+- `AddConfigurationExpressions(this IHostApplicationBuilder)` is replaced by the generic `AddConfigurationExpressions<TBuilder>(this TBuilder)`, which returns the type of its builder: a `WebApplicationBuilder` or a `HostApplicationBuilder` in place of the interface. These types hide some members of the interface, so `.Properties`, `.Configuration.Add(source)`, `.Configuration.Build()`, `.Configuration.Properties` and `.Configuration.GetReloadToken()` directly behind the call do not compile any more. Write `AddConfigurationExpressions<IHostApplicationBuilder>(o => ...)` there, or `.Configuration.Sources.Add(source)` for a source. `.Services`, `.Environment`, `.Logging`, `.Metrics` and calls such as `.Configuration.AddJsonFile(...)` compile as before. A library that was compiled with beta 2 must be compiled again.
+
+New and fixed:
+
+- `WebApplication.CreateBuilder(args).AddConfigurationExpressions(o => ...).Build()` compiles, and so does the same chain with `Host.CreateApplicationBuilder(args)`.
+- The error for a variable that is not set names a similar one: `Did you mean Domain?`. This works for `~{var(Domian)}`.
+- `ExpressionException` has its id also in `Data["Code"]`, like the exceptions of .NET that the package throws.
+- The error `name-conflict` first says how to give your function another name, and then how to use a schema.
+- New [samples](https://dragoant.github.io/Configuration/samples/): a web application, a console application, tests and a container. `Console` and `Web` can be copied alone.
+- CI installs the packed engine into the samples, and all three packed packages into a test project for each framework. A release runs this test project before the push.
+
+## 0.1.0-beta.2 - 2026-12-31
 
 ### DragoAnt.Configuration.Expressions
 
@@ -21,7 +45,7 @@
     | `CommandTimeout`, on the options and on an extension | `FunctionTimeout` |
     | `AddBuiltInFunctions` | `AddBuiltIns` |
 
-- `GitContext` extends `ExpressionContext`, so `ctx.Expression.RunCommand(...)` is now `ctx.RunCommand(...)`. `ctx.Branch` is `null` without a branch; before, it ended the function with no value. The compiler does not warn: on a detached `HEAD`, `$"feature-{ctx.Branch}"` is now `feature-`, and `??` does not replace it. Check every use of `ctx.Branch`: write `ctx.Branch ?? throw ctx.NoValue()` to keep the old behaviour. `ctx.Worktree` is new and is also `null` when there is none.
+- `GitContext` extends `ExpressionContext`, so `ctx.Expression.RunCommand(...)` is now `ctx.RunCommand(...)`. `ctx.Branch` is `null` without a branch; before, it ended the function with no value. The compiler does not warn: on a detached `HEAD`, `$"feature-{ctx.Branch}"` is now `feature-`, and `??` does not replace it. Check every use of `ctx.Branch`: write `ctx.Branch ?? throw ctx.NoValue()` to keep the old behavior. `ctx.Worktree` is new and is also `null` when there is none.
 - The constructor of `ExpressionOptions` is internal. You get the options in the callback of `AddExpressions` or `AddConfigurationExpressions`.
 - The last part of the link in some errors has a new name: `failed-by-author` is `function-stopped`, `command-timeout` is `bad-timeout`, and `source-added-later` is `source-inserted`.
 - `config` with a key that nobody sets has the new id `key-not-set`. It was `no-value`, which now only means that a function or a store has nothing.
@@ -71,7 +95,7 @@ New and fixed:
 
 - Without any login, `azure-secret` has the new id `store-unavailable`. Before, it was `failed-by-author`. A login that is refused is `function-stopped`.
 
-## 0.1.0-beta.1
+## 0.1.0-beta.1 - 2026-12-30
 
 The first beta. The packages have builds for .NET Standard 2.0, .NET 10 and .NET 11, so they also work on .NET 8, .NET 9 and .NET Framework 4.8.
 

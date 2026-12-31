@@ -24,7 +24,11 @@ public sealed class GitVariableTests : IDisposable
     {
         var root = Build(
             null,
-            o => o.AddExtension<GitExtension>(git => git.AddFunc("stand", ctx => ctx.Branch?.ToUpperInvariant())),
+            o => o.AddExtension<GitExtension>(git =>
+            {
+                git.TicketProjects = ["ABC"];
+                git.AddFunc("stand", ctx => ctx.Branch?.ToUpperInvariant());
+            }),
             (Key, "feature/ABC-50"),
             ("Id", "~{ticket}"),
             ("Stand", "~{stand}"));
@@ -38,7 +42,7 @@ public sealed class GitVariableTests : IDisposable
     {
         var root = Build(
             null,
-            o => o.AddExtension<GitExtension>(git => git.TicketFromCommit = true),
+            o => o.AddExtension<GitExtension>(git => (git.TicketProjects, git.TicketFromCommit) = (["ABC"], true)),
             (Key, "main"),
             ("Db", "~{ticket ?? dev}"));
 
@@ -60,7 +64,7 @@ public sealed class GitVariableTests : IDisposable
     {
         var root = Build(
             _git.AddFolder("app"),
-            o => o.WithSchema("co", x => x.AddExtension<GitExtension>()).SectionName = section,
+            o => o.AddExtension<GitExtension>(UseProjects).WithSchema("co", x => x.AddExtension<GitExtension>()).SectionName = section,
             ("Db", text));
 
         Fail(root).Message.Should()
@@ -115,7 +119,7 @@ public sealed class GitVariableTests : IDisposable
     [InlineData("~{config(Db)}")]
     public void A_setting_that_reads_the_branch_is_an_error_and_no_endless_loop(string text)
     {
-        var root = Build(_git.Init(), null, (Key, text), ("Db", "~{branch ?? x}"));
+        var root = Build(_git.Init(), o => o.AddExtension<GitExtension>(UseProjects), (Key, text), ("Db", "~{branch ?? x}"));
 
         Fail(root).Message.Should().Contain(Key);
         var verify = root.VerifyExpressions;
@@ -163,7 +167,7 @@ public sealed class GitVariableTests : IDisposable
     {
         var root = Build(
             null,
-            o => o.UsePresets(),
+            o => o.UsePresets().AddExtension<GitExtension>(UseProjects),
             (Key, "~{var(name)}"),
             ("ConfigurationExpressions:Vars:name", "stage"),
             ("ConfigurationExpressions:Preset", choice),
@@ -173,6 +177,8 @@ public sealed class GitVariableTests : IDisposable
         Fail(root).Message.Should().EndWith("#preset-key");
         Fail(root).Message.Should().EndWith("#preset-key", "the branch is now kept, and the mistake is still there");
     }
+
+    private static void UseProjects(GitExtension git) => git.TicketProjects = ["ABC"];
 
     private static ExpressionException Fail(IConfiguration root)
     {

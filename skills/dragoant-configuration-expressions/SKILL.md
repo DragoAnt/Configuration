@@ -9,12 +9,20 @@ license: MIT
 ```jsonc
 {
   "ConnectionStrings": {
-    "Main": "Server=db;Database=retail-~{branch};Password=~{1pass(op://dev/retail/password) | conn}"
+    "Main": "Server=db;Database=retail-~{branch | slug};Password=~{1pass(op://dev/retail/password) | conn}"
   }
 }
 ```
 
-The application replaces `~{...}` when it reads the value. The file has no password, and the database name follows the git branch.
+The application replaces `~{...}` when it reads the value. The file has no password, and the database name follows the git branch: `retail-feature-abc-50` on `feature/abc-50`. This works only in development: in every other environment an expression stops the start.
+
+## When not to use it
+
+Say it to the user, and do not add the package, when the task is only one of these:
+
+- **Secrets in production.** Use the secret store of the team, or a configuration provider for it.
+- **One plain local password and nothing else.** `dotnet user-secrets` is enough.
+- **Services that are started together.** .NET Aspire starts them and gives them their addresses and connection strings.
 
 This folder has everything for work without web access:
 
@@ -38,10 +46,10 @@ The same for people: [the documentation](https://dragoant.github.io/Configuratio
 ## Add the package
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions --prerelease
+dotnet add package DragoAnt.Configuration.Expressions
 ```
 
-`--prerelease` is needed while there is only a beta. AWS and Azure have their own packages, with the same option: `DragoAnt.Configuration.Expressions.Aws` and `DragoAnt.Configuration.Expressions.Azure`.
+AWS and Azure have their own packages: `DragoAnt.Configuration.Expressions.Aws` and `DragoAnt.Configuration.Expressions.Azure`.
 
 <!-- no-run: starts a host that waits -->
 ```csharp
@@ -138,7 +146,7 @@ A value goes into the text as it is. A special character in it can break the tex
 
 Up to 8 formats run from left to right, after `??`: `~{ticket | lower | conn}`. Put `conn`, `json` or `url` last. There is no format to replace text: add your own with `o.AddFormat("name", value => ...)`, or in an extension with its `AddFormat`. When the code has `o.UseTextFormats = false` or `o.UseEscapeFormats = false`, the standard formats of this group are missing: do not switch `UseEscapeFormats` off yourself.
 
-`conn` is right only when the expression is the whole value of a pair: `Password=~{... | conn}`. It is wrong in `Database=retail-~{branch | conn}`, because it can put quotes in the middle of the value.
+`conn` is right only when the expression is the whole value of a pair: `Password=~{... | conn}`. It is wrong in `Database=retail-~{branch | conn}`, because it can put quotes in the middle of the value: write `Database=retail-~{branch | slug}`.
 
 ## Several environments, one word
 

@@ -16,6 +16,13 @@ dotnet test --solution Configuration.slnx
 - The tests of a keyring run on their own system: Windows, macOS or Linux.
 - No test needs an account of 1Password, AWS or Azure.
 
+`tests/DragoAnt.Configuration.Expressions.Package.Tests` is not in the solution, because it installs the packed packages. CI runs it with the packages of each build. To run it here, use a new version each time, because NuGet keeps the old one in its cache:
+
+```sh
+dotnet pack Configuration.slnx -c Release -p:Version=1.0.0-try.1 -o packages
+dotnet test --project tests/DragoAnt.Configuration.Expressions.Package.Tests -p:Version=1.0.0-try.1 -p:RestoreAdditionalProjectSources=../../packages
+```
+
 The tests use [xUnit v3](https://xunit.net/docs/getting-started/v3/cmdline) on the [Microsoft Testing Platform](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-intro) and [AwesomeAssertions](https://github.com/AwesomeAssertions/AwesomeAssertions). The build uses [DragoAnt.Build.Sdk](https://github.com/DragoAnt/Build.Sdk).
 
 ## Where to look
@@ -44,6 +51,6 @@ The engine is in `src/DragoAnt.Configuration.Expressions`.
 - **Errors.** Every error text ends with `Fix:` and `Docs:`. The link needs a section in `docs/errors.md`, and its last part is the `Code` of the exception. Do not change a code: programs and agents read it.
 - **The codes and the public API change only on purpose.** Two tests in `PublicApiTests.cs` compare them with a list, and a difference is shown as `+` for a new line and `-` for a missing one. For a code, change the list `Codes` in this file. For a type or a member, change the lines in `PublicApi.txt` next to it. Name each change in the changelog, and put a removed or changed line under Breaking.
 - **Doc comments.** Every public member has one sentence, one example and a link to its section on the site.
-- **Standard formats.** A new one can take a name that a user already has. So it comes only with a minor version, and the changelog names it.
+- **Versions.** A breaking change of the public API, the syntax, the names and meaning of functions, formats, setting keys and options, their defaults, or an error id comes only with a major version. A minor version can add functions, formats and options, and the changelog names them. When an application has its own function or format with the new name, the start fails with `name-conflict`, and the error says how to rename yours or to switch the new one off.
 - **Dependencies.** An extension that needs a new package gets its own package. The engine gets no new dependency.
-- **Examples.** A `csharp` block in the documentation is a complete program, and the `// ` lines after `Console.WriteLine` are its output. Use invented names, such as contoso and Robin Poe.
+- **Examples.** A `csharp` block in the documentation is a complete program, and the `// ` lines after `Console.WriteLine` are its output. It uses the application builder and starts as in [The examples](docs/README.md#the-examples). Use `ConfigurationBuilder` only where the text is about a program without a host or a test without an application, and say so there. Show only the lines that the page is about. Use invented names, such as contoso and Robin Poe.

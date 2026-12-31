@@ -4,36 +4,34 @@
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
 // A small repository, so that the program runs anywhere.
 var project = Directory.CreateTempSubdirectory("contoso-").FullName;
 Directory.CreateDirectory(Path.Combine(project, ".git"));
 File.WriteAllText(Path.Combine(project, ".git", "HEAD"), "ref: refs/heads/feature/abc-50\n");
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Database", "Server=db;Database=~{branch | conn}"),
-        new("Queue", "orders-~{worktree ?? main}"),
-        new("Urls", "http://localhost:~{port(5000)}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o =>
-    {
-        o.ContentRoot = project;
-        o.AddExtension<GitExtension>();
-    })
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Database", "Server=db;Database=retail-~{branch | slug}"),
+    new("Queue", "orders-~{worktree ?? main}"),
+    new("Urls", "http://localhost:~{port(5000)}"),
+]);
+builder.AddConfigurationExpressions(o =>
+{
+    o.ContentRoot = project;
+    o.AddExtension<GitExtension>();
+});
 
-Console.WriteLine(configuration["Database"]);
-// Server=db;Database=feature/abc-50
-Console.WriteLine(configuration["Queue"]);
+Console.WriteLine(builder.Configuration["Database"]);
+// Server=db;Database=retail-feature-abc-50
+Console.WriteLine(builder.Configuration["Queue"]);
 // orders-main
-Console.WriteLine(configuration["Urls"]);
+Console.WriteLine(builder.Configuration["Urls"]);
 // http://localhost:5000
 ```
 
-On a host you do not set `o.ContentRoot`: the host knows it.
+In your application, leave `o.ContentRoot` out: the host knows the folder of the project. The examples on this page set it only because their repository is in another folder.
 
 The repository is searched from the [content root](environments.md#content-root) upwards, as git does. A worktree and a submodule work too. The files are read directly, and the command `git` is needed only for a repository in the reftable format and for a [ticket from the last commit](#ticket-from-the-last-commit).
 
@@ -62,25 +60,23 @@ A branch often has a `/`. When a name must not have one, use the format [`slug`]
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
 // A small repository, so that the program runs anywhere.
 var project = Directory.CreateTempSubdirectory("contoso-").FullName;
 Directory.CreateDirectory(Path.Combine(project, ".git"));
 File.WriteAllText(Path.Combine(project, ".git", "HEAD"), "ref: refs/heads/feature/ABC-50-login\n");
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Id", "~{ticket}"), new("Database", "retail-~{ticket ?? dev | lower}")])
-    .AddExpressions(ExpressionMode.Expand, o =>
-    {
-        o.ContentRoot = project;
-        o.AddExtension<GitExtension>(git => git.TicketProjects = ["ABC", "OPS"]);
-    })
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Id", "~{ticket}"), new("Database", "retail-~{ticket ?? dev | lower}")]);
+builder.AddConfigurationExpressions(o =>
+{
+    o.ContentRoot = project;
+    o.AddExtension<GitExtension>(git => git.TicketProjects = ["ABC", "OPS"]);
+});
 
-Console.WriteLine(configuration["Id"]);
+Console.WriteLine(builder.Configuration["Id"]);
 // ABC-50
-Console.WriteLine(configuration["Database"]);
+Console.WriteLine(builder.Configuration["Database"]);
 // retail-abc-50
 ```
 
@@ -89,11 +85,11 @@ It has no value when the name has no ticket, and in the same cases as [`~{branch
 | Setting | What it does |
 | --- | --- |
 | `TicketStyles` | how your team writes an id: `Key` (the default), `Number` or `Scope` |
-| `TicketProjects` | the projects whose keys are tickets, in any letter case; without it any 2 to 10 letters are a project |
+| `TicketProjects` | the projects whose keys are tickets, in any letter case; `Key` needs at least one |
 | `TicketPattern` | [your own regular expression](#ticket-pattern) in place of the two above |
 | `TicketFromCommit` | also reads the [last commit](#ticket-from-the-last-commit); off by default |
 
-**Set `TicketProjects`.** Without it `fix/utf-8` gives `utf-8`, and `release/beta-1` gives `beta-1`.
+**Set `TicketProjects`.** Without it `~{ticket}` is an [error](errors.md#ticket-settings), because `release/beta-1` would have the ticket `beta-1`. `??` does not hide it. `Number`, `Scope` and `TicketPattern` work without it, but then `Scope` finds only numbers.
 
 `TicketStyle.Key`, for Jira, YouTrack and Linear. The id is at the start of the name or after a `/`, and no letter or digit follows it:
 
@@ -102,7 +98,7 @@ It has no value when the name has no ticket, and in the same cases as [`~{branch
 | `ABC-50`, `feature/ABC-50`, `feature/ABC-50-login`, `feature/ABC-50_x` | `ABC-50` |
 | `feature/abc-50` | `abc-50` |
 | `feature/ABC-50abc`, `feature/my-ABC-50`, `main` | no value |
-| `fix/utf-8`, `release/beta-1` with `TicketProjects` | no value |
+| `fix/utf-8`, `release/beta-1` | no value |
 
 `TicketStyle.Number`, for GitHub and GitLab. The number is in the same places, with `#` or `gh-` before it, or with `-` and a letter after it:
 
@@ -111,13 +107,13 @@ It has no value when the name has no ticket, and in the same cases as [`~{branch
 | `123-login`, `feature/123-login`, `#123`, `gh-123` | `123` |
 | `feature/123`, `release/1.2`, `release/2026-12`, `main` | no value |
 
-`TicketStyle.Scope`, for Conventional Commits. The id is a key or a number in the brackets:
+`TicketStyle.Scope`, for Conventional Commits. The id is a number in the brackets, or a key of one of the `TicketProjects`:
 
 | Branch or commit | `~{ticket}` |
 | --- | --- |
-| `feat(ABC-50)`, `feat(ABC-50): add the login` | `ABC-50` |
 | `fix(#123)`, `fix(123)` | `123` |
-| `feat(login): add the page` | no value |
+| `feat(ABC-50)`, `feat(ABC-50): add the login` | `ABC-50`, and no value without the project `ABC` |
+| `fix(utf-8)`, `feat(login): add the page` | no value |
 
 Several styles are allowed: `git.TicketStyles = TicketStyle.Key | TicketStyle.Number`. The first one in the order `Key`, `Number`, `Scope` wins, not the first one in the name.
 
@@ -187,24 +183,25 @@ Your own function in the Git extension gets a context with the branch and the ti
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
 // A small repository, so that the program runs anywhere.
 var project = Directory.CreateTempSubdirectory("contoso-").FullName;
 Directory.CreateDirectory(Path.Combine(project, ".git"));
 File.WriteAllText(Path.Combine(project, ".git", "HEAD"), "ref: refs/heads/feature/ABC-50-login\n");
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Database", "retail-~{stand ?? dev}")])
-    .AddExpressions(ExpressionMode.Expand, o =>
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand ?? dev}")]);
+builder.AddConfigurationExpressions(o =>
+{
+    o.ContentRoot = project;
+    o.AddExtension<GitExtension>(git =>
     {
-        o.ContentRoot = project;
-        o.AddExtension<GitExtension>(git => git
-            .AddFunc("stand", ctx => ctx.Ticket is { } id ? $"feature-{id.ToLowerInvariant()}" : null));
-    })
-    .Build();
+        git.TicketProjects = ["ABC"];
+        git.AddFunc("stand", ctx => ctx.Ticket is { } id ? $"feature-{id.ToLowerInvariant()}" : null);
+    });
+});
 
-Console.WriteLine(configuration["Database"]);
+Console.WriteLine(builder.Configuration["Database"]);
 // retail-feature-abc-50
 ```
 
@@ -226,5 +223,6 @@ Console.WriteLine(configuration["Database"]);
 | git cannot read the repository, which uses the reftable format | install git 2.45 or later |
 | the base is not a port number | write a whole number: `~{port(5000)}` |
 | the match of TicketPattern took longer than 1 s | write a simpler pattern, without a repetition inside a repetition such as `(a+)+` |
+| TicketProjects of the git extension is empty | set [`git.TicketProjects = ["ABC"]`](#ticket) with the projects of your team |
 
-`??` hides these errors only with [`FallbackOnFailure`](functions.md#fallbacks), then also a wrong base of `port`.
+`??` never hides the last one. It hides the others only with [`FallbackOnFailure`](functions.md#fallbacks), then also a wrong base of `port`.

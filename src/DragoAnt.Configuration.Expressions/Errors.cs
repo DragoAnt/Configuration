@@ -14,6 +14,7 @@ internal readonly record struct ErrorPlace(string Key, string Source, string Exp
 internal static partial class Errors
 {
     public const string FormatCode = "format-failed";
+    public const string CodeInData = "Code";
 
     private const string CommandNotFoundCode = "command-not-found";
     private const string KeyNotSetCode = "key-not-set";
@@ -90,6 +91,14 @@ internal static partial class Errors
         "the name of this preset has a comma; a choice with a comma is an error, because only one preset can be chosen.",
         "give the preset a name without a comma.",
         "several-presets");
+
+    public static ExpressionException PresetSectionWithText(string key, string source, string presetKey) => InValue(
+        key,
+        source,
+        "only the keys below this one count, so its own text has no effect.",
+        $"write the name of a preset into {presetKey} to choose it, and remove the text of this key; "
+        + "a value of a preset needs its own key below the name of the preset.",
+        "preset-section");
 
     public static ExpressionException PresetList(string key, string source, int length, int lengthBelow) => InValue(
         key,
@@ -267,9 +276,10 @@ internal static partial class Errors
         $"set TicketStyles or TicketProjects of the git extension to the names of your branches, set {branchKey}, or add a fallback with ??.",
         "no-value");
 
-    public static ExpressionException KeyNotSet(ErrorPlace place, string key, string? description) => InExpression(
+    public static ExpressionException KeyNotSet(ErrorPlace place, string key, string? description, string? near) => InExpression(
         place,
-        $"has no value: the key {key} is not set.{(description is null ? "" : $" It is: {description.TrimEnd().TrimEnd('.')}.")}",
+        $"has no value: the key {key} is not set.{(description is null ? "" : $" It is: {description.TrimEnd().TrimEnd('.')}.")}"
+        + DidYouMean(near),
         $"add {key} to a configuration source, or add a fallback with ??.",
         KeyNotSetCode);
 

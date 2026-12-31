@@ -19,12 +19,12 @@ internal static class ErrorTexts
     public static IReadOnlyList<string> Anchors { get; } =
         [.. ByMethod.Values.Select(AnchorOf).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
-    /// <summary>The methods whose code is not the anchor of the link; an exception of .NET has the code in its data.</summary>
+    /// <summary>The methods whose code is not the anchor of the link; every exception has the code in its data.</summary>
     public static IEnumerable<string> WithWrongCode => Errors
         .Where(error => CodeOf(error.Value) != AnchorOf(error.Value.Message))
         .Select(error => $"{error.Key}: '{CodeOf(error.Value)}'");
 
-    private static string? CodeOf(Exception error) => error is ExpressionException own ? own.Code : error.Data["Code"] as string;
+    private static string? CodeOf(Exception error) => error.Data["Code"] as string;
 
     private static string AnchorOf(string text) => text[(text.LastIndexOf('#') + 1)..];
 

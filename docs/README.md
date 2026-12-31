@@ -1,21 +1,28 @@
 # DragoAnt.Configuration.Expressions
 
-Write an expression in a settings file, and .NET configuration replaces it when the value is read:
+Your .NET settings file has a password, or you edit it for every branch. Write an expression such as `~{branch}` there, and the library replaces it when the value is read. Only in development: in every other environment an expression stops the start.
 
 ```jsonc
 {
-  "ConnectionStrings": {
-    "Main": "Server=localhost;Database=~{branch | conn};Password=~{1pass(op://dev/retail/password) | conn}"
-  }
+  "Database": "retail-~{branch | slug}",
+  "Password": "~{keyring(contoso)}"
 }
 ```
 
-`~{branch}` becomes the current git branch. `~{1pass(...)}` becomes a password from 1Password. Your code reads `ConnectionStrings:Main` as before.
+On the branch `feature/abc-50` your code reads `retail-feature-abc-50` for `Database`, and for `Password` the password from the keyring of your system. `slug` makes a name from the branch: small letters, digits and `-`.
 
-The library is for local development. It has two uses:
+The library has two uses:
 
 - **No plain password in a settings file.** The file holds a reference, and a store holds the password.
-- **One profile instead of one for each test environment.** The value follows the git branch, the worktree or your own function.
+- **One profile instead of one for each branch.** The value follows the git branch, the worktree or your own function.
+
+## When not to use it
+
+- **Secrets in production.** Use your secret store, or a configuration provider for it.
+- **One plain local password and nothing else.** `dotnet user-secrets` is enough.
+- **Services that you start together.** .NET Aspire starts them and gives them their addresses and connection strings.
+
+[Comparison](concepts/compare.md) has a table of these and other tools.
 
 ## Start
 
@@ -64,6 +71,31 @@ An extension does nothing until you add it with `AddExtension`.
 
 The [agent skill](https://github.com/DragoAnt/Configuration/tree/main/skills/dragoant-configuration-expressions) tells an agent how to use the library without reading a secret. The first package has it too, in the folder `skills`. Copy it to the place where your agent looks for skills.
 
+## The examples
+
+Most examples on these pages are a complete `Program.cs` of a web project, and the `// ` lines after `Console.WriteLine` are the output. A small one looks like this:
+
+```csharp
+using DragoAnt.Configuration.Expressions;
+
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Database", "retail-~{branch | slug}"),
+    new("ConfigurationExpressions:GitBranch", "feature/abc-50"),
+]);
+builder.AddConfigurationExpressions(o => o.AddExtension<GitExtension>());
+
+Console.WriteLine(builder.Configuration["Database"]);
+// retail-feature-abc-50
+```
+
+- `["--environment=Development"]` stands in place of `args`, so that the example runs the same everywhere. A program without an environment runs as `Production`, and there an expression is an [error](environments.md). In your application, write `args` and set the environment in the launch profile.
+- `AddInMemoryCollection` stands in place of your settings files. The expressions come after the last source.
+- The key `ConfigurationExpressions:GitBranch` stands in place of your git repository. In your application, leave it out.
+- In a worker or a console application, write [`Host.CreateApplicationBuilder`](host.md) in place of `WebApplication.CreateBuilder`.
+- `ConfigurationBuilder` is only in the examples for a program [without a host](builder.md) and for [tests](testing.md#test-your-own-functions) that start no application.
+
 ## Supported targets
 
 All three packages have a build for .NET Standard 2.0, .NET 10 and .NET 11. The build for .NET Standard is tested on .NET Framework 4.8 and .NET 9, and was tried by hand in a web host on .NET 8. The functions, the settings and the errors are the same everywhere, with these differences on .NET Framework:
@@ -79,7 +111,7 @@ The examples in these pages use new C#. A .NET Framework project has C# 7.3 by d
 
 | Example | Why | Use |
 | --- | --- | --- |
-| all with `WebApplication` or `WebApplicationFactory` | ASP.NET Core of today is only for .NET | [`Host.CreateApplicationBuilder`](host.md) |
+| all with `WebApplication` or `WebApplicationFactory`, so most of them | ASP.NET Core of today is only for .NET | [`Host.CreateApplicationBuilder`](host.md), with the package and the `using` lines that are shown there |
 | the repository or folder in [Environment](environment.md), [Git](git.md) and [Your own extension](extensions.md#add-functions-to-an-extension) | `Directory.CreateTempSubdirectory` does not exist | a folder of your own |
 | the two formats `short` in [Formats](formats.md#formats-of-an-extension) | a range such as `value[..3]` does not exist | `value.Substring(0, 3)` |
 | the message in [Must be last](builder.md#must-be-last) | `Split` with a text does not exist | `IndexOf` and `Substring` |

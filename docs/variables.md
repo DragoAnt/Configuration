@@ -4,22 +4,20 @@
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("ConfigurationExpressions:Vars:Domain", "~{stand}.contoso.example"),
-        new("ConfigurationExpressions:Vars:Db:Host", "db.~{var(Domain)}"),
-        new("Api", "https://api.~{var(Domain)}"),
-        new("Main", "Server=~{var(Db:Host)};Database=~{var(Db:Name) ?? retail}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => "abc-50"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("ConfigurationExpressions:Vars:Domain", "~{stand}.contoso.example"),
+    new("ConfigurationExpressions:Vars:Db:Host", "db.~{var(Domain)}"),
+    new("Api", "https://api.~{var(Domain)}"),
+    new("Main", "Server=~{var(Db:Host)};Database=~{var(Db:Name) ?? retail}"),
+]);
+builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"));
 
-Console.WriteLine(configuration["Api"]);
+Console.WriteLine(builder.Configuration["Api"]);
 // https://api.abc-50.contoso.example
-Console.WriteLine(configuration["Main"]);
+Console.WriteLine(builder.Configuration["Main"]);
 // Server=db.abc-50.contoso.example;Database=retail
 ```
 
@@ -36,18 +34,16 @@ When your code reads a variable, or when it needs a default, declare it with `Ad
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Main", "Server=~{var(Db:Host)};Database=retail")])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddVar("Db:Host", "the server of the database", "localhost")
-        .AddVar("Region", "the region of the reports"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Main", "Server=~{var(Db:Host)};Database=retail")]);
+builder.AddConfigurationExpressions(o => o
+    .AddVar("Db:Host", "the server of the database", "localhost")
+    .AddVar("Region", "the region of the reports"));
 
-Console.WriteLine(configuration["Main"]);
+Console.WriteLine(builder.Configuration["Main"]);
 // Server=localhost;Database=retail
-Console.WriteLine(configuration["ConfigurationExpressions:Vars:Db:Host"]);
+Console.WriteLine(builder.Configuration["ConfigurationExpressions:Vars:Db:Host"]);
 // localhost
 ```
 
@@ -65,21 +61,19 @@ Console.WriteLine(configuration["ConfigurationExpressions:Vars:Db:Host"]);
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Api", "https://api.~{var(Domain)}"),
-        new("ConfigurationExpressions:Vars:Domain", "contoso.example"),
-        new("ConfigurationExpressions:Vars:Domian", "localhost"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, _ => { })
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Api", "https://api.~{var(Domain)}"),
+    new("ConfigurationExpressions:Vars:Domain", "contoso.example"),
+    new("ConfigurationExpressions:Vars:Domian", "localhost"),
+]);
+builder.AddConfigurationExpressions(_ => { });
 
 try
 {
-    configuration.VerifyExpressions();
+    builder.Configuration.VerifyExpressions();
 }
 catch (ExpressionException error)
 {
@@ -116,18 +110,16 @@ An application can give the section another name. It is set only in the code, be
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("ContosoExpressions:Vars:Domain", "contoso.example"),
-        new("Api", "https://api.~{var(Domain)}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o.SectionName = "ContosoExpressions")
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("ContosoExpressions:Vars:Domain", "contoso.example"),
+    new("Api", "https://api.~{var(Domain)}"),
+]);
+builder.AddConfigurationExpressions(o => o.SectionName = "ContosoExpressions");
 
-Console.WriteLine(configuration["Api"]);
+Console.WriteLine(builder.Configuration["Api"]);
 // https://api.contoso.example
 ```
 

@@ -62,6 +62,9 @@ internal sealed class TicketFinder
         set => _pattern = value is null ? null : CreatePattern(value);
     }
 
+    /// <summary>Says that keys are looked for, but nobody said which ones are tickets.</summary>
+    public bool MissesProjects => _pattern is null && Style.HasFlag(TicketStyle.Key) && _projects.Count == 0;
+
     public string? InBranch(string branch) => Find(BranchStyles, branch);
 
     public string? InSubject(string subject) => Find(SubjectStyles, subject);
@@ -98,15 +101,11 @@ internal sealed class TicketFinder
                 continue;
             for (var match = expression.Match(text); match.Success; match = match.NextMatch())
             {
-                if (match.Groups[ProjectGroup] is not { Success: true } project || IsAllowed(project.Value))
+                if (match.Groups[ProjectGroup] is not { Success: true } project || _projects.Contains(project.Value))
                     return match.Groups[TicketGroup].Value;
             }
         }
 
         return null;
     }
-
-    private bool IsAllowed(string project) => _projects.Count > 0
-        ? _projects.Contains(project)
-        : project.Length is >= 2 and <= 10 && project.All(char.IsAsciiLetter);
 }

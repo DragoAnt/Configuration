@@ -19,10 +19,6 @@ public sealed class GitTicketTests : IDisposable
     [InlineData("feature/abc-50", "abc-50")]
     [InlineData("robin/feature/ABC-50/try-2", "ABC-50")]
     [InlineData("ABC-50/OPS-7", "ABC-50")]
-    [InlineData("ABCDEFGHIJ-1", "ABCDEFGHIJ-1")]
-    [InlineData("ABCDEFGHIJK-1", None)]
-    [InlineData("A-1", None)]
-    [InlineData("AB2-1", None)]
     [InlineData("feature/ABC-50abc", None)]
     [InlineData("feature/ABC-50ü", None)]
     [InlineData("feature/ABC50", None)]
@@ -32,7 +28,7 @@ public sealed class GitTicketTests : IDisposable
     [InlineData("feat(ABC-50)", None)]
     [InlineData("dependabot/nuget/x-1.2.3", None)]
     [InlineData("main", None)]
-    public void A_key_is_found_without_any_setting(string branch, string ticket) => Read(branch).Should().Be(ticket);
+    public void A_key_is_at_the_start_or_after_a_slash(string branch, string ticket) => Read(branch).Should().Be(ticket);
 
     [Theory]
     [InlineData("feature/ABC-50", "ABC-50")]
@@ -45,8 +41,7 @@ public sealed class GitTicketTests : IDisposable
     [InlineData("net-11", None)]
     [InlineData("dependabot/nuget/x-1.2.3", None)]
     [InlineData("main", None)]
-    public void With_projects_only_their_keys_are_found(string branch, string ticket) =>
-        Read(branch, git => git.TicketProjects = Projects).Should().Be(ticket);
+    public void Only_the_keys_of_the_projects_are_found(string branch, string ticket) => Read(branch).Should().Be(ticket);
 
     [Fact]
     public void A_project_can_have_one_letter_or_a_digit()
@@ -74,24 +69,32 @@ public sealed class GitTicketTests : IDisposable
         Read(branch, git => git.TicketStyles = TicketStyle.Number).Should().Be(ticket);
 
     [Theory]
-    [InlineData("feat(ABC-50)", "ABC-50")]
-    [InlineData("robin/feat(ABC-50)-login", "ABC-50")]
     [InlineData("fix(#123)", "123")]
     [InlineData("fix(123)", "123")]
+    [InlineData("robin/fix(123)-login", "123")]
+    [InlineData("fix(utf-8)/fix(123)", "123")]
+    [InlineData("fix(utf-8)", None)]
+    [InlineData("feat(ABC-50)", None)]
     [InlineData("feat(login)", None)]
+    [InlineData("fix(123", None)]
+    [InlineData("fix(123abc)", None)]
+    [InlineData("(123)", None)]
+    [InlineData("feature/123", None)]
+    [InlineData("main", None)]
+    public void Without_projects_a_scope_gives_only_a_number(string branch, string ticket) =>
+        Read(branch, git => git.TicketStyles = TicketStyle.Scope).Should().Be(ticket);
+
+    [Theory]
+    [InlineData("feat(ABC-50)", "ABC-50")]
+    [InlineData("robin/feat(ABC-50)-login", "ABC-50")]
+    [InlineData("feat(OPS-7)", "OPS-7")]
+    [InlineData("feat(#123)", "123")]
+    [InlineData("feat(utf-8)", None)]
     [InlineData("feat(ABC-50", None)]
     [InlineData("feat(ABC-50abc)", None)]
     [InlineData("(ABC-50)", None)]
     [InlineData("feature/ABC-50", None)]
-    [InlineData("main", None)]
-    public void A_scope_gives_the_id_in_the_brackets(string branch, string ticket) =>
-        Read(branch, git => git.TicketStyles = TicketStyle.Scope).Should().Be(ticket);
-
-    [Theory]
-    [InlineData("feat(utf-8)", None)]
-    [InlineData("feat(OPS-7)", "OPS-7")]
-    [InlineData("feat(#123)", "123")]
-    public void The_projects_count_for_a_key_in_a_scope(string branch, string ticket) => Read(branch, git =>
+    public void With_projects_a_scope_also_gives_a_key(string branch, string ticket) => Read(branch, git =>
     {
         git.TicketStyles = TicketStyle.Scope;
         git.TicketProjects = Projects;
@@ -103,7 +106,7 @@ public sealed class GitTicketTests : IDisposable
     [InlineData("feat(ABC-50)", "ABC-50")]
     [InlineData("main", None)]
     public void The_first_style_of_the_enum_wins(string branch, string ticket) =>
-        Read(branch, git => git.TicketStyles = All).Should().Be(ticket);
+        Read(branch, git => (git.TicketStyles, git.TicketProjects) = (All, Projects)).Should().Be(ticket);
 
     [Theory]
     [InlineData("")]
@@ -128,14 +131,17 @@ public sealed class GitTicketTests : IDisposable
             .Contain("??").And.NotContain("hunter2").And.EndWith("#no-value");
 
         Open(null).Fail("~{ticket}").Should().Contain($"has no value: {noBranch}");
-        _git.Open(_git.AddFolder("app")).Fail("~{ticket}").Should().Contain($"has no value: {noBranch}");
+        _git.Open(_git.AddFolder("app"), UseProjects).Fail("~{ticket}").Should().Contain($"has no value: {noBranch}");
     }
 
     [Fact]
     public void An_own_function_gets_the_ticket()
     {
-        static void AddStand(GitExtension git) =>
+        static void AddStand(GitExtension git)
+        {
+            UseProjects(git);
             git.AddFunc("stand", ctx => ctx.Ticket is { } id ? $"feature-{id.ToLowerInvariant()}" : null);
+        }
 
         Open("feature/ABC-50", AddStand).Read("~{stand ?? dev}").Should().Be("feature-abc-50");
         Open("main", AddStand).Read("~{stand ?? dev}").Should().Be("dev");
@@ -176,11 +182,13 @@ public sealed class GitTicketTests : IDisposable
     private string? Read(string branch, Action<GitExtension>? configure = null) =>
         Open(branch, configure).Read($"~{{ticket ?? {None}}}");
 
-    /// <summary>Opens a repository on this branch, or with a detached HEAD.</summary>
+    private static void UseProjects(GitExtension git) => git.TicketProjects = Projects;
+
+    /// <summary>Opens a repository on this branch, or with a detached HEAD; the projects are set unless the test configures it.</summary>
     private LocalValues<GitExtension> Open(string? branch, Action<GitExtension>? configure = null)
     {
         _git.AddFolder("main", ".git");
         TestRepository.WriteHead(_git.Main, branch is null ? new string('a', 40) : $"ref: refs/heads/{branch}\n");
-        return _git.Open(_git.Main, configure);
+        return _git.Open(_git.Main, configure ?? UseProjects);
     }
 }

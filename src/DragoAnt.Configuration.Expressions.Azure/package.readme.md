@@ -7,7 +7,7 @@ Write `~{azure-secret(vault, name)}` in a value of `appsettings.json`, and .NET 
 ## Use it
 
 ```sh
-dotnet add package DragoAnt.Configuration.Expressions.Azure --prerelease
+dotnet add package DragoAnt.Configuration.Expressions.Azure
 az login
 ```
 
@@ -27,15 +27,13 @@ A test needs no Azure account. A plain value from a later source replaces the ex
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Password", "~{azure-secret(contoso-dev, db-password)}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddExtension<AzureExtension>())
-    .AddInMemoryCollection([new("Password", "test-password")])
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Password", "~{azure-secret(contoso-dev, db-password)}")]);
+builder.AddConfigurationExpressions(o => o.AddExtension<AzureExtension>());
+builder.Configuration.AddInMemoryCollection([new("Password", "test-password")]);
 
-Console.WriteLine(configuration["Password"]);
+Console.WriteLine(builder.Configuration["Password"]);
 // test-password
 ```
 

@@ -134,6 +134,8 @@ internal sealed class PresetChooser(ExpressionOptions options, SourceValues plai
 
         public bool RemembersReads => true;
 
+        public IEnumerable<string> VariableNames => plain.VariableNames;
+
         public string? Preset => throw Errors.PresetReadsItself(presetKey, raw.Source);
 
         public RawValue ReadFinal(string key)
