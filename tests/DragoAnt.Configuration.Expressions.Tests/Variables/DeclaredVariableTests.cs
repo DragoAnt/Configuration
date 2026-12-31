@@ -90,7 +90,37 @@ public sealed class DeclaredVariableTests
 
         error.Code.Should().Be("key-not-set");
         error.Message.Should().Contain($"the key {Vars}:Host is not set. It is: the server of the database.").And
-            .Contain($"Fix: add {Vars}:Host");
+            .Contain($"Fix: add {Vars}:Host").And.NotContain("Did you mean");
+    }
+
+    [Fact]
+    public void A_typo_in_a_variable_suggests_only_the_name()
+    {
+        var error = Fail(Build(o => o.AddVar("Domain", "the domain name", "contoso.example"), ("Main", "~{var(Domian)}")));
+
+        error.Code.Should().Be("key-not-set");
+        error.Message.Should().Contain("Did you mean Domain?").And.NotContain("contoso.example").And.NotContain("the domain name");
+    }
+
+    [Fact]
+    public void A_missing_variable_with_no_near_name_gets_no_suggestion()
+    {
+        var error = Fail(Build(o => o.AddVar("Domain", "the domain name", "contoso.example"), ("Main", "~{var(Queue)}")));
+
+        error.Code.Should().Be("key-not-set");
+        error.Message.Should().NotContain("Did you mean").And.NotContain("contoso.example");
+    }
+
+    [Theory]
+    [InlineData("~{var('Domian')}")]
+    [InlineData("~{var(~{config(Name)})}")]
+    public void A_hidden_variable_gets_no_suggestion(string text)
+    {
+        var error = Fail(Build(o => o.AddVar("Domain", "the domain name", "contoso.example"), ("Name", "Domian"), ("Main", text)));
+
+        error.Code.Should().Be("key-not-set");
+        error.Message.Should().Contain("The key is not shown").And.NotContain("Did you mean").And
+            .NotContain("Domian").And.NotContain("Domain").And.NotContain("contoso.example");
     }
 
     [Fact]

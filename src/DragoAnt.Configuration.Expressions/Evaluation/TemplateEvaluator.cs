@@ -222,8 +222,12 @@ internal sealed class TemplateEvaluator(
             throw Errors.HiddenKeyNotSet(place);
 
         var key = KeyOf(part.Name, Replace(part.Arguments[0].Value, origin));
-        var variable = options.Section.FindVariable(key) is { } name ? registry.FindVariable(name) : null;
-        throw Errors.KeyNotSet(place, key, variable?.Description);
+        var name = options.Section.FindVariable(key);
+        var variable = name is null ? null : registry.FindVariable(name);
+        var near = name is not null && variable is null
+            ? NearName.Find(name, registry.Variables.Select(each => each.Name))
+            : null;
+        throw Errors.KeyNotSet(place, key, variable?.Description, near);
     }
 
     private void Log(ExpressionPart part, FunctionEntry? function, Result result, TimeSpan? time, Origin origin)

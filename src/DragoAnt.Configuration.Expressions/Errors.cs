@@ -267,9 +267,10 @@ internal static partial class Errors
         $"set TicketStyles or TicketProjects of the git extension to the names of your branches, set {branchKey}, or add a fallback with ??.",
         "no-value");
 
-    public static ExpressionException KeyNotSet(ErrorPlace place, string key, string? description) => InExpression(
+    public static ExpressionException KeyNotSet(ErrorPlace place, string key, string? description, string? near = null) => InExpression(
         place,
-        $"has no value: the key {key} is not set.{(description is null ? "" : $" It is: {description.TrimEnd().TrimEnd('.')}.")}",
+        $"has no value: the key {key} is not set.{DidYouMean(near)}"
+        + (description is null ? "" : $" It is: {description.TrimEnd().TrimEnd('.')}."),
         $"add {key} to a configuration source, or add a fallback with ??.",
         KeyNotSetCode);
 
