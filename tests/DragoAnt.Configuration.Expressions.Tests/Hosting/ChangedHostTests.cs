@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Microsoft.Extensions.Configuration.Json;
+using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 
@@ -110,22 +111,28 @@ public sealed class ChangedHostTests : IDisposable
         CallResult.Of(builder.Configuration).Should().Be(CallResult.NotCertain);
     }
 
-    [Fact]
-    public void An_older_host_without_defaults_is_not_certain()
-    {
-        _variables.Set("Development", null);
-        var result = "";
-
-        using var host = new HostBuilder().ConfigureAppConfiguration(configuration => result = CallResult.Of(configuration)).Build();
-
-        result.Should().Be(CallResult.NotCertain);
-    }
-
-    [Fact]
-    public void A_value_that_the_code_has_set_does_not_choose_the_environment()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_value_that_the_code_has_set_does_not_choose_the_environment(bool addsFiles)
     {
         var builder = CreateBuilder();
         builder.Configuration["Environment"] = "Development";
+        if (addsFiles)
+            AddFiles(builder.Configuration);
+
+        CallResult.Of(builder.Configuration).Should().Be(CallResult.NotCertain);
+    }
+
+    [Fact]
+    public void The_files_a_second_time_do_not_prove_the_environment_of_a_source_between_the_ones_of_the_host()
+    {
+        var builder = CreateBuilder();
+        var file = builder.Configuration.Sources.OfType<JsonConfigurationSource>().First();
+        builder.Configuration.Sources.Insert(
+            builder.Configuration.Sources.IndexOf(file),
+            new MemoryConfigurationSource { InitialData = [new("Environment", "Development")] });
+        AddFiles(builder.Configuration);
 
         CallResult.Of(builder.Configuration).Should().Be(CallResult.NotCertain);
     }
@@ -166,6 +173,9 @@ public sealed class ChangedHostTests : IDisposable
 
         CallResult.Of(builder.Configuration).Should().Be(expected);
     }
+
+    private static void AddFiles(IConfigurationBuilder configuration) =>
+        configuration.AddJsonFile("appsettings.json", true).AddJsonFile("appsettings.Development.json", true);
 
     private static bool IsOfApplication(IConfigurationSource source) =>
         source is JsonConfigurationSource or EnvironmentVariablesConfigurationSource { Prefix: null or "" };

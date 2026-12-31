@@ -41,6 +41,32 @@ public sealed class ChangedWebHostTests : IDisposable
     }
 
     [Theory]
+    [InlineData(null, null, "Production")]
+    [InlineData("Development", null, "Development")]
+    [InlineData("Staging", null, "Staging")]
+    [InlineData("Development", "Production", "Production")]
+    [InlineData("Production", "Development", "Development")]
+    public void The_older_web_host_without_defaults_is_trusted(string? variable, string? setting, string expected)
+    {
+        _variables.Set("Staging", variable);
+        var (result, environment) = ("", "");
+#pragma warning disable ASPDEPR004, ASPDEPR008 // Applications still have it.
+        var builder = new WebHostBuilder().Configure(_ => { }).ConfigureAppConfiguration((context, configuration) =>
+        {
+            environment = context.HostingEnvironment.EnvironmentName;
+            result = CallResult.Of(configuration);
+        });
+        if (setting is not null)
+            builder.UseEnvironment(setting);
+
+        using var host = builder.Build();
+#pragma warning restore ASPDEPR004, ASPDEPR008
+
+        environment.Should().Be(expected);
+        result.Should().Be(expected == "Development" ? CallResult.Replaced : $"not-local: {expected}");
+    }
+
+    [Theory]
     [InlineData(null, null)]
     [InlineData("Development", null)]
     [InlineData("Production", null)]

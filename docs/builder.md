@@ -205,7 +205,7 @@ static IConfigurationRoot Open(string preset, string typed) => new Configuration
 
 The expressions work for the sources that are added before them. So call `AddExpressions` once, after the last source.
 
-A second call is allowed. It adds functions and formats, and the expressions then also work for the sources that were added in between. Without a mode, as in `AddExpressions(_ => { })`, it keeps the environment and the mode of the first call. With a mode, the mode of the last call counts for all values. A setting such as `o.FunctionTimeout` or `o.UseTextFormats` keeps its value until a call changes it, and then it counts for all values too. When a call throws, nothing of it is added.
+A second call is allowed. It adds functions and formats, and the expressions then also work for the sources that were added in between. Without a mode, as in `AddExpressions(_ => { })`, it keeps a mode that the first call has passed. Otherwise it looks for the [environment](environments.md#which-environment-counts) again, and the stricter one of the two calls wins, also when the first call was made before the host. With a mode, the mode of the last call counts for all values. A setting such as `o.FunctionTimeout` or `o.UseTextFormats` keeps its value until a call changes it, and then it counts for all values too. When a call throws, nothing of it is added.
 
 **Register before other threads read.** Finish all calls before the configuration is used on more than one thread. The list of functions has no lock, so a call at the same time as a read is not safe. Reads on many threads are fine: a function still runs once.
 

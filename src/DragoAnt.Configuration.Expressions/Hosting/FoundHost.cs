@@ -7,10 +7,10 @@ using Microsoft.Extensions.Hosting;
 
 namespace DragoAnt.Configuration.Expressions.Hosting;
 
-/// <summary>What the sources of a configuration builder tell about the host before the expressions are added.</summary>
+/// <summary>What the sources of a configuration builder tell about the host when the expressions are added.</summary>
 /// <remarks>
-/// Only the sources of a host with defaults that nobody has changed give its environment for certain, and so does a builder that no host
-/// has made. In every other case all signs count, and the host can still have another environment.
+/// Only the sources from which a host has read its environment give it for certain, and so does a builder that has no sign of a host.
+/// In every other case all signs count, and the host can still have another environment.
 /// </remarks>
 internal sealed class FoundHost
 {
@@ -19,29 +19,34 @@ internal sealed class FoundHost
 
     private static readonly string[] Variables = ["DOTNET_ENVIRONMENT", "ASPNETCORE_ENVIRONMENT"];
 
-    private FoundHost(EnvironmentNames environments, string? contentRoot) =>
-        (EnvironmentNames, ContentRoot) = (environments, contentRoot);
+    private readonly IConfigurationBuilder _builder;
+    private readonly IConfigurationSource[] _sources;
+    private readonly bool _isInSystemFolder;
+
+    private FoundHost(IConfigurationBuilder builder, Func<string> readCurrentFolder)
+    {
+        var folder = CurrentFolder(readCurrentFolder);
+        _builder = builder;
+        _sources = [.. builder.Sources.Select(source => source is RememberingSource remembering ? remembering.Source : source)];
+        _isInSystemFolder = string.Equals(folder, Environment.SystemDirectory, StringComparison.OrdinalIgnoreCase);
+
+        IConfigurationProvider[] all = [.. Flatten(Providers())];
+        IConfigurationProvider[] own = [.. all.Where(IsOwn)];
+        var host = HostSources();
+        EnvironmentNames = host is null ? SignsIn(all, own, CanHaveHost(own)) : new() { Found = [EnvironmentOf(host)] };
+
+        // The host completes a relative path in the same way.
+        ContentRoot = Read(host ?? own, HostDefaults.ContentRootKey) is { Length: > 0 } path
+            ? Path.Combine(AppContext.BaseDirectory, path)
+            : BasePath() ?? folder;
+    }
 
     public EnvironmentNames EnvironmentNames { get; }
 
     /// <summary>Null when there is no host, no base path and no current folder.</summary>
     public string? ContentRoot { get; }
 
-    public static FoundHost In(IConfigurationBuilder builder, Func<string> readCurrentFolder)
-    {
-        IConfigurationProvider[] all = [.. Flatten(ProvidersOf(builder))];
-        IConfigurationProvider[] own = [.. all.Where(IsOwn)];
-        var host = HostSourcesOf(builder);
-        var environments = host is null
-            ? SignsIn(all, own, canHaveHost: builder.Properties.ContainsKey(FileProviderKey))
-            : new() { Found = [EnvironmentOf(host)] };
-
-        // The host completes a relative path in the same way.
-        var root = Read(host ?? own, HostDefaults.ContentRootKey) is { Length: > 0 } path
-            ? Path.Combine(AppContext.BaseDirectory, path)
-            : BasePathOf(builder) ?? CurrentFolder(readCurrentFolder);
-        return new(environments, root);
-    }
+    public static FoundHost In(IConfigurationBuilder builder, Func<string> readCurrentFolder) => new(builder, readCurrentFolder);
 
     private static EnvironmentNames SignsIn(IConfigurationProvider[] all, IConfigurationProvider[] own, bool canHaveHost)
     {
@@ -60,40 +65,65 @@ internal sealed class FoundHost
         };
     }
 
-    /// <summary>The sources from which a host with defaults has read its environment, or null when this is not certain.</summary>
-    private static IConfigurationProvider[]? HostSourcesOf(IConfigurationBuilder builder)
+    // In ConfigureHostConfiguration there is no base path yet, and the host reads files and later sources that are not known here.
+    private bool CanHaveHost(IConfigurationProvider[] own) =>
+        _builder.Properties.ContainsKey(FileProviderKey)
+        || (_builder is not IConfigurationRoot && _sources.FirstOrDefault() is MemoryConfigurationSource { InitialData: null })
+        || Read(own, HostDefaults.ContentRootKey) is not null
+        || own.Any(HasPrefixOfHost);
+
+    /// <summary>The sources from which the host has read its environment, or null when this is not certain.</summary>
+    private IConfigurationProvider[]? HostSources()
     {
-        if (builder is not IConfigurationRoot root)
+        if (_builder is not IConfigurationRoot root)
         {
-            return builder.Sources.OfType<ChainedConfigurationSource>().Where(source => source.ShouldDisposeConfiguration)
+            if (_sources.FirstOrDefault() is ChainedConfigurationSource first && IsOfOlderHost(first))
+                return [new ChainedConfigurationProvider(first)];
+
+            return _sources.OfType<ChainedConfigurationSource>().Where(source => source.ShouldDisposeConfiguration)
                 .Select(source => new IConfigurationProvider[] { new ChainedConfigurationProvider(source) })
                 .FirstOrDefault(HasDefaults);
         }
 
         // ConfigurationManager begins with an empty source in memory, so a source before it was inserted later.
-        var providers = root.Providers.Skip(builder.Sources.TakeWhile(source => source is not MemoryConfigurationSource { InitialData: null }).Count())
+        var providers = root.Providers.Skip(_sources.TakeWhile(source => source is not MemoryConfigurationSource { InitialData: null }).Count())
             .ToArray();
 
         // The host reads its environment, then adds appsettings.json and the file of this environment: so the name of the file proves it.
         var readings = Enumerable.Range(0, providers.Length)
             .Where(index => SourceKind.IsFile(providers[index], "appsettings.json"))
             .Select(index => providers.Take(index).ToArray())
-            .Where(before => HasDefaults(before)
-                && providers.ElementAtOrDefault(before.Length + 1) is { } next
-                && SourceKind.IsFile(next, $"appsettings.{EnvironmentOf(before)}.json"))
             .ToList();
-        return readings.Select(EnvironmentOf).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1 ? readings[0] : null;
+        return readings.Count > 0
+            && Proves(readings[0])
+            && readings.Where(Proves).Select(EnvironmentOf).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1
+                ? readings[0]
+                : null;
+
+        bool Proves(IConfigurationProvider[] before) =>
+            HasDefaults(before)
+            && providers.ElementAtOrDefault(before.Length + 1) is { } next
+            && SourceKind.IsFile(next, $"appsettings.{EnvironmentOf(before)}.json");
     }
 
-    // A host with defaults always has a content root before it adds a file; a program that adds the same variables does not set it.
-    private static bool HasDefaults(IConfigurationProvider[] sources) =>
-        Read(sources, HostDefaults.ContentRootKey) is not null
-        && Flatten(sources).Any(provider => SourceKind.PrefixOf(provider) is "DOTNET_" or "ASPNETCORE_" || SourceKind.HidesPrefix(provider));
+    // HostBuilder and WebHostBuilder give their own configuration first; it begins with an empty source, or with the variables of ASP.NET Core.
+    private bool IsOfOlderHost(ChainedConfigurationSource first) =>
+        _builder.Properties.ContainsKey(FileProviderKey)
+        && first is { ShouldDisposeConfiguration: true, Configuration: IConfigurationRoot inner }
+        && inner.Providers.FirstOrDefault() is { } start
+        && (start is MemoryConfigurationProvider memory ? !memory.Any() : SourceKind.PrefixOf(start) == "ASPNETCORE_");
+
+    // Only the content root tells such a host from an empty one with the same variables; in the system folder of Windows .NET writes none.
+    private bool HasDefaults(IConfigurationProvider[] sources) =>
+        (_isInSystemFolder || Read(sources, HostDefaults.ContentRootKey) is not null)
+        && Flatten(sources).Any(provider => HasPrefixOfHost(provider) || SourceKind.HidesPrefix(provider));
+
+    private static bool HasPrefixOfHost(IConfigurationProvider provider) => SourceKind.PrefixOf(provider) is "DOTNET_" or "ASPNETCORE_";
 
     private static string EnvironmentOf(IConfigurationProvider[] host) => Read(host, HostDefaults.EnvironmentKey) ?? Environments.Production;
 
-    private static IEnumerable<IConfigurationProvider> ProvidersOf(IConfigurationBuilder builder) =>
-        builder is IConfigurationRoot root ? root.Providers : builder.Sources.Select(ReadAside).OfType<IConfigurationProvider>();
+    private IEnumerable<IConfigurationProvider> Providers() =>
+        _builder is IConfigurationRoot root ? root.Providers : _sources.Select(ReadAside).OfType<IConfigurationProvider>();
 
     // ConfigurationBuilder has no values before Build, and a source of the application can be slow, throw or watch a file.
     private static IConfigurationProvider? ReadAside(IConfigurationSource source)
@@ -149,8 +179,8 @@ internal sealed class FoundHost
     }
 
     // The type of the provider is in a package that is not referenced; it names the path of a file also when the file does not exist.
-    private static string? BasePathOf(IConfigurationBuilder builder) =>
-        builder.Properties.TryGetValue(FileProviderKey, out var value) && value is IFileProvider files
+    private string? BasePath() =>
+        _builder.Properties.TryGetValue(FileProviderKey, out var value) && value is IFileProvider files
             ? Path.GetDirectoryName(files.GetFileInfo("appsettings.json").PhysicalPath)
             : null;
 }

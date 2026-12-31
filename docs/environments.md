@@ -1,6 +1,6 @@
 # Environments and modes
 
-Expressions are replaced only in the environment `Development`. In every other environment an expression is an error, and no function runs.
+Expressions are replaced only in the environment `Development`. In every other environment an expression is an error, and no function runs; only code that changes `builder.Environment` itself must say it with [`o.EnvironmentName`](#say-the-environment-yourself).
 
 This is the rule that the .NET host uses for user secrets. A developer machine has the stores and a person who can unlock them. A production server gets its secrets in another way.
 
@@ -35,7 +35,7 @@ An expression cannot be replaced when, for example, its function is not added or
 
 `AddExpressions` finds the environment by itself:
 
-- **On a usual host** it is the environment that the host has read. The key `environment` in `appsettings.json` and a variable `ENVIRONMENT` do not change it. Usual hosts are `WebApplication.CreateBuilder`, `CreateSlimBuilder`, `Host.CreateApplicationBuilder`, `Host.CreateDefaultBuilder` and `WebApplicationFactory`.
+- **On a usual host** it is the environment that the host has read. The key `environment` in `appsettings.json` and a variable `ENVIRONMENT` do not change it. Usual hosts are `WebApplication.CreateBuilder`, `CreateSlimBuilder`, `Host.CreateApplicationBuilder`, `Host.CreateDefaultBuilder` and `WebApplicationFactory`, and also `new HostBuilder()`, as in Azure Functions, and `new WebHostBuilder()`.
 - **Without a host** it is the key `environment` of a source in memory, of the command line, or of environment variables with a prefix, together with the variables `DOTNET_ENVIRONMENT` and `ASPNETCORE_ENVIRONMENT`. Each of them that is set must be local. A file does not count, and neither does a section of it.
 - **When nothing is set** it is `Production`.
 
@@ -47,8 +47,9 @@ Sometimes the call cannot know what the host has read:
 
 - the sources of the host were removed, for example with `Sources.Clear()`, or a source between them names another environment,
 - the code has set `builder.Configuration["Environment"]` to another name than the one of the host,
-- the host has no defaults, such as `Host.CreateEmptyApplicationBuilder` and `new HostBuilder()`, or it is the `WebHost` of ASP.NET Core 2,
-- there is no host, but the builder has a base path from `SetBasePath`. It looks the same as a host without sources.
+- the host has no defaults, such as `Host.CreateEmptyApplicationBuilder`, or it is the `WebHost` of ASP.NET Core 2,
+- the call is in `ConfigureHostConfiguration`, where the host has not read its environment yet. Move it to `ConfigureAppConfiguration`,
+- there is no host, but the builder looks like the one of a host: it has a base path from `SetBasePath`, the key `contentRoot`, or variables with the prefix `DOTNET_` or `ASPNETCORE_`.
 
 Then every place that can name the environment counts, and nothing is guessed:
 
@@ -86,7 +87,7 @@ Console.WriteLine(builder.Configuration["Database"]);
 **The call cannot see two changes.** Set `o.EnvironmentName` when your program does this:
 
 - It changes `builder.Environment.EnvironmentName` after the builder was made. The configuration still has the old name.
-- It makes an empty host with a content root, and then adds the same sources as a usual host by hand. The empty host has not read their environment.
+- It makes an empty host with a content root, or in the folder `C:\Windows\System32`, and then adds the same sources as a usual host by hand. The empty host has not read their environment.
 
 ## Add a local environment
 

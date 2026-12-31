@@ -36,8 +36,9 @@ public static class ExpressionConfigurationExtensions
     /// local, and without any of them it is <c>Production</c>. When the host can have another environment than the found one, the call throws:
     /// set <see cref="ExpressionOptions.EnvironmentName"/> then.
     /// The log of the host is not known here: set <see cref="ExpressionOptions.LoggerFactory"/>, or the entries, also the warnings, stay in
-    /// memory until a later call sets it or adds the host. After an earlier call it adds to it and keeps its mode, its environment and its
-    /// settings, and the sources in between are replaced too. When the call throws, nothing of it is added:
+    /// memory until a later call sets it or adds the host. After an earlier call it adds to it and keeps its settings and a mode that the
+    /// program has passed. It looks for the environment again, and all that were found must be local. The sources in between are replaced
+    /// too. When the call throws, nothing of it is added:
     /// <see href="https://dragoant.github.io/Configuration/builder/#call-it-once-and-last"/>
     /// </remarks>
     /// <example>
@@ -83,23 +84,26 @@ public static class ExpressionConfigurationExtensions
         Action<ExpressionOptions> configure,
         Func<string> readCurrentFolder)
     {
-        if (FindSource(builder) is not null)
-        {
-            return AddExpressions(
-                builder,
-                configure,
-                (options, earlier) => earlier!.Environments is { } names ? options.SettingsOf(names) : earlier);
-        }
+        var earlier = FindSource(builder)?.Settings;
+        if (earlier is { Environments: null })
+            return AddExpressions(builder, configure, (_, _) => earlier);
+        if (earlier is { Environments: { OfHost.Count: > 0 } known })
+            return AddExpressions(builder, configure, (options, _) => options.SettingsOf(known));
 
         var host = FoundHost.In(builder, readCurrentFolder);
+        var names = host.EnvironmentNames;
+        if (earlier is not null)
+            names = names with { Found = [.. names.Found.Union(earlier.Environments!.Found, StringComparer.OrdinalIgnoreCase)] };
+
         return AddExpressions(
             builder,
             options =>
             {
-                options.UseFoundContentRoot(host.ContentRoot);
+                if (earlier is null)
+                    options.UseFoundContentRoot(host.ContentRoot);
                 configure(options);
             },
-            (options, _) => options.SettingsOf(host.EnvironmentNames));
+            (options, _) => options.SettingsOf(names));
     }
 
     internal static IConfigurationBuilder AddExpressions(

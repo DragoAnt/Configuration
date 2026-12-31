@@ -14,8 +14,8 @@ internal static partial class Errors
 
     public static ExpressionException EnvironmentNotCertain(string found) => InCall(
         $"AddExpressions found the environment '{found}', but a host can have another one: its sources were removed or changed, "
-        + "or it has no defaults, or the builder only has a base path.",
-        $"add the line {TellEnvironment} to the call. "
+        + "or it has no defaults, or the builder only has a base path, a content root or variables like the one of a host.",
+        $"add the line {TellEnvironment} to the call. In ConfigureHostConfiguration, move the call to ConfigureAppConfiguration. "
         + """Without a host, write o.EnvironmentName = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production"; there.""",
         "environment-not-certain");
 

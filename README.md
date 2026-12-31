@@ -215,7 +215,7 @@ An expression is a placeholder that calls a function. Other names for this are s
 ## Key features
 
 - **Read time, not load time.** A value is replaced when it is read. An override and a reloaded file work as before. [How it works](https://dragoant.github.io/Configuration/concepts/how-it-works/)
-- **Only in development.** In every other environment no function runs, and an expression in a value is an error. [Environments](https://dragoant.github.io/Configuration/environments/)
+- **Only in development.** In every other environment no function runs, and an expression in a value is an error; only code that changes `builder.Environment` itself must say it with `o.EnvironmentName`. [Environments](https://dragoant.github.io/Configuration/environments/)
 - **All mistakes at the start.** With `VerifyExpressions()`, one error lists every wrong key, with the fix and a link. [Errors](https://dragoant.github.io/Configuration/errors/)
 - **Special characters.** A format makes a password safe for a connection string, JSON or an address. [Formats](https://dragoant.github.io/Configuration/formats/)
 - **One package for a company.** Put your functions in one method, `AddContoso()`, and use it in every project. [Extensions](https://dragoant.github.io/Configuration/extensions/)

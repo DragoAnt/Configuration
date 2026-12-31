@@ -4,6 +4,9 @@ namespace DragoAnt.Configuration.Expressions.Provider;
 
 internal sealed class RememberingSource(IConfigurationSource source) : IConfigurationSource
 {
+    /// <summary>The source as the application has added it.</summary>
+    public IConfigurationSource Source { get; } = source;
+
     public IConfigurationProvider? Provider { get; private set; }
 
     public static void Wrap(IList<IConfigurationSource> sources)
@@ -15,5 +18,5 @@ internal sealed class RememberingSource(IConfigurationSource source) : IConfigur
         }
     }
 
-    public IConfigurationProvider Build(IConfigurationBuilder builder) => Provider = source.Build(builder);
+    public IConfigurationProvider Build(IConfigurationBuilder builder) => Provider = Source.Build(builder);
 }

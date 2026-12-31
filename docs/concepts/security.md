@@ -17,7 +17,7 @@ This is true only when no plain secret is left in the file. For `secrets.json` t
 - **A program that runs as you.** It can read the keyring, call `op`, read the token file of Vault, or start your application. Some stores ask you first, others do not.
 - **Your running application.** It has the real values in its memory, and its own code can print them.
 - **A person with access to the store.** The rights in 1Password, Vault, AWS or Azure decide who can read a secret.
-- **Production.** The library does not manage secrets there. Expressions are replaced only in [local environments](../environments.md), unless your code says otherwise.
+- **Production.** The library does not manage secrets there. Expressions are replaced only in [local environments](../environments.md), unless your code says otherwise; code that changes `builder.Environment` itself must say it with [`o.EnvironmentName`](../environments.md#say-the-environment-yourself).
 
 ## A shared remote store
 

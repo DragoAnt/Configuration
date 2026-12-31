@@ -82,6 +82,21 @@ public abstract class FoundHostTests : IDisposable
         Path.IsPathFullyQualified(source.Options.ContentRoot!).Should().BeTrue();
     }
 
+    // A Windows service starts there, and .NET then writes no content root into the configuration.
+    [Theory]
+    [InlineData("Development", CallResult.Replaced)]
+    [InlineData("Production", "not-local: Production")]
+    public void It_works_in_the_system_folder(string environment, string expected)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows has this folder.");
+        Directory.SetCurrentDirectory(Environment.SystemDirectory);
+        var result = "";
+
+        using var host = Build(Arguments(environment), null, null, configuration => result = CallResult.Of(configuration));
+
+        result.Should().Be(expected);
+    }
+
     [Fact]
     public void The_branch_is_read_without_a_content_root()
     {
