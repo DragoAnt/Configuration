@@ -82,7 +82,7 @@ jobs:
       - run: dotnet build Configuration.slnx -m:2
       - name: Make the computer odd
         run: |
-          odd="$RUNNER_TEMP/做好事/it's a repo"
+          odd="$RUNNER_TEMP/做好事/odd repo" # No ': the .NET SDK itself cannot pack below such a folder.
           mkdir -p "$odd/temp" && git init "$odd"
           temp="$odd/temp"
           if [ "$RUNNER_OS" = Windows ]; then
