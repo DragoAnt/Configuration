@@ -22,11 +22,11 @@ You can combine them. `secrets.json`, `launchSettings.json` and environment vari
 
 ## Packages
 
-**Date:** 2026-12-31. **Our version:** 1.0.0. The versions, dates, frameworks and licenses of the others come from their files on nuget.org. Something is wrong? Please [tell us](https://github.com/DragoAnt/Configuration/issues).
+**Date:** 2026-12-31. **Our version:** 0.2.0. The versions, dates, frameworks and licenses of the others come from their files on nuget.org. Something is wrong? Please [tell us](https://github.com/DragoAnt/Configuration/issues).
 
 | Package | Version, date | .NET | License |
 | --- | --- | --- | --- |
-| [DragoAnt.Configuration.Expressions](https://github.com/DragoAnt/Configuration) | 1.0.0 | .NET Standard 2.0, .NET 10, .NET 11 | MIT |
+| [DragoAnt.Configuration.Expressions](https://github.com/DragoAnt/Configuration) | 0.2.0 | .NET Standard 2.0, .NET 10, .NET 11 | MIT |
 | [ConfigurationSubstitutor](https://github.com/molinch/ConfigurationSubstitutor) | 1.5.1, 2023-03-22 | .NET Standard 2.0, .NET 6 | MIT |
 | [Steeltoe.Configuration.Placeholder](https://steeltoe.io/) | 4.3.1, 2026-11-06 | .NET 8, .NET 10 | Apache-2.0 |
 | [Workleap.Extensions.Configuration.Substitution](https://www.nuget.org/packages/Workleap.Extensions.Configuration.Substitution) | 1.2.39, 2026-12-13 | .NET Standard 2.0, .NET 8 | Apache-2.0 |

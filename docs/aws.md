@@ -41,7 +41,7 @@ aws sso login --profile contoso-dev
 
 `aws configure sso` is needed once. A profile with a key or with `role_arn` works too.
 
-A real login with `aws login` or with SSO was not tested. The tests use a container and a small server that answers like AWS.
+This library is not yet tested with a real account of AWS, so neither with `aws login` nor with SSO. The tests use a container and a small server that answers like AWS.
 
 ## Store a value
 

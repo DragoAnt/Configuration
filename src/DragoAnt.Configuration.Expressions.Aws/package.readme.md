@@ -1,6 +1,6 @@
 # DragoAnt.Configuration.Expressions.Aws
 
-Write `~{aws-secret(name)}` or `~{aws-param(name)}` in a value of `appsettings.json`, and .NET configuration replaces it with the value from AWS Secrets Manager or Parameter Store when the value is read. It uses the login of the AWS CLI.
+Write `~{aws-secret(name)}` or `~{aws-param(name)}` in a value of `secrets.json` or `appsettings.Development.json`, and .NET configuration replaces it with the value from AWS Secrets Manager or Parameter Store when the value is read. It uses the login of the AWS CLI.
 
 [Documentation](https://dragoant.github.io/Configuration/aws/) · [Release notes](https://github.com/DragoAnt/Configuration/releases) · [Issues](https://github.com/DragoAnt/Configuration/issues)
 

@@ -41,7 +41,7 @@ Console.WriteLine(await client.GetStringAsync("/"));
 - `app.Configuration.VerifyExpressions()` in the application checks all values at the start. So put a plain value over **every** key with an expression that the test machine cannot replace.
 - An expression in this late source is an [error](errors.md#later-source). Use plain values only.
 - A function does not run when a plain value is over its expression, so the check does not see the [variables](variables.md) that it reads. Declare each of them in the application with [`o.AddVar`](variables.md#declare-a-variable), or the start fails with [`unused-variable`](errors.md#unused-variable).
-- Another way is a test environment: `builder.UseEnvironment("Test")`. The environment is then not local, and an expression that no test value covers stops the start. This finds a forgotten key on every machine.
+- Another way is a test environment: `builder.UseEnvironment("Test")`. The environment is then not local, and an expression that no test value covers is an error, with `VerifyExpressions()` at the start. This finds a forgotten key on every machine.
 
 ## An application with MustBeLast
 
@@ -169,7 +169,7 @@ using DragoAnt.Configuration.Expressions;
 using Microsoft.Extensions.Configuration;
 
 // Only for this example: a test reads the real file of the project.
-File.WriteAllText("appsettings.json", """
+File.WriteAllText("appsettings.Development.json", """
     {
       "Main": "Server=db;Password=~{1pass(op://dev/retail/password) | conn}",
       "Cache": "~{env(CACHE)}",
@@ -179,7 +179,7 @@ File.WriteAllText("appsettings.json", """
 
 var configuration = new ConfigurationBuilder()
     .SetBasePath(Directory.GetCurrentDirectory())
-    .AddJsonFile("appsettings.json")
+    .AddJsonFile("appsettings.Development.json")
     .AddExpressions(ExpressionMode.Expand, o => o
         .AddFunc(OnePasswordExtension.Names.OnePass, (ctx, reference) => "fake")
         .AddFunc(EnvironmentExtension.Names.Env, (ctx, name) => "fake")) // must be last

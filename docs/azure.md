@@ -36,7 +36,7 @@ The library asks these tools for a login, in this order, and takes the first tha
 3. Visual Studio
 4. Azure PowerShell
 
-A real login with Azure was not tested. The tests use a container and a small server that answers like Key Vault.
+This library is not yet tested with a real account of Azure. The tests use a container and a small server that answers like Key Vault.
 
 ## Store a value
 

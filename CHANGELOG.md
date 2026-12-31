@@ -1,10 +1,10 @@
 # Changelog
 
-## 1.0.0 - 2026-12-31
+## 0.2.0 - 2026-12-31
 
-The first stable version.
+This version is not stable yet. Before 1.0.0 a minor version can change the API, and the changelog says how to adapt.
 
-**From now on** a breaking change of the public API, the syntax, the names and meaning of functions, formats, setting keys and options, their defaults, or an error id comes only with a major version. A minor version can add functions, formats and options. When your application has its own function or format with the new name, the start fails with `name-conflict`, and the error says how to rename yours or to switch the new one off.
+A minor version can also add functions, formats and options. When your application has its own function or format with the new name, the start fails with `name-conflict`, and the error says how to rename yours or to switch the new one off.
 
 **Breaking**, compared with 0.1.0-beta.2:
 
@@ -23,11 +23,12 @@ New and fixed:
     - Before, this call without an earlier one was the error `expressions-missing`. After an earlier call it still adds to it.
     - `AddConfigurationExpressions` stays, and adds the check at the start and the log of the host. Both calls work together in any order: there is one check, and the stricter environment wins.
 - `WebApplication.CreateBuilder(args).AddConfigurationExpressions(o => ...).Build()` compiles, and so does the same chain with `Host.CreateApplicationBuilder(args)`.
-- The error for a variable that is not set names a similar one: `Did you mean Domain?`. This works for `~{var(Domian)}`.
+- The error for a variable that is not set names a similar one: `Did you mean Domain?`. This works for `~{var(Domian)}`. Thanks to [@SuNeK9](https://github.com/SuNeK9), who sent the same fix in [#10](https://github.com/DragoAnt/Configuration/pull/10).
 - `ExpressionException` has its id also in `Data["Code"]`, like the exceptions of .NET that the package throws.
 - The error `name-conflict` first says how to give your function another name, and then how to use a schema.
 - `aws-secret` and `aws-param` work with `aws login` of the AWS CLI 2.32 and newer, which needs no IAM Identity Center. Without a session the error is `store-unavailable`, and its fix names `aws login` and `aws sso login`. The Aws package has the new dependency `AWSSDK.Signin`, which brings `BouncyCastle.Cryptography` to an application on .NET Framework.
 - New [samples](https://dragoant.github.io/Configuration/samples/): a web application, a console application, tests and a container. `Console` and `Web` can be copied alone.
+- `check-secrets.cs` of the skill writes UTF-8, so a path or a key with letters such as `做好事` is shown and not `???`.
 - CI installs the packed engine into the samples, and all three packed packages into a test project for each framework. A release runs this test project before the push.
 
 ## 0.1.0-beta.2 - 2026-12-31

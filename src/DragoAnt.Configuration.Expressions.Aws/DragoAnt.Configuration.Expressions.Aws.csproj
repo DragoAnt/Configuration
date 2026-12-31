@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>AWS for expressions in .NET configuration values: write ~{aws-secret(name)} or ~{aws-param(name)} in appsettings.json, and the value comes from AWS Secrets Manager or Parameter Store when it is read. It uses the login of the AWS CLI, from aws login or aws sso login.</Description>
+    <Description>AWS for expressions in .NET configuration values: write ~{aws-secret(name)} or ~{aws-param(name)} in secrets.json or appsettings.Development.json, and the value comes from AWS Secrets Manager or Parameter Store when it is read. It uses the login of the AWS CLI, from aws login or aws sso login.</Description>
     <PackageTags>$(PackageTags);configuration;appsettings;connection-string;placeholder;expressions;secrets;aws;secrets-manager;aws-secrets-manager;parameter-store;ssm</PackageTags>
   </PropertyGroup>
 

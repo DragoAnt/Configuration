@@ -334,7 +334,7 @@ Console.WriteLine(builder.Configuration["Author"]);
 - It runs in the [content root](environments.md#content-root). Without one, it runs in the folder of the program file, such as the folder of `git`.
 - Only absolute folders in `PATH` are searched, not the current folder and not the folder of the application. You can also give an absolute path.
 - A `.cmd` or `.bat` file is not started. On Windows, use the `.exe` or `.com` file.
-- The output is read as UTF-8. A command whose output is not UTF-8 is an error.
+- The output is read as UTF-8. A command whose output is not UTF-8 is an error. On Windows this can be your own .NET program: it writes other letters than ASCII in the encoding of the console, until it sets `Console.OutputEncoding = Encoding.UTF8`.
 
 `null` for a failed command can hide a problem behind `??`. To make it an error, write `ctx.RunCommand(...) ?? throw ctx.Fail(...)`.
 

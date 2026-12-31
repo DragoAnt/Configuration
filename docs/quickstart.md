@@ -32,14 +32,14 @@ Replace the content of `appsettings.Development.json`:
 
 ## 4. Add the expressions to the application
 
-Replace the content of `Program.cs`:
+Replace the content of `Program.cs`. `CreateBuilder` has already added the settings files, the user secrets and the environment variables:
 
 <!-- no-run: needs a web host and a git repository -->
 ```csharp
 using DragoAnt.Configuration.Expressions;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Configuration.AddExpressions(o => o.AddExtension<GitExtension>()); // must be last: values added below are not replaced
+builder.Configuration.AddExpressions(o => o.AddExtension<GitExtension>()); // must be last
 
 var app = builder.Build();
 app.Configuration.VerifyExpressions();
@@ -48,10 +48,7 @@ app.MapGet("/", (IConfiguration configuration) => configuration["Database"]);
 app.Run();
 ```
 
-- `CreateBuilder` has already added the settings files, the user secrets and the environment variables. When you add a source of your own, add it before `AddExpressions`. Do not call `AddUserSecrets` again: a second one would win over the environment variables and the command line.
-- `VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read.
-
-In a program without a host you add the sources yourself, and the expressions come last in the chain. It needs the packages of these sources:
+A program without a host adds the sources itself, and the expressions come last in the chain. It needs the packages of these sources, and here `Database` is in the user secrets:
 
 <!-- no-run: needs the settings files of a project and a git repository -->
 ```csharp
@@ -62,11 +59,19 @@ var configuration = new ConfigurationBuilder()
     .AddJsonFile("appsettings.json")
     .AddUserSecrets<Program>()
     .AddEnvironmentVariables()
-    .AddExpressions(o => o.AddExtension<GitExtension>()) // must be last
+    .AddExpressions(o => o.AddExtension<GitExtension>()) // must be last: values added below are not replaced
     .Build();
 
 configuration.VerifyExpressions();
+
+Console.WriteLine(configuration["Database"]);
+// retail-feature-abc-50
 ```
+
+Set `DOTNET_ENVIRONMENT=Development` before you run this one: a console program without this variable runs as `Production`.
+
+- `VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read.
+- When you add a source of your own, add it before `AddExpressions`. With `CreateBuilder`, do not call `AddUserSecrets` again: a second one would win over the environment variables and the command line.
 
 [The configuration builder](builder.md) says more about both.
 
@@ -84,7 +89,7 @@ retail-feature-abc-50
 
 Stop the application, change the branch with `git checkout -b feature/abc-51`, and start it again. The text is now `retail-feature-abc-51`. The branch is read once, so a running application keeps the old one.
 
-**It works only in development.** `dotnet run` uses the launch profile, which sets the environment `Development`. In every other environment the application does not start with this value. [Environments and modes](environments.md) says why, and how to change it.
+**It works only in development.** `dotnet run` uses the launch profile, which sets the environment `Development`. In every other environment this value is an error. [Environments and modes](environments.md) says why, and how to change it.
 
 ## The first secret from 1Password
 

@@ -145,8 +145,13 @@ public sealed class CommandRunnerTests : IDisposable
     }
 
     [Fact]
-    public void The_command_runs_in_the_content_root() =>
-        Context(_temp.Path).RunCommand(Probe.File, "folder").Should().EndWith(Path.GetFileName(_temp.Path));
+    public void The_command_runs_in_the_content_root()
+    {
+        const string name = "做好事 пароль";
+        var root = Directory.CreateDirectory(Path.Combine(_temp.Path, name)).FullName;
+
+        Context(root).RunCommand(Probe.File, "folder").Should().EndWith(Path.Combine(Path.GetFileName(_temp.Path), name));
+    }
 
     [Theory]
     [InlineData(null)]

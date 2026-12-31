@@ -18,6 +18,7 @@ internal static class ProcessRunner
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
         start.StandardOutputEncoding = Encoding.UTF8;
+        start.StandardErrorEncoding = Encoding.UTF8;
 
         using var process = Process.Start(start)!;
         process.StandardInput.Close();

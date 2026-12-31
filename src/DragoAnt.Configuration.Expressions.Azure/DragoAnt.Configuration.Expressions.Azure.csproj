@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>Azure for expressions in .NET configuration values: write ~{azure-secret(vault, name)} in appsettings.json, and the value comes from Azure Key Vault when it is read. It uses the login of the Azure CLI, the Azure Developer CLI, Visual Studio or Azure PowerShell.</Description>
+    <Description>Azure for expressions in .NET configuration values: write ~{azure-secret(vault, name)} in secrets.json or appsettings.Development.json, and the value comes from Azure Key Vault when it is read. It uses the login of the Azure CLI, the Azure Developer CLI, Visual Studio or Azure PowerShell.</Description>
     <PackageTags>$(PackageTags);configuration;appsettings;connection-string;placeholder;expressions;secrets;azure;key-vault;keyvault;azure-key-vault</PackageTags>
   </PropertyGroup>
 

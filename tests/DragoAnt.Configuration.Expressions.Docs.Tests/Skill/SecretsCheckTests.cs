@@ -324,6 +324,20 @@ public sealed class SecretsCheckTests(SecretsCheck check) : IClassFixture<Secret
         noProject.Error.Should().Contain("project");
     }
 
+    [Fact]
+    public async Task Every_letter_of_a_path_and_a_name_is_shown()
+    {
+        var file = check.Write("""{ "做好事": 1 }""", "做好事", "secrets.json");
+        var missing = Path.Combine(Path.GetDirectoryName(file)!, "missing.json");
+
+        var result = await SecretsCheck.Run([file]);
+        var noFile = await SecretsCheck.Run([missing]);
+
+        ShouldBe(result, 0, ("做好事", Plain));
+        result.Output.Should().Contain($"File: {file}");
+        noFile.Error.Should().Contain(missing);
+    }
+
     private static string WithMarker(string marker) => $$"""
         {
           // {{marker}} password

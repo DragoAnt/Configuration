@@ -37,6 +37,8 @@ The settings file holds only the reference to the password, so an agent that rea
 
 ## Requirements
 
+**Status:** not stable yet. Before 1.0.0 a minor version can change the API, and the [changelog](CHANGELOG.md) says how to adapt. The library is not yet tested with a real account of 1Password, AWS and Azure, only with stand-ins and containers.
+
 | What | Needed |
 | --- | --- |
 | .NET | .NET 8 or later, or .NET Framework: the package has `netstandard2.0`, `net10.0` and `net11.0`. The tests run on .NET 9, 10 and 11 and on .NET Framework 4.8 |
@@ -60,7 +62,29 @@ dotnet user-secrets init
 dotnet user-secrets set Database 'retail-~{branch | slug}'
 ```
 
-Then add the expressions to the configuration builder, as the last call:
+### In a web application or a worker
+
+Add the expressions as the last call. `CreateBuilder` has already added the settings files, the user secrets and the environment variables:
+
+<!-- no-run: needs the user secrets of a project and a git repository -->
+```csharp
+using DragoAnt.Configuration.Expressions;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddExpressions(o => o.AddExtension<GitExtension>()); // must be last
+
+var app = builder.Build();
+app.Configuration.VerifyExpressions();
+
+app.MapGet("/", (IConfiguration configuration) => configuration["Database"]);
+app.Run();
+```
+
+Start it with `dotnet run`: its launch profile sets the environment `Development`. On the branch `feature/abc-50` the page shows `retail-feature-abc-50`.
+
+### With a ConfigurationBuilder
+
+Here you add the sources yourself, and the expressions come last in the chain:
 
 <!-- no-run: needs the user secrets of a project and a git repository -->
 ```csharp
@@ -80,29 +104,15 @@ Console.WriteLine(configuration["Database"]);
 // retail-feature-abc-50
 ```
 
-This is the output on the branch `feature/abc-50`. `slug` makes a name from the branch: small letters, digits and `-`. This example needs no account. Set `DOTNET_ENVIRONMENT=Development` before you run it: a console program without this variable runs as `Production`.
+Set `DOTNET_ENVIRONMENT=Development` before you run it: a console program without this variable runs as `Production`.
 
-### In a web application or a worker
+### What the calls do
 
-`CreateBuilder` has already added the settings files, the user secrets and the environment variables. So only the last call is left:
-
-<!-- no-run: needs the user secrets of a project and a git repository -->
-```csharp
-using DragoAnt.Configuration.Expressions;
-
-var builder = WebApplication.CreateBuilder(args);
-builder.Configuration.AddExpressions(o => o.AddExtension<GitExtension>()); // must be last
-
-var app = builder.Build();
-app.Configuration.VerifyExpressions();
-
-app.MapGet("/", (IConfiguration configuration) => configuration["Database"]);
-app.Run();
-```
+`slug` makes a name from the branch: small letters, digits and `-`. Both examples need no account.
 
 `VerifyExpressions()` finds all wrong expressions at the start, not one by one when they are read. The host of a worker has no `Configuration`, so write `builder.Configuration.VerifyExpressions()` there, also after `Build()`.
 
-Do not call `AddUserSecrets` again there: a second one would win over the environment variables and the command line.
+With `CreateBuilder`, do not call `AddUserSecrets` again: a second one would win over the environment variables and the command line.
 
 **What `AddExpressions` does not do:** it checks nothing at the start without `VerifyExpressions()`, and it writes no log without `o.LoggerFactory`. The second way, [`AddConfigurationExpressions` on the host builder](https://dragoant.github.io/Configuration/host/), does the same and adds the check and the log of the host.
 

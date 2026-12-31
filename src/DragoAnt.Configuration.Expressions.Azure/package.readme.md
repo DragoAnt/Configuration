@@ -1,6 +1,6 @@
 # DragoAnt.Configuration.Expressions.Azure
 
-Write `~{azure-secret(vault, name)}` in a value of `appsettings.json`, and .NET configuration replaces it with the secret from Azure Key Vault when the value is read. It uses the login of the Azure CLI, the Azure Developer CLI, Visual Studio or Azure PowerShell.
+Write `~{azure-secret(vault, name)}` in a value of `secrets.json` or `appsettings.Development.json`, and .NET configuration replaces it with the secret from Azure Key Vault when the value is read. It uses the login of the Azure CLI, the Azure Developer CLI, Visual Studio or Azure PowerShell.
 
 [Documentation](https://dragoant.github.io/Configuration/azure/) · [Release notes](https://github.com/DragoAnt/Configuration/releases) · [Issues](https://github.com/DragoAnt/Configuration/issues)
 

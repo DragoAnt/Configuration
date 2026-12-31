@@ -18,5 +18,5 @@
 <rect class="b" x="395" y="320" width="215" height="76" rx="12"/><text class="h" x="502" y="351" text-anchor="middle">Git branch</text><text class="c" x="502" y="377" text-anchor="middle">feature/abc-50</text>
 <rect class="b" x="650" y="320" width="215" height="76" rx="12"/><text class="h" x="757" y="351" text-anchor="middle">Keyring</text><text class="n" x="757" y="377" text-anchor="middle">of your computer</text>
 <path class="l" d="M520 320C540 280 570 262 592 226" marker-end="url(#a)"/><path class="l" d="M740 320C720 280 690 262 668 226" marker-end="url(#a)"/>
-<text class="n" x="600" y="441" text-anchor="middle"><tspan class="h">Only in development.</tspan> In every other environment an expression stops the start.</text>
+<text class="n" x="600" y="441" text-anchor="middle"><tspan class="h">Only in development.</tspan> In every other environment an expression is an error.</text>
 </svg>

@@ -3,7 +3,7 @@
 Use presets when one application runs against several environments, and one word must choose between them. A preset is a named section that is laid over the other values.
 
 ```jsonc
-// appsettings.json
+// appsettings.Development.json
 {
   "Orders": "https://orders~{var(Suffix)}",
   "ConfigurationExpressions": {

@@ -7,6 +7,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+// The console of Windows has another encoding, which cannot write every path.
+Console.OutputEncoding = Encoding.UTF8;
 try
 {
     if (args is not [var target])
@@ -30,7 +32,6 @@ catch (Exception error)
 }
 
 internal sealed class CheckException(string message) : Exception(message);
-
 internal sealed record Entry(string Name, string Kind);
 
 internal static class Kinds
@@ -346,7 +347,6 @@ internal static class Value
 
 /// <summary>Text, or a call of a function when it is not null.</summary>
 internal sealed record Part(string Text, Call? Call);
-
 internal sealed record Call(string Name, List<List<Part>> Arguments, List<Part>? Fallback);
 
 /// <summary>Reads the expressions of a value with the rules of the library, but keeps no position for an error.</summary>

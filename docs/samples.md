@@ -56,8 +56,8 @@ The first container answers at `http://localhost:8080/settings`. The second one 
 `check.cs` proves that a packed package works in all samples. CI runs it for every change. Packing needs the .NET SDK that [global.json](https://github.com/DragoAnt/Configuration/blob/main/global.json) of the repository names, and the samples need the runtime of .NET 10. From the root of the repository:
 
 ```sh
-dotnet pack src/DragoAnt.Configuration.Expressions -c Release -p:Version=1.0.0-try.1 -o packages
-dotnet run samples/check.cs -- 1.0.0-try.1 packages
+dotnet pack src/DragoAnt.Configuration.Expressions -c Release -p:Version=0.2.0-try.1 -o packages
+dotnet run samples/check.cs -- 0.2.0-try.1 packages
 ```
 
 - Use a new version for each new package, because NuGet keeps the old one in its cache.

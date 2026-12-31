@@ -12,7 +12,7 @@ Your settings file has a reference, and 1Password has the password:
 
 The reference is not a secret. You can commit it, and a tool or an agent that reads the file sees only the reference. A program that runs as you can still ask 1Password. Then 1Password asks you.
 
-The steps for 1Password on this page come from its documentation, read on 2026-12-30 for the version 2.44.0 of the command-line tool. This library was tested with a program that answers like `op`, not with a real account.
+The steps for 1Password on this page come from its documentation, read on 2026-12-30 for the version 2.44.0 of the command-line tool. This library is not yet tested with a real account of 1Password, only with a stand-in that answers like `op`.
 
 ## What you need
 

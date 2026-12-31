@@ -154,7 +154,7 @@ One limit is about a failed start of a host: **a logger provider can hide the co
 
 **Not tested:**
 
-- a real login with AWS SSO, with Azure and with 1Password,
+- a real login with `aws login`, with AWS SSO, with Azure and with 1Password,
 - a server of HashiCorp Vault,
 - KeePassXC as the keyring on Linux,
 - a service account of 1Password, a managed identity of Azure and a role of an AWS machine,
@@ -162,10 +162,10 @@ One limit is about a failed start of a host: **a logger provider can hide the co
 
 The commands of other tools in these pages, for example to install them, were not run by the tests.
 
-## What stays the same
+## What can change
 
-- A breaking change comes only with a major version. This counts for the public API, the syntax, the names and the meaning of functions, formats, setting keys and options, their defaults, and the [id of an error](errors.md#read-an-error).
-- A minor version can add functions, [formats](formats.md#new-formats) and options. When your application has its own function or format with the new name, the start fails with [`name-conflict`](errors.md#name-conflict), and the error says how to rename yours or to switch the new one off.
+- Before 1.0.0 a minor version can change the API: the public types, the syntax, the names and the meaning of functions, formats, setting keys and options, their defaults, and the [id of an error](errors.md#read-an-error). The changelog says how to adapt.
+- A minor version can also add functions, [formats](formats.md#new-formats) and options. When your application has its own function or format with the new name, the start fails with [`name-conflict`](errors.md#name-conflict), and the error says how to rename yours or to switch the new one off.
 - The [port](git.md#port) of a worktree comes only from its name, so it is always the same.
 
 The [changelog](https://github.com/DragoAnt/Configuration/blob/main/CHANGELOG.md) has every change.

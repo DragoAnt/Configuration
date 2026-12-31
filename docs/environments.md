@@ -11,7 +11,8 @@ This is the rule that the .NET host uses for user secrets. A developer machine h
 | Expand | the environment is local | is replaced | run |
 | Reject | every other environment | is an [error](errors.md#not-local) | never run |
 
-- **Only the value that counts is checked.** When a later source has a plain value for the same key, the expression below it is ignored. So `appsettings.json` can have an expression, and production sets the key with an environment variable.
+- **Expressions belong in `secrets.json` or `appsettings.Development.json`.** Every environment reads `appsettings.json`, so it has only plain values.
+- **Only the value that counts is checked.** When a later source has a plain value for the same key, the expression below it is ignored.
 - `~{{` and the prefix directive work in both modes. A value without an expression is the same everywhere.
 - One mode counts for all values, also after a [second call](builder.md#call-it-once-and-last).
 
