@@ -15,6 +15,10 @@ public abstract class ExpressionExtension
     private ExpressionOptions? _options;
     private string _owner = "";
 
+    private protected ExpressionExtension()
+    {
+    }
+
     /// <summary>The time that one call of a function of this extension has; null by default, so the time of the options counts.</summary>
     /// <remarks>
     /// After a timeout the other functions of the extension are not called for the same time, and a value that comes later is not used.
@@ -122,6 +126,7 @@ public abstract class ExpressionExtension
 /// }
 /// </code></example>
 public abstract class ExpressionExtension<TContext> : ExpressionExtension
+    where TContext : ExpressionContext
 {
     /// <summary>Makes the context, which is the first parameter of every function; it runs for each call of a function.</summary>
     /// <remarks>

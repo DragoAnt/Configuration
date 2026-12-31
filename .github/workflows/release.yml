@@ -25,6 +25,8 @@ jobs:
     name: Release
     needs: login
     uses: DragoAnt/.github/.github/workflows/dotnet-release.yml@44decdbc15f081481c6154585a30ff8559691cf1 # main
+    with:
+      package-tests: tests/DragoAnt.Configuration.Expressions.Package.Tests/*.csproj
 
   push:
     name: Push to nuget.org

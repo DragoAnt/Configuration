@@ -156,7 +156,7 @@ string Decide(string section)
 - With xUnit v3, skip with `Assert.Skip(mistakes[0].Message)`. The message never has a secret.
 - Every other id is a real mistake, such as [`key-not-set`](errors.md#key-not-set) for a typo or [`function-stopped`](errors.md#function-stopped) for a locked store. So the test fails and nobody misses it.
 - Your own function around a command-line tool gives `command-not-found` when the tool is not installed. To skip then too, turn it into `store-unavailable`, see [Unavailable](functions.md#unavailable).
-- AWS cannot tell a missing login from a wrong profile, so there it is `function-stopped`.
+- A login that is expired or refused is `function-stopped`, so the test fails. Only a missing login skips it.
 
 ## Check the settings files in CI
 

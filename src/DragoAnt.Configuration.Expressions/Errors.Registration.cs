@@ -20,8 +20,8 @@ internal static partial class Errors
         List<string> fixes = [];
         if (functions.Count > 0)
         {
-            fixes.Add("""put the second registration inside o.WithSchema("co", x => x.AddContoso()) to call its functions as co:name, """
-                + """or inside o.Rename("name", "new-name", x => x.AddContoso()) to change one name""");
+            fixes.Add("""give a function another name, also with o.Rename("name", "new-name", x => x.AddContoso()), """
+                + """or put one registration inside o.WithSchema("co", x => x.AddContoso()) to call its functions as co:name""");
         }
 
         if (fallbacks.Count > 0)
@@ -88,6 +88,13 @@ internal static partial class Errors
         $"'{project}' in TicketProjects is not the name of a project.",
         "write only the part before the '-', like ABC: a letter, then letters or digits.",
         "ticket-settings");
+
+    public static ExpressionException TicketProjectsMissing() => InCall(
+        "TicketProjects of the git extension is empty, so a branch such as release/beta-1 would have the ticket beta-1.",
+        """add the line git.TicketProjects = ["ABC"] with the projects of your team in the callback of AddExtension<GitExtension>, """
+        + "or set TicketStyles without TicketStyle.Key when your tickets have no project.",
+        "ticket-settings",
+        isMistake: true);
 
     public static ExpressionException SchemaInSchema(string outer, string inner) => InCall(
         $"The schema '{inner}' is inside the schema '{outer}'.",

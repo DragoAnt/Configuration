@@ -89,11 +89,11 @@ It has no value when the name has no ticket, and in the same cases as [`~{branch
 | Setting | What it does |
 | --- | --- |
 | `TicketStyles` | how your team writes an id: `Key` (the default), `Number` or `Scope` |
-| `TicketProjects` | the projects whose keys are tickets, in any letter case; without it any 2 to 10 letters are a project |
+| `TicketProjects` | the projects whose keys are tickets, in any letter case; `Key` needs at least one |
 | `TicketPattern` | [your own regular expression](#ticket-pattern) in place of the two above |
 | `TicketFromCommit` | also reads the [last commit](#ticket-from-the-last-commit); off by default |
 
-**Set `TicketProjects`.** Without it `fix/utf-8` gives `utf-8`, and `release/beta-1` gives `beta-1`.
+**Set `TicketProjects`.** Without it `~{ticket}` is an [error](errors.md#ticket-settings), because `release/beta-1` would have the ticket `beta-1`. `??` does not hide it. `Number`, `Scope` and `TicketPattern` work without it, but then `Scope` takes any 2 to 10 letters for a project.
 
 `TicketStyle.Key`, for Jira, YouTrack and Linear. The id is at the start of the name or after a `/`, and no letter or digit follows it:
 
@@ -102,7 +102,7 @@ It has no value when the name has no ticket, and in the same cases as [`~{branch
 | `ABC-50`, `feature/ABC-50`, `feature/ABC-50-login`, `feature/ABC-50_x` | `ABC-50` |
 | `feature/abc-50` | `abc-50` |
 | `feature/ABC-50abc`, `feature/my-ABC-50`, `main` | no value |
-| `fix/utf-8`, `release/beta-1` with `TicketProjects` | no value |
+| `fix/utf-8`, `release/beta-1` | no value |
 
 `TicketStyle.Number`, for GitHub and GitLab. The number is in the same places, with `#` or `gh-` before it, or with `-` and a letter after it:
 
@@ -199,8 +199,11 @@ var configuration = new ConfigurationBuilder()
     .AddExpressions(ExpressionMode.Expand, o =>
     {
         o.ContentRoot = project;
-        o.AddExtension<GitExtension>(git => git
-            .AddFunc("stand", ctx => ctx.Ticket is { } id ? $"feature-{id.ToLowerInvariant()}" : null));
+        o.AddExtension<GitExtension>(git =>
+        {
+            git.TicketProjects = ["ABC"];
+            git.AddFunc("stand", ctx => ctx.Ticket is { } id ? $"feature-{id.ToLowerInvariant()}" : null);
+        });
     })
     .Build();
 
@@ -226,5 +229,6 @@ Console.WriteLine(configuration["Database"]);
 | git cannot read the repository, which uses the reftable format | install git 2.45 or later |
 | the base is not a port number | write a whole number: `~{port(5000)}` |
 | the match of TicketPattern took longer than 1 s | write a simpler pattern, without a repetition inside a repetition such as `(a+)+` |
+| TicketProjects of the git extension is empty | set [`git.TicketProjects = ["ABC"]`](#ticket) with the projects of your team |
 
-`??` hides these errors only with [`FallbackOnFailure`](functions.md#fallbacks), then also a wrong base of `port`.
+`??` never hides the last one. It hides the others only with [`FallbackOnFailure`](functions.md#fallbacks), then also a wrong base of `port`.

@@ -1,0 +1,8 @@
+<Project>
+
+  <!-- MSBuild reads the nearest file with this name: the packages of the other test projects would hide an assembly that a user does not get. -->
+  <PropertyGroup>
+    <ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets>
+  </PropertyGroup>
+
+</Project>

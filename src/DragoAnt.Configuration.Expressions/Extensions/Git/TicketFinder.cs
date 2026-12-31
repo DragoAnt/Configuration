@@ -62,6 +62,9 @@ internal sealed class TicketFinder
         set => _pattern = value is null ? null : CreatePattern(value);
     }
 
+    /// <summary>Says that keys are looked for, but nobody said which ones are tickets.</summary>
+    public bool MissesProjects => _pattern is null && Style.HasFlag(TicketStyle.Key) && _projects.Count == 0;
+
     public string? InBranch(string branch) => Find(BranchStyles, branch);
 
     public string? InSubject(string subject) => Find(SubjectStyles, subject);
@@ -106,6 +109,7 @@ internal sealed class TicketFinder
         return null;
     }
 
+    // Without projects only a key in the brackets of a scope comes here.
     private bool IsAllowed(string project) => _projects.Count > 0
         ? _projects.Contains(project)
         : project.Length is >= 2 and <= 10 && project.All(char.IsAsciiLetter);

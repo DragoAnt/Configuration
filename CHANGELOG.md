@@ -2,10 +2,22 @@
 
 ## 1.0.0
 
-The first stable version. The code of the packages is the same as in 0.1.0-beta.2; its changes are in the list below.
+The first stable version.
 
-- From now on a breaking change of the public API, the syntax or an error id comes only with a new major version.
-- New [samples](https://dragoant.github.io/Configuration/samples/): a web application, a console application, tests and a container. CI installs the packed package into them.
+**From now on** a breaking change of the public API, the syntax, the names and meaning of functions, formats, setting keys and options, their defaults, or an error id comes only with a major version. A minor version can add functions, formats and options. When your application has its own function or format with the new name, the start fails with `name-conflict`, and the error says how to rename yours or to switch the new one off.
+
+**Breaking**, compared with 0.1.0-beta.2:
+
+- A text on `ConfigurationExpressions:Presets`, or on the name of a preset in it, is the new error `preset-section` at the start. Before, it was ignored. Write the name of the preset into `ConfigurationExpressions:Preset`.
+- `~{ticket}` and `ctx.Ticket` need `TicketProjects` for `TicketStyle.Key`, the default. Without it they are the error `ticket-settings`, which `??` does not hide. Before, `release/beta-1` had the ticket `beta-1`. Add `git.TicketProjects = ["ABC"]` with the projects of your team.
+- Only the package can derive from `ExpressionExtension` directly, and the context of `ExpressionExtension<TContext>` must extend `ExpressionContext`. Derive your extension from `ExpressionExtension<TContext>`.
+- Without a login for AWS, or with a profile that does not exist, `aws-secret` and `aws-param` have the id `store-unavailable`. Before, it was `function-stopped`, which stays for a login that is refused or expired. Correct a program that compares the id.
+
+New and fixed:
+
+- The error `name-conflict` first says how to give your function another name, and then how to use a schema.
+- New [samples](https://dragoant.github.io/Configuration/samples/): a web application, a console application, tests and a container. `Console` and `Web` can be copied alone.
+- CI installs the packed packages into the samples and into a test project for each framework. A release runs this test project before the push.
 
 ## 0.1.0-beta.2
 

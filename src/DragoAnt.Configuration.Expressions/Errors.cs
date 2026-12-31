@@ -91,6 +91,14 @@ internal static partial class Errors
         "give the preset a name without a comma.",
         "several-presets");
 
+    public static ExpressionException PresetSectionWithText(string key, string source, string presetKey) => InValue(
+        key,
+        source,
+        "only the keys below this one count, so its own text has no effect.",
+        $"write the name of a preset into {presetKey} to choose it, and remove the text of this key; "
+        + "a value of a preset needs its own key below the name of the preset.",
+        "preset-section");
+
     public static ExpressionException PresetList(string key, string source, int length, int lengthBelow) => InValue(
         key,
         source,

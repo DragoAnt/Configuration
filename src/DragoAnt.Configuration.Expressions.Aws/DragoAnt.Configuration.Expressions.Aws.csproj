@@ -19,4 +19,8 @@
     <ProjectReference Include="../DragoAnt.Configuration.Expressions/DragoAnt.Configuration.Expressions.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="DragoAnt.Configuration.Expressions.Aws.Tests" />
+  </ItemGroup>
+
 </Project>

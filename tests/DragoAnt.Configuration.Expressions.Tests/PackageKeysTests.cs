@@ -24,7 +24,7 @@ public sealed class PackageKeysTests
         {
             o.SectionName = section;
             o.ContentRoot = folder.Path;
-            o.UsePresets().AddExtension<GitExtension>();
+            o.UsePresets().AddExtension<GitExtension>(git => git.TicketProjects = ["ABC"]);
         }).Build();
         source.Keys.Clear();
 

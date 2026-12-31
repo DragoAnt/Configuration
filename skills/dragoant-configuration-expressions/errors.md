@@ -82,7 +82,7 @@ An extension says what is wrong and how to correct it. **Fix:** do what the text
 
 ### store-unavailable
 
-This machine cannot use the store at all: a tool such as `op`, `docker`, `kubectl` or `secret-tool` is not installed, the system has no keyring, no keyring service runs on Linux, there is no Vault token, or nobody is logged in to Azure. `??` does not replace it, unless the extension has `FallbackOnFailure = true`. **Fix:** do what the text after `Fix:` says, then restart the terminal and the IDE. A login is for the user. Your own function throws it with `ctx.Unavailable(problem, fix)`.
+This machine cannot use the store at all: a tool such as `op`, `docker`, `kubectl` or `secret-tool` is not installed, the system has no keyring, no keyring service runs on Linux, there is no Vault token, or nobody is logged in to AWS or Azure. `??` does not replace it, unless the extension has `FallbackOnFailure = true`. **Fix:** do what the text after `Fix:` says, then restart the terminal and the IDE. A login is for the user. Your own function throws it with `ctx.Unavailable(problem, fix)`.
 
 ### no-login
 
@@ -138,6 +138,10 @@ The value that chooses the preset reads the preset, or the preset changes it. **
 
 A preset has a list that is shorter than the one below it, or an empty value over a section. .NET would keep the rest. **Fix:** write a list that is as long, or keep the list only in presets. Remove the empty value.
 
+### preset-section
+
+`ConfigurationExpressions:Presets`, or the name of a preset in it, has a text of its own. Often it is a typo for `ConfigurationExpressions:Preset`. An empty value is no mistake. **Fix:** write the name of the preset into the key that the error names, and remove the text. A value of a preset needs its own key below the name of the preset.
+
 ### preset-text
 
 `config(...)` reads an expression inside `ConfigurationExpressions:Presets`, where it is only text. **Fix:** read the key without this section and the name.
@@ -174,7 +178,7 @@ These errors come from the call that adds the functions. That call then changes 
 
 ### name-conflict
 
-A name is already used. The error lists every conflict and who has each name. **Fix:** put the second registration inside `o.WithSchema("co", x => ...)` or `o.Rename("name", "new-name", x => ...)`. A schema does not change a format, but `Rename` does. For a standard format such as `slug` the error names the switch of its group, `o.UseTextFormats = false` or `o.UseEscapeFormats = false`: prefer another name for your format. Keep one fallback for each function. When the same company method is called twice, delete one call. For a variable keep one `o.AddVar`: a schema and `Rename` do not change its name.
+A name is already used. The error lists every conflict and who has each name. **Fix:** give your function another name, with `o.Rename("name", "new-name", x => ...)` for code that you cannot change, or put one registration inside `o.WithSchema("co", x => ...)`. A schema does not change a format, but `Rename` does. For a standard format such as `slug` the error names the switch of its group, `o.UseTextFormats = false` or `o.UseEscapeFormats = false`: prefer another name for your format. Keep one fallback for each function. When the same company method is called twice, delete one call. For a variable keep one `o.AddVar`: a schema and `Rename` do not change its name.
 
 ### reserved-name
 
@@ -211,6 +215,8 @@ A fallback and its function take a different number of arguments. **Fix:** give 
 ### ticket-settings
 
 `TicketPattern` of the Git extension has no group `ticket` or is not a regular expression, or `TicketProjects` has a text that is not the name of a project. **Fix:** write a pattern like `task_(?<ticket>[0-9]+)`, and a project like `ABC`, without `-`.
+
+It comes from a value too: `~{ticket}` or `ctx.Ticket` needs `TicketProjects` for `TicketStyle.Key`, the default. `??` does not hide it. **Fix:** ask for the projects of the team and set `git.TicketProjects = ["ABC"]`. When the tickets are only numbers, set `git.TicketStyles = TicketStyle.Number`.
 
 ### section-name
 

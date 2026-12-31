@@ -18,7 +18,7 @@ public sealed partial class OwnSettingsTests
 
     private static readonly string[] ReadersOfVariables =
     [
-        "src/DragoAnt.Configuration.Expressions.Aws/AwsStore.cs",
+        "src/DragoAnt.Configuration.Expressions.Aws/AwsLogin.cs",
         "src/DragoAnt.Configuration.Expressions/CommandRunner.cs",
         "src/DragoAnt.Configuration.Expressions/Compatibility/HttpCompatibility.cs",
         "src/DragoAnt.Configuration.Expressions/Extensions/Environment/EnvironmentExtension.cs",

@@ -59,9 +59,9 @@ A few mistakes in the arguments of a call are an `ArgumentException` of .NET: [B
 
 Two functions, two formats or two fallbacks have the same name. The error lists all conflicts of the call and who uses each name. Nothing of the call was added.
 
-**Fix:** put the second registration into `o.WithSchema("co", x => x.AddContoso())`. Its functions are then `~{co:stand}`.
+**Fix:** give your function another name. For code that you cannot change, use `o.Rename("stand", "co-stand", x => x.AddContoso())`. This also works for a format.
 
-**Or:** change one name with `o.Rename("stand", "co-stand", x => x.AddContoso())`. This also works for a format, and a schema does not. Keep one fallback for each function. See [Schemas](functions.md#schemas).
+**Or:** put one registration into `o.WithSchema("co", x => x.AddContoso())`. Its functions are then `~{co:stand}`. A schema does not change a format. Keep one fallback for each function. See [Schemas](functions.md#schemas).
 
 **For a standard format,** such as `slug`, the error says `'slug' is used by TextFormats`. Give your format another name, or remove the group with the switch in the error: `o.UseTextFormats = false` or `o.UseEscapeFormats = false`. See [Switch the standard formats off](formats.md#switch-the-standard-formats-off).
 
@@ -125,7 +125,9 @@ The name of a variable in `o.AddVar` is a configuration key, so `Db:Host` and `D
 
 **Fix:** put the id into the group, such as `task_(?<ticket>[0-9]+)`. For a project, write only the part before the `-`, such as `ABC`.
 
-**Or:** leave the setting out and use [`TicketStyles`](git.md#ticket).
+**Or:** leave the pattern out and use [`TicketStyles`](git.md#ticket).
+
+A second text is `TicketProjects of the git extension is empty`: `~{ticket}` or `ctx.Ticket` looks for a key such as `ABC-50`, and nobody said which projects your team has. The branch `release/beta-1` would then have the ticket `beta-1`. `??` does not hide this error. Add `git.TicketProjects = ["ABC"]` in the callback of `AddExtension<GitExtension>`, or set `TicketStyles` without `TicketStyle.Key`.
 
 ## Section name
 
@@ -269,6 +271,16 @@ A preset has a list that is shorter than the list below it, or an empty value (`
 
 **Or:** keep the list only in presets, one for each.
 
+## Preset section
+
+`ConfigurationExpressions:Presets: only the keys below this one count, so its own text has no effect.`
+
+The section with the presets, or the name of a preset in it, has a text of its own. Often the key that chooses the preset has a typo: `ConfigurationExpressions:Presets` with an `s`. No preset would then be chosen. An empty value is no mistake.
+
+**Fix:** write the name into the key that chooses, `ConfigurationExpressions:Preset`, and remove the text.
+
+**Or:** for a value of a preset, write its key below the name: `ConfigurationExpressions:Presets:stage:Orders`.
+
 ## Preset text
 
 `config(...)` reads a key inside `ConfigurationExpressions:Presets`, and its value has an expression. There it is only text.
@@ -308,6 +320,7 @@ This machine cannot use the store at all. The built-in extensions have this erro
 | [Keyring](keyring.md) | the system has no keyring, `secret-tool` is not installed or no keyring service runs, as on a server (Linux), or the logon session has no Windows credentials, as over a network logon |
 | [1Password](1password.md), [Docker](docker.md), [Kubernetes](kubernetes.md) | `op`, `docker` or `kubectl` is not installed or not in `PATH` |
 | [Vault](vault.md) | there is no token: `VAULT_TOKEN` is not set, and nobody ran `vault login` |
+| [AWS](aws.md) | nobody is logged in, or the profile does not exist on this machine |
 | [Azure](azure.md) | nobody is logged in |
 
 `??` replaces this error only with `FallbackOnFailure`. A [fallback in code](functions.md#fallbacks) replaces it always.
@@ -316,7 +329,7 @@ This machine cannot use the store at all. The built-in extensions have this erro
 
 **Or:** in a program, look at `Code` and [ask for the login](functions.md#ask-for-a-missing-login), or [skip the live test](testing.md#skip-a-live-test-without-a-login).
 
-AWS is not in the table: its SDK gives the same error for a missing login and for a wrong profile, so it is [Function stopped](#function-stopped). Your own function throws this error with [`ctx.Unavailable(problem, fix)`](functions.md#unavailable).
+Your own function throws this error with [`ctx.Unavailable(problem, fix)`](functions.md#unavailable).
 
 ## No login
 

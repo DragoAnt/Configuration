@@ -72,7 +72,7 @@ The first four belong to every extension. `ShowsResults` and `SectionName` are n
 | `ExpressionExtension.ShowsResults` | `false` | shows the results in the log; `true` in `GitExtension` | [Results](logging.md#results) |
 | `ExpressionExtension.SectionName` | `null` | chooses the section of the package | [Choose the section](extensions.md#choose-the-section) |
 | `GitExtension.TicketStyles` | `TicketStyle.Key` | how your team writes the id of a task | [Ticket](git.md#ticket) |
-| `GitExtension.TicketProjects` | `empty` | the projects whose keys are tickets | [Ticket](git.md#ticket) |
+| `GitExtension.TicketProjects` | `empty` | the projects whose keys are tickets; `TicketStyle.Key` needs at least one | [Ticket](git.md#ticket) |
 | `GitExtension.TicketPattern` | `null` | your own regular expression | [Ticket pattern](git.md#ticket-pattern) |
 | `GitExtension.TicketFromCommit` | `false` | also reads the last commit | [Ticket from the last commit](git.md#ticket-from-the-last-commit) |
 | `OnePasswordExtension.Account` | `null` | the account, when you have several | [1Password](1password.md#the-first-value) |
@@ -164,8 +164,8 @@ The commands of other tools in these pages, for example to install them, were no
 
 ## What stays the same
 
-- The id of an error, such as `no-value`, is stable. A program can compare it, see [Read an error](errors.md#read-an-error).
+- A breaking change comes only with a major version. This counts for the public API, the syntax, the names and the meaning of functions, formats, setting keys and options, their defaults, and the [id of an error](errors.md#read-an-error).
+- A minor version can add functions, [formats](formats.md#new-formats) and options. When your application has its own function or format with the new name, the start fails with [`name-conflict`](errors.md#name-conflict), and the error says how to rename yours or to switch the new one off.
 - The [port](git.md#port) of a worktree comes only from its name, so it is always the same.
-- A [new standard format](formats.md#new-formats) comes only with a minor version, never with a patch.
 
 The [changelog](https://github.com/DragoAnt/Configuration/blob/main/CHANGELOG.md) has every change.

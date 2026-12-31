@@ -10,3 +10,9 @@ site/
 .vs/
 .idea/
 *.user
+
+# What docs/samples.md creates
+/packages/
+/publish/
+/samples/**/packages/
+/samples/**/publish/

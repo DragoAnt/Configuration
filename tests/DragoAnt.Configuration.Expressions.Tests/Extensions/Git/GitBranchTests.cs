@@ -51,8 +51,11 @@ public sealed class GitBranchTests : IDisposable
 
         _git.ReadBranch(folder).Should().BeNull();
         _git.Open(folder).Fail("~{branch}").Should().Contain("has no value");
-        _git.Open(folder, git => git.AddFunc("stand", ctx => ctx.Branch is null && ctx.Ticket is null && ctx.Worktree is null ? "none" : "some"))
-            .Read("~{stand}").Should().Be("none");
+        _git.Open(folder, git =>
+        {
+            git.TicketProjects = ["ABC"];
+            git.AddFunc("stand", ctx => ctx.Branch is null && ctx.Ticket is null && ctx.Worktree is null ? "none" : "some");
+        }).Read("~{stand}").Should().Be("none");
     }
 
     [Fact]

@@ -15,7 +15,8 @@ public sealed class GitExtension : ExpressionExtension<GitContext>
 
     /// <summary>The ways to write a ticket that <c>~{ticket}</c> accepts; <see cref="TicketStyle.Key"/> by default.</summary>
     /// <remarks>
-    /// Several styles are joined with <c>|</c>. A <see cref="TicketPattern"/> wins over them:
+    /// Several styles are joined with <c>|</c>. <see cref="TicketStyle.Key"/> also needs <see cref="TicketProjects"/>, and a
+    /// <see cref="TicketPattern"/> wins over all styles:
     /// <see href="https://dragoant.github.io/Configuration/git/#ticket"/>
     /// </remarks>
     /// <example><code>git.TicketStyles = TicketStyle.Key | TicketStyle.Number;</code></example>
@@ -25,9 +26,10 @@ public sealed class GitExtension : ExpressionExtension<GitContext>
         set => _tickets.Style = value;
     }
 
-    /// <summary>The projects whose keys are tickets, in any letter case; empty by default, so any 2 to 10 letters are a project.</summary>
+    /// <summary>The projects whose keys are tickets, in any letter case; empty by default, and <see cref="TicketStyle.Key"/> needs at least one.</summary>
     /// <remarks>
-    /// Set it, because without it the branch <c>fix/utf-8</c> has the ticket <c>utf-8</c>. A text that is not the name of a project throws:
+    /// Without it <c>~{ticket}</c> is an error that <c>??</c> does not hide, because the branch <c>fix/utf-8</c> would have the ticket
+    /// <c>utf-8</c>. The other styles and a pattern do not need it. A text that is not the name of a project throws:
     /// <see href="https://dragoant.github.io/Configuration/git/#ticket"/>
     /// </remarks>
     /// <example><code>git.TicketProjects = ["ABC", "OPS"];</code></example>
@@ -96,7 +98,7 @@ public sealed class GitExtension : ExpressionExtension<GitContext>
 
         /// <summary>Gives the id of the task from the branch, as it is written there: <c>~{ticket}</c>.</summary>
         /// <remarks>
-        /// It has no value when the branch has no ticket, and when there is no branch:
+        /// It has no value when the branch has no ticket, and when there is no branch. Set <see cref="TicketProjects"/> first:
         /// <see href="https://dragoant.github.io/Configuration/git/#ticket"/>
         /// </remarks>
         /// <example><code>"Database": "retail-~{ticket ?? dev | lower}"</code></example>

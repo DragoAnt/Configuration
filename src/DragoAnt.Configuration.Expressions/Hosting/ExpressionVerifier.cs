@@ -90,6 +90,7 @@ internal sealed class ExpressionVerifier
         _errors.AddRange(names.FindUnknownSettings()
             .Concat(names.FindKeysWithoutPresets())
             .Concat(names.FindPresetNamesWithComma())
+            .Concat(names.FindPresetTexts())
             .Where(error => error.Keys.Any(IsChecked)));
         var place = _errors.Count;
         CheckPreset();

@@ -54,14 +54,13 @@ public ExpressionOptions ExpressionOptions.WithSchema(string schema, Action<Expr
 public ExpressionOptions ExpressionOptions.Rename(string name, string newName, Action<ExpressionOptions> register)
 
 abstract class ExpressionExtension in DragoAnt.Configuration.Expressions
-protected ExpressionExtension.ExpressionExtension()
 public TimeSpan? ExpressionExtension.FunctionTimeout { get; set; }
 public bool ExpressionExtension.FallbackOnFailure { get; set; }
 protected virtual bool ExpressionExtension.ShowsResults { get; }
 protected virtual string? ExpressionExtension.SectionName { get; }
 protected internal abstract void ExpressionExtension.AddBuiltIns()
 
-abstract class ExpressionExtension<TContext> : ExpressionExtension in DragoAnt.Configuration.Expressions
+abstract class ExpressionExtension<TContext> where TContext : ExpressionContext : ExpressionExtension in DragoAnt.Configuration.Expressions
 protected ExpressionExtension<TContext>.ExpressionExtension()
 protected abstract TContext ExpressionExtension<TContext>.CreateContext(ExpressionContext context)
 public ExpressionExtension<TContext> ExpressionExtension<TContext>.AddFunc(string name, Func<TContext, string?> func)

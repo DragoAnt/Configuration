@@ -8,7 +8,7 @@ public enum TicketStyle
 {
     /// <summary>Letters and a number, as in Jira, YouTrack and Linear: <c>feature/ABC-50-login</c> gives <c>ABC-50</c>.</summary>
     /// <remarks>
-    /// The default. The id is at the start of the name or after a <c>/</c>:
+    /// The default. It needs <see cref="GitExtension.TicketProjects"/>. The id is at the start of the name or after a <c>/</c>:
     /// <see href="https://dragoant.github.io/Configuration/git/#ticket"/>
     /// </remarks>
     /// <example><code>git.TicketStyles = TicketStyle.Key;</code></example>

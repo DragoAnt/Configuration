@@ -155,7 +155,8 @@ public sealed class AwsLoginTests
         using var aws = Text();
 
         AwsReader.Fail(expression, x => (x.ServiceUrl, x.Profile) = (aws.Url, "contoso-missing")).Should()
-            .Contain("Fix: run 'aws sso login --profile contoso-missing', or set Profile");
+            .Contain("no login was found.").And.Contain("Fix: run 'aws sso login --profile contoso-missing', or set Profile").And
+            .EndWith("#store-unavailable");
         aws.Requests.Should().BeEmpty();
     }
 
@@ -168,7 +169,6 @@ public sealed class AwsLoginTests
             .Contain("""Fix: run 'aws sso login --profile "contoso dev"', or set Profile""");
     }
 
-    // InvalidOperationException means that the SDK refuses SSO or misses an assembly, so a login would not help.
     [Theory]
     [InlineData("aws-secret(contoso)", "contoso-sso")]
     [InlineData("aws-secret(contoso)", "contoso-old-sso")]
@@ -178,8 +178,8 @@ public sealed class AwsLoginTests
         using var aws = Text();
 
         AwsReader.Fail(expression, x => (x.ServiceUrl, x.Profile) = (aws.Url, profile)).Should()
-            .Contain("the call of AWS failed with AmazonClientException.").And
-            .Contain($"Fix: run 'aws sso login --profile {profile}', or set Profile");
+            .Contain("no login was found.").And
+            .Contain($"Fix: run 'aws sso login --profile {profile}', or set Profile").And.EndWith("#store-unavailable");
         aws.Requests.Should().BeEmpty();
     }
 
@@ -196,7 +196,7 @@ public sealed class AwsLoginTests
         using var address = new AwsVariable("AWS_CONTAINER_CREDENTIALS_FULL_URI", container.Url);
 
         AwsReader.Fail(expression, x => x.ServiceUrl = aws.Url).Should()
-            .Contain("the call of AWS failed with AmazonClientException.").And.Contain("Fix: run 'aws sso login', or set Profile");
+            .Contain("no login was found.").And.Contain("Fix: run 'aws sso login', or set Profile").And.EndWith("#store-unavailable");
         container.Requests.Should().BeEmpty();
         aws.Requests.Should().BeEmpty();
     }
@@ -221,7 +221,8 @@ public sealed class AwsLoginTests
     public void A_missing_region_is_an_error()
     {
         AwsReader.Fail("aws-secret(contoso)", _ => { }).Should()
-            .Contain("the call of AWS failed with AmazonClientException.").And.Contain("Region of AwsExtension");
+            .Contain("the call of AWS failed with AmazonClientException.").And.Contain("Region of AwsExtension").And
+            .EndWith("#function-stopped");
     }
 
     private static FakeAws Text() => FakeAws.Answers("""{"SecretString":"hunter2"}""");

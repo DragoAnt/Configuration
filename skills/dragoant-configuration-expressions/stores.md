@@ -5,7 +5,7 @@ Each section has the setup, the first value and the errors of one store. The set
 What is the same for all of them:
 
 - **No value** means that the store answered and has no such entry. `??` replaces it. **A failure** means that the store did not answer or refused. `??` does not replace it, unless the extension has `FallbackOnFailure = true`.
-- **The store cannot be used on this machine** is a failure with the code `store-unavailable`: `op`, `docker`, `kubectl` or `secret-tool` is not installed, the system has no keyring, no keyring service runs on Linux, there is no Vault token, or nobody is logged in to Azure. A locked store is `function-stopped`.
+- **The store cannot be used on this machine** is a failure with the code `store-unavailable`: `op`, `docker`, `kubectl` or `secret-tool` is not installed, the system has no keyring, no keyring service runs on Linux, there is no Vault token, or nobody is logged in to AWS or Azure. A locked store is `function-stopped`.
 - A result stays as long as the configuration lives, in an application until it ends. A failure is tried again after the timeout: 30 seconds, or `FunctionTimeout` of the extension.
 - A command such as `op` must be in `PATH`. After an installation, restart the terminal and the IDE. A `.cmd` or `.bat` file is not started.
 - Errors and logs never have the value.
@@ -188,7 +188,8 @@ builder.Build().Run();
 | Error | Do |
 | --- | --- |
 | has no value | the secret, the field or the parameter does not exist in this account and region, or the field is `null` |
-| the call of AWS failed with ... | the user logs in again; check `Profile` and `Region`. A missing login is `function-stopped` here, because the SDK does not tell it from a wrong profile |
+| no login was found | the user runs `aws sso login`; check the name in `Profile` |
+| the call of AWS failed with ... | the login is expired or refused, or the region is missing: the user logs in again; check `Profile` and `Region` |
 | the secret is not a JSON object | write `~{aws-secret(name)}` for the whole secret |
 | the secret is binary | store it as a text |
 
@@ -258,7 +259,7 @@ No setup. The repository is found from the content root upwards.
 }
 ```
 
-- `~{ticket}` is the id of the task in the branch: `feature/ABC-50-login` gives `ABC-50`. Set the projects of the team, `git.TicketProjects = ["ABC"]`, or a branch like `fix/utf-8` gives `utf-8`. For `123-login` or `#123` set `git.TicketStyles = TicketStyle.Number`, for `feat(ABC-50)` `TicketStyle.Scope`, for anything else `git.TicketPattern = "task_(?<ticket>[0-9]+)"`.
+- `~{ticket}` is the id of the task in the branch: `feature/ABC-50-login` gives `ABC-50`. Set the projects of the team, `git.TicketProjects = ["ABC"]`. Without them it is the error `ticket-settings`, and `??` does not hide it. For `123-login` or `#123` set `git.TicketStyles = TicketStyle.Number`, for `feat(ABC-50)` `TicketStyle.Scope`, for anything else `git.TicketPattern = "task_(?<ticket>[0-9]+)"`.
 - Do not set `git.TicketFromCommit = true` without being asked: after a merge or on a shared branch the last commit can belong to another ticket.
 - `~{worktree}` has no value in the main checkout. `~{port(5000)}` gives 5000 there, and another port in each worktree, always the same one for the same name.
 - The key `ConfigurationExpressions:GitBranch` wins over the repository. Use it in a container or in CI, where there is no branch, as the variable `ConfigurationExpressions__GitBranch`. Without a host, add the environment variables as a source before the expressions.
