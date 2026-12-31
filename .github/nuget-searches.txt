@@ -1,0 +1,13 @@
+keyring
+git branch
+connection string
+variables
+environment-variables
+1password
+secrets
+user-secrets
+agent-skills
+credential-manager
+keychain
+aws secrets manager
+azure key vault

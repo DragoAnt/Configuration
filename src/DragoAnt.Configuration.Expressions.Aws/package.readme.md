@@ -8,8 +8,10 @@ Write `~{aws-secret(name)}` or `~{aws-param(name)}` in a value of `appsettings.j
 
 ```sh
 dotnet add package DragoAnt.Configuration.Expressions.Aws
-aws sso login --profile contoso-dev
+aws login --profile contoso-dev
 ```
+
+`aws login` needs the AWS CLI 2.32 or newer. With IAM Identity Center, run `aws sso login --profile contoso-dev`.
 
 `appsettings.Development.json`:
 

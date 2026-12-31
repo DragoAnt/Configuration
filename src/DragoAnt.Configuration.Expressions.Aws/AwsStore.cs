@@ -110,7 +110,7 @@ internal sealed class AwsStore(AwsExtension settings)
             var name when name.Contains(' ') => $" --profile \"{name}\"",
             var name => $" --profile {name}",
         };
-        return $"run 'aws sso login{profile}', or set Profile and Region of AwsExtension to the account that has the value.";
+        return $"run 'aws login{profile}' or 'aws sso login{profile}', or set Profile and Region of AwsExtension to the account that has the value.";
     }
 
     private AmazonSecretsManagerClient Secrets()

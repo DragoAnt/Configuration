@@ -26,6 +26,7 @@ New and fixed:
 - The error for a variable that is not set names a similar one: `Did you mean Domain?`. This works for `~{var(Domian)}`.
 - `ExpressionException` has its id also in `Data["Code"]`, like the exceptions of .NET that the package throws.
 - The error `name-conflict` first says how to give your function another name, and then how to use a schema.
+- `aws-secret` and `aws-param` work with `aws login` of the AWS CLI 2.32 and newer, which needs no IAM Identity Center. Without a session the error is `store-unavailable`, and its fix names `aws login` and `aws sso login`. The Aws package has the new dependency `AWSSDK.Signin`, which brings `BouncyCastle.Cryptography` to an application on .NET Framework.
 - New [samples](https://dragoant.github.io/Configuration/samples/): a web application, a console application, tests and a container. `Console` and `Web` can be copied alone.
 - CI installs the packed engine into the samples, and all three packed packages into a test project for each framework. A release runs this test project before the push.
 

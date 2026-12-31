@@ -19,7 +19,7 @@ public sealed class AwsMissingLoginTests
         using var noKey = new AwsVariable("AWS_ACCESS_KEY_ID", null);
 
         AwsReader.Fail(expression, x => (x.ServiceUrl, x.Region) = (aws.Url, "eu-west-1")).Should()
-            .Contain(Missing).And.Contain("Fix: run 'aws sso login', or set Profile").And.EndWith("#store-unavailable");
+            .Contain(Missing).And.Contain("Fix: run 'aws login' or 'aws sso login', or set Profile").And.EndWith("#store-unavailable");
         aws.Requests.Should().BeEmpty();
     }
 
@@ -54,7 +54,7 @@ public sealed class AwsMissingLoginTests
             (x.ServiceUrl, x.Profile) = (aws.Url, profile);
             x.HasSsoToken = _ => true;
         }).Should().Contain("the call of AWS failed with AmazonClientException.").And
-            .Contain($"Fix: run 'aws sso login --profile {profile}'").And.EndWith("#function-stopped");
+            .Contain($"Fix: run 'aws login --profile {profile}' or 'aws sso login --profile {profile}'").And.EndWith("#function-stopped");
     }
 
     [Theory]

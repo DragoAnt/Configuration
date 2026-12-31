@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Description>Your .NET settings file has a password, or you edit it for every branch. Write an expression such as ~{branch} there, and the library replaces it when the value is read. Only in development: in every other environment an expression stops the start. Placeholder substitution (interpolation) for configuration values: no secrets in appsettings, one connection string per branch.</Description>
-    <PackageTags>$(PackageTags);configuration;appsettings;launchsettings;placeholder;interpolation;expressions;secrets;user-secrets</PackageTags>
+    <Description>Your .NET settings file has a password, or you edit it for every branch. Write an expression such as ~{branch} there, and the library replaces it when the value is read. The value comes from the Git branch, environment variables, 1Password, HashiCorp Vault or the keyring of the system. Only in development: in every other environment an expression stops the start. Placeholder substitution (interpolation) for configuration values: no secrets in appsettings, one connection string per branch.</Description>
+    <PackageTags>$(PackageTags);configuration;appsettings;launchsettings;placeholder;interpolation;expressions;connection-string;variables;environment-variables;git;git-branch;secrets;user-secrets;keyring;keychain;credential-manager;1password;vault;agent-skills</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
