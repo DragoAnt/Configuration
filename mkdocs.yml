@@ -37,6 +37,7 @@ markdown_extensions:
 nav:
   - Home: README.md
   - Quickstart: quickstart.md
+  - Samples: samples.md
   - Use it:
       - With a host: host.md
       - Without a host: builder.md

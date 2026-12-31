@@ -109,6 +109,7 @@ Everything is on [dragoant.github.io/Configuration](https://dragoant.github.io/C
 | Page | What is in it |
 | --- | --- |
 | [Quickstart](https://dragoant.github.io/Configuration/quickstart/) | from an empty web application to a value that follows the branch |
+| [Samples](https://dragoant.github.io/Configuration/samples/) | a web application, a console application, tests and a container |
 | [Local settings in secrets.json](https://dragoant.github.io/Configuration/secrets-json/) | the settings of one machine, also for an agent |
 | [Functions](https://dragoant.github.io/Configuration/functions/) | names, schemas, fallbacks, timeouts, commands |
 | [Syntax](https://dragoant.github.io/Configuration/syntax/) | the grammar, escapes, quotes in shells |
