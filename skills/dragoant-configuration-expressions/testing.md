@@ -14,16 +14,14 @@ A plain value in a later source wins, and the function never runs:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
 var runs = 0;
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Main", "Password=~{password}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("password", ctx => $"{++runs}"))
-    .AddInMemoryCollection([new("Main", "Password=test")])
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Main", "Password=~{password}")]);
+builder.AddConfigurationExpressions(o => o.AddFunc("password", ctx => $"{++runs}"));
+builder.Configuration.AddInMemoryCollection([new("Main", "Password=test")]);
 
-Console.WriteLine(configuration["Main"]);
+Console.WriteLine(builder.Configuration["Main"]);
 // Password=test
 Console.WriteLine(runs);
 // 0
@@ -65,6 +63,8 @@ public sealed class ApplicationTests
 - With `Host.CreateDefaultBuilder` or a plain `ConfigurationBuilder`, a key that `config(...)` reads cannot be overridden later: it is the error `later-override` at the check. Override the key that has the expression instead.
 
 ## Test your own function
+
+This test and the next two start no application, so they use a `ConfigurationBuilder` and give the mode themselves:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;

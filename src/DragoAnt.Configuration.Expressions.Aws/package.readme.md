@@ -27,16 +27,13 @@ A test needs no AWS account. A plain value from a later source replaces the expr
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Password", "~{aws-secret(contoso/db, password)}")])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddExtension<AwsExtension>(aws => aws.Profile = "contoso-dev"))
-    .AddInMemoryCollection([new("Password", "test-password")])
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Password", "~{aws-secret(contoso/db, password)}")]);
+builder.AddConfigurationExpressions(o => o.AddExtension<AwsExtension>(aws => aws.Profile = "contoso-dev"));
+builder.Configuration.AddInMemoryCollection([new("Password", "test-password")]);
 
-Console.WriteLine(configuration["Password"]);
+Console.WriteLine(builder.Configuration["Password"]);
 // test-password
 ```
 

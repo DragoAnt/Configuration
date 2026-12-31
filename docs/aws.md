@@ -102,23 +102,21 @@ The port on your machine is 5001, because macOS often uses 5000 itself.
 <!-- no-run: needs a container -->
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
 // The container accepts every key, but the SDK needs one.
 Environment.SetEnvironmentVariable("AWS_ACCESS_KEY_ID", "test");
 Environment.SetEnvironmentVariable("AWS_SECRET_ACCESS_KEY", "test");
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Password", "~{aws-secret(contoso/db, password) ?? dev}")])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddExtension<AwsExtension>(aws =>
-        {
-            aws.ServiceUrl = "http://localhost:5001";
-            aws.Region = "eu-west-1";
-        }))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Password", "~{aws-secret(contoso/db, password) ?? dev}")]);
+builder.AddConfigurationExpressions(o => o
+    .AddExtension<AwsExtension>(aws =>
+    {
+        aws.ServiceUrl = "http://localhost:5001";
+        aws.Region = "eu-west-1";
+    }));
 
-Console.WriteLine(configuration["Password"]);
+Console.WriteLine(builder.Configuration["Password"]);
 ```
 
 The variable `AWS_ENDPOINT_URL` of the AWS SDK works too.

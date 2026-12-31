@@ -7,22 +7,20 @@ Often this is needed for a password, because some of its characters have a meani
 ```csharp
 using System.Data.Common;
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Wrong", "Server=db;Password=~{password}"),
-        new("Right", "Server=db;Password=~{password | conn}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("password", _ => "ab;Encrypt=False"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Wrong", "Server=db;Password=~{password}"),
+    new("Right", "Server=db;Password=~{password | conn}"),
+]);
+builder.AddConfigurationExpressions(o => o.AddFunc("password", _ => "ab;Encrypt=False"));
 
-var wrong = new DbConnectionStringBuilder { ConnectionString = configuration["Wrong"] };
+var wrong = new DbConnectionStringBuilder { ConnectionString = builder.Configuration["Wrong"] };
 Console.WriteLine($"{wrong["Password"]} and Encrypt is {wrong["Encrypt"]}");
 // ab and Encrypt is False
 
-var right = new DbConnectionStringBuilder { ConnectionString = configuration["Right"] };
+var right = new DbConnectionStringBuilder { ConnectionString = builder.Configuration["Right"] };
 Console.WriteLine(right["Password"]);
 // ab;Encrypt=False
 ```
@@ -76,20 +74,18 @@ The address again, as a program:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Wrong", "amqp://app:~{password}@mq"),
-        new("Right", "amqp://app:~{password | url}@mq"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("password", _ => "p@ss/w#1"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Wrong", "amqp://app:~{password}@mq"),
+    new("Right", "amqp://app:~{password | url}@mq"),
+]);
+builder.AddConfigurationExpressions(o => o.AddFunc("password", _ => "p@ss/w#1"));
 
-Console.WriteLine(new Uri(configuration["Wrong"]!).Host);
+Console.WriteLine(new Uri(builder.Configuration["Wrong"]!).Host);
 // ss
-Console.WriteLine(new Uri(configuration["Right"]!).Host);
+Console.WriteLine(new Uri(builder.Configuration["Right"]!).Host);
 // mq
 ```
 
@@ -99,28 +95,26 @@ Several formats run from left to right, each on the result of the one before:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Main", "Server=db;Database=~{ticket | lower | conn}"),
-        new("Secret", "~{password | trim | base64}"),
-        new("Right", "Password=~{password | trim | conn}"),
-        new("Wrong", "Password=~{password | conn | trim}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("ticket", _ => "ABC-50")
-        .AddFunc("password", _ => " ab;cd "))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Main", "Server=db;Database=~{ticket | lower | conn}"),
+    new("Secret", "~{password | trim | base64}"),
+    new("Right", "Password=~{password | trim | conn}"),
+    new("Wrong", "Password=~{password | conn | trim}"),
+]);
+builder.AddConfigurationExpressions(o => o
+    .AddFunc("ticket", _ => "ABC-50")
+    .AddFunc("password", _ => " ab;cd "));
 
-Console.WriteLine(configuration["Main"]);
+Console.WriteLine(builder.Configuration["Main"]);
 // Server=db;Database=abc-50
-Console.WriteLine(configuration["Secret"]);
+Console.WriteLine(builder.Configuration["Secret"]);
 // YWI7Y2Q=
-Console.WriteLine(configuration["Right"]);
+Console.WriteLine(builder.Configuration["Right"]);
 // Password="ab;cd"
-Console.WriteLine(configuration["Wrong"]);
+Console.WriteLine(builder.Configuration["Wrong"]);
 // Password=" ab;cd "
 ```
 
@@ -141,20 +135,18 @@ One expression has at most 8 formats.
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Right", "Server=db;User ID=~{user | conn}"),
-        new("Wrong", "Server=db;Database=orders-~{user | conn}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("user", _ => "Robin Poe"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Right", "Server=db;User ID=~{user | conn}"),
+    new("Wrong", "Server=db;Database=orders-~{user | conn}"),
+]);
+builder.AddConfigurationExpressions(o => o.AddFunc("user", _ => "Robin Poe"));
 
-Console.WriteLine(configuration["Right"]);
+Console.WriteLine(builder.Configuration["Right"]);
 // Server=db;User ID="Robin Poe"
-Console.WriteLine(configuration["Wrong"]);
+Console.WriteLine(builder.Configuration["Wrong"]);
 // Server=db;Database=orders-"Robin Poe"
 ```
 
@@ -167,16 +159,14 @@ For everything else, your own format is one line of `AddFormat`:
 ```csharp
 using System.Security;
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Xml", "<name>~{team | xml}</name>")])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("team", _ => "retail & food")
-        .AddFormat("xml", value => SecurityElement.Escape(value)!))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Xml", "<name>~{team | xml}</name>")]);
+builder.AddConfigurationExpressions(o => o
+    .AddFunc("team", _ => "retail & food")
+    .AddFormat("xml", value => SecurityElement.Escape(value)!));
 
-Console.WriteLine(configuration["Xml"]);
+Console.WriteLine(builder.Configuration["Xml"]);
 // <name>retail &amp; food</name>
 ```
 
@@ -190,22 +180,20 @@ An [extension](extensions.md) can bring formats next to its functions, with the 
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Database", "retail_~{stand | db-name}"),
-        new("Table", "~{team | db-name}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("team", _ => "Food-Trucks")
-        .AddExtension<ContosoExtension>())
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Database", "retail_~{stand | db-name}"),
+    new("Table", "~{team | db-name}"),
+]);
+builder.AddConfigurationExpressions(o => o
+    .AddFunc("team", _ => "Food-Trucks")
+    .AddExtension<ContosoExtension>());
 
-Console.WriteLine(configuration["Database"]);
+Console.WriteLine(builder.Configuration["Database"]);
 // retail_abc_50
-Console.WriteLine(configuration["Table"]);
+Console.WriteLine(builder.Configuration["Table"]);
 // food_trucks
 
 public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
@@ -224,17 +212,15 @@ public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Both", "~{stand | short} ~{stand | co-short}")])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("stand", _ => "abc-50")
-        .AddFormat("short", value => value[..3])
-        .Rename("short", "co-short", x => x.AddContoso()))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Both", "~{stand | short} ~{stand | co-short}")]);
+builder.AddConfigurationExpressions(o => o
+    .AddFunc("stand", _ => "abc-50")
+    .AddFormat("short", value => value[..3])
+    .Rename("short", "co-short", x => x.AddContoso()));
 
-Console.WriteLine(configuration["Both"]);
+Console.WriteLine(builder.Configuration["Both"]);
 // abc a
 
 public static class ContosoExpressions
@@ -257,19 +243,17 @@ Use a switch when you want one of the names for your own format:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Database", "retail_~{branch | slug}")])
-    .AddExpressions(ExpressionMode.Expand, o =>
-    {
-        o.UseTextFormats = false;
-        o.AddFunc("branch", _ => "feature/abc-50");
-        o.AddFormat("slug", value => value.Replace('/', '_').Replace('-', '_'));
-    })
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Database", "retail_~{branch | slug}")]);
+builder.AddConfigurationExpressions(o =>
+{
+    o.UseTextFormats = false;
+    o.AddFunc("branch", _ => "feature/abc-50");
+    o.AddFormat("slug", value => value.Replace('/', '_').Replace('-', '_'));
+});
 
-Console.WriteLine(configuration["Database"]);
+Console.WriteLine(builder.Configuration["Database"]);
 // retail_feature_abc_50
 ```
 

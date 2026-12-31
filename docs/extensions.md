@@ -6,17 +6,15 @@ An extension is a set of functions and formats that you add with one call. This 
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Queue", "orders-~{stand}"), new("Topic", "~{topic(mail)}")])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddExtension<ContosoExtension>(contoso => contoso.Team = "retail"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Queue", "orders-~{stand}"), new("Topic", "~{topic(mail)}")]);
+builder.AddConfigurationExpressions(o => o
+    .AddExtension<ContosoExtension>(contoso => contoso.Team = "retail"));
 
-Console.WriteLine(configuration["Queue"]);
+Console.WriteLine(builder.Configuration["Queue"]);
 // orders-retail-50
-Console.WriteLine(configuration["Topic"]);
+Console.WriteLine(builder.Configuration["Topic"]);
 // retail/mail
 
 public sealed class ContosoContext(ExpressionContext context, string team) : ExpressionContext(context)
@@ -68,14 +66,16 @@ An extension of a company can choose the [section of the package](variables.md#t
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("ContosoExpressions:Vars:Domain", "contoso.example"), new("Api", "https://api.~{var(Domain)}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddExtension<ContosoExtension>())
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("ContosoExpressions:Vars:Domain", "contoso.example"),
+    new("Api", "https://api.~{var(Domain)}"),
+]);
+builder.AddConfigurationExpressions(o => o.AddExtension<ContosoExtension>());
 
-Console.WriteLine(configuration["Api"]);
+Console.WriteLine(builder.Configuration["Api"]);
 // https://api.contoso.example
 
 public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
@@ -98,14 +98,12 @@ An extension can declare the [variables](variables.md#declare-a-variable) that i
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Api", "https://api.~{var(Domain)}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddExtension<ContosoExtension>())
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Api", "https://api.~{var(Domain)}")]);
+builder.AddConfigurationExpressions(o => o.AddExtension<ContosoExtension>());
 
-Console.WriteLine(configuration["Api"]);
+Console.WriteLine(builder.Configuration["Api"]);
 // https://api.contoso.example
 
 public sealed class ContosoExtension : ExpressionExtension<ExpressionContext>
@@ -126,24 +124,22 @@ The callback of `AddExtension` can add functions. They get the context of the ex
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-// A small repository, so that the program runs anywhere.
+// Only for this example: a small repository. In your application, leave o.ContentRoot out.
 var project = Directory.CreateTempSubdirectory("contoso-").FullName;
 Directory.CreateDirectory(Path.Combine(project, ".git"));
 File.WriteAllText(Path.Combine(project, ".git", "HEAD"), "ref: refs/heads/feature/abc-50\n");
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Database", "retail-~{stand}")])
-    .AddExpressions(ExpressionMode.Expand, o =>
-    {
-        o.ContentRoot = project;
-        o.AddExtension<GitExtension>(git => git
-            .AddFunc("stand", ctx => ctx.Branch?.Replace('/', '-')));
-    })
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
+builder.AddConfigurationExpressions(o =>
+{
+    o.ContentRoot = project;
+    o.AddExtension<GitExtension>(git => git
+        .AddFunc("stand", ctx => ctx.Branch?.Replace('/', '-')));
+});
 
-Console.WriteLine(configuration["Database"]);
+Console.WriteLine(builder.Configuration["Database"]);
 // retail-feature-abc-50
 ```
 
@@ -157,14 +153,12 @@ Put the functions of your company in one method, and share it as a package. Ever
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Url", "https://~{stand}.~{domain}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddContoso())
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Url", "https://~{stand}.~{domain}")]);
+builder.AddConfigurationExpressions(o => o.AddContoso());
 
-Console.WriteLine(configuration["Url"]);
+Console.WriteLine(builder.Configuration["Url"]);
 // https://abc-50.contoso.example
 
 public static class ContosoExpressions

@@ -1,10 +1,12 @@
 # DragoAnt.Configuration.Expressions
 
-Write `~{...}` in a value of `appsettings.json`, `secrets.json` or `launchSettings.json`, and .NET configuration replaces it when the value is read. The value can come from the git branch, an environment variable, a file, the keyring of the system, 1Password, Vault, AWS, Azure or your own function. The files keep only the expression, so they need no plain password, and one profile works for every branch.
-
 [![ci](https://github.com/DragoAnt/Configuration/actions/workflows/ci.yml/badge.svg)](https://github.com/DragoAnt/Configuration/actions/workflows/ci.yml)
 [![NuGet](https://img.shields.io/nuget/v/DragoAnt.Configuration.Expressions.svg)](https://www.nuget.org/packages/DragoAnt.Configuration.Expressions)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Write `~{...}` in a value of `appsettings.json`, `secrets.json` or `launchSettings.json`, and .NET configuration replaces it when the value is read. The value can come from the git branch, an environment variable, a file, the keyring of the system, 1Password, Vault, AWS, Azure or your own function. The files keep only the expression, so they need no plain password, and one profile works for every branch.
+
+![Three parts: a settings file with expressions, the values that the code reads on the branch feature/abc-50, and the error for a mistyped variable with its fix](docs/images/overview.png)
 
 ## Give it to your AI agent
 
@@ -16,6 +18,16 @@ Use DragoAnt.Configuration.Expressions.
 ```
 
 The settings file holds only the reference to the password, so an agent that reads the file does not see the password. The settings of your own machine go into the user secrets file in the same way: [Local settings in secrets.json](https://dragoant.github.io/Configuration/secrets-json/) has the steps and a check that shows no value. This does not stop a program that runs as you: read [Security](https://dragoant.github.io/Configuration/concepts/security/).
+
+## Requirements
+
+| What | Needed |
+| --- | --- |
+| .NET | .NET 8 or later, or .NET Framework: the package has `netstandard2.0`, `net10.0` and `net11.0`. The tests run on .NET 9, 10 and 11 and on .NET Framework 4.8 |
+| Other packages | `Microsoft.Extensions.Configuration` 10.0.0 or later, on .NET 11 version 11.0.0 or later; NuGet brings it |
+| `keyring` on Windows and macOS | nothing |
+| `keyring` on Linux | the command `secret-tool` and a running keyring, such as GNOME Keyring |
+| `1pass`, `docker`, `kube` | their command: `op`, `docker`, `kubectl` |
 
 ## Use it
 
@@ -51,20 +63,20 @@ app.Run();
 
 On the branch `feature/abc-50` the database is `feature/abc-50`. Your code reads `ConnectionStrings:Main` as before.
 
-Without a host and without an account, this program runs as it is:
+This program needs no account and runs as it is in a web project. It sets the environment in the code, because expressions are replaced only in `Development`:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Database", "retail-~{stand}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => "abc-50"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand}")]);
+builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"));
 
-Console.WriteLine(configuration["Database"]);
+Console.WriteLine(builder.Configuration["Database"]);
 // retail-abc-50
 ```
+
+For a program without a host, read [Without a host](https://dragoant.github.io/Configuration/builder/).
 
 ## Which function
 

@@ -4,36 +4,34 @@
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
 // A small repository, so that the program runs anywhere.
 var project = Directory.CreateTempSubdirectory("contoso-").FullName;
 Directory.CreateDirectory(Path.Combine(project, ".git"));
 File.WriteAllText(Path.Combine(project, ".git", "HEAD"), "ref: refs/heads/feature/abc-50\n");
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Database", "Server=db;Database=~{branch | conn}"),
-        new("Queue", "orders-~{worktree ?? main}"),
-        new("Urls", "http://localhost:~{port(5000)}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o =>
-    {
-        o.ContentRoot = project;
-        o.AddExtension<GitExtension>();
-    })
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Database", "Server=db;Database=~{branch | conn}"),
+    new("Queue", "orders-~{worktree ?? main}"),
+    new("Urls", "http://localhost:~{port(5000)}"),
+]);
+builder.AddConfigurationExpressions(o =>
+{
+    o.ContentRoot = project;
+    o.AddExtension<GitExtension>();
+});
 
-Console.WriteLine(configuration["Database"]);
+Console.WriteLine(builder.Configuration["Database"]);
 // Server=db;Database=feature/abc-50
-Console.WriteLine(configuration["Queue"]);
+Console.WriteLine(builder.Configuration["Queue"]);
 // orders-main
-Console.WriteLine(configuration["Urls"]);
+Console.WriteLine(builder.Configuration["Urls"]);
 // http://localhost:5000
 ```
 
-On a host you do not set `o.ContentRoot`: the host knows it.
+In your application, leave `o.ContentRoot` out: the host knows the folder of the project. The examples on this page set it only because their repository is in another folder.
 
 The repository is searched from the [content root](environments.md#content-root) upwards, as git does. A worktree and a submodule work too. The files are read directly, and the command `git` is needed only for a repository in the reftable format and for a [ticket from the last commit](#ticket-from-the-last-commit).
 
@@ -62,25 +60,23 @@ A branch often has a `/`. When a name must not have one, use the format [`slug`]
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
 // A small repository, so that the program runs anywhere.
 var project = Directory.CreateTempSubdirectory("contoso-").FullName;
 Directory.CreateDirectory(Path.Combine(project, ".git"));
 File.WriteAllText(Path.Combine(project, ".git", "HEAD"), "ref: refs/heads/feature/ABC-50-login\n");
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Id", "~{ticket}"), new("Database", "retail-~{ticket ?? dev | lower}")])
-    .AddExpressions(ExpressionMode.Expand, o =>
-    {
-        o.ContentRoot = project;
-        o.AddExtension<GitExtension>(git => git.TicketProjects = ["ABC", "OPS"]);
-    })
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Id", "~{ticket}"), new("Database", "retail-~{ticket ?? dev | lower}")]);
+builder.AddConfigurationExpressions(o =>
+{
+    o.ContentRoot = project;
+    o.AddExtension<GitExtension>(git => git.TicketProjects = ["ABC", "OPS"]);
+});
 
-Console.WriteLine(configuration["Id"]);
+Console.WriteLine(builder.Configuration["Id"]);
 // ABC-50
-Console.WriteLine(configuration["Database"]);
+Console.WriteLine(builder.Configuration["Database"]);
 // retail-abc-50
 ```
 
@@ -187,24 +183,22 @@ Your own function in the Git extension gets a context with the branch and the ti
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
 // A small repository, so that the program runs anywhere.
 var project = Directory.CreateTempSubdirectory("contoso-").FullName;
 Directory.CreateDirectory(Path.Combine(project, ".git"));
 File.WriteAllText(Path.Combine(project, ".git", "HEAD"), "ref: refs/heads/feature/ABC-50-login\n");
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Database", "retail-~{stand ?? dev}")])
-    .AddExpressions(ExpressionMode.Expand, o =>
-    {
-        o.ContentRoot = project;
-        o.AddExtension<GitExtension>(git => git
-            .AddFunc("stand", ctx => ctx.Ticket is { } id ? $"feature-{id.ToLowerInvariant()}" : null));
-    })
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Database", "retail-~{stand ?? dev}")]);
+builder.AddConfigurationExpressions(o =>
+{
+    o.ContentRoot = project;
+    o.AddExtension<GitExtension>(git => git
+        .AddFunc("stand", ctx => ctx.Ticket is { } id ? $"feature-{id.ToLowerInvariant()}" : null));
+});
 
-Console.WriteLine(configuration["Database"]);
+Console.WriteLine(builder.Configuration["Database"]);
 // retail-feature-abc-50
 ```
 

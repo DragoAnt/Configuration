@@ -46,4 +46,4 @@ The engine is in `src/DragoAnt.Configuration.Expressions`.
 - **Doc comments.** Every public member has one sentence, one example and a link to its section on the site.
 - **Standard formats.** A new one can take a name that a user already has. So it comes only with a minor version, and the changelog names it.
 - **Dependencies.** An extension that needs a new package gets its own package. The engine gets no new dependency.
-- **Examples.** A `csharp` block in the documentation is a complete program, and the `// ` lines after `Console.WriteLine` are its output. Use invented names, such as contoso and Robin Poe.
+- **Examples.** A `csharp` block in the documentation is a complete program, and the `// ` lines after `Console.WriteLine` are its output. It uses the application builder and starts as in [The examples](docs/README.md#the-examples). Use `ConfigurationBuilder` only where the text is about a program without a host or a test without an application, and say so there. Show only the lines that the page is about. Use invented names, such as contoso and Robin Poe.

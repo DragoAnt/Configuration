@@ -4,27 +4,26 @@
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
+// Only for this example: a file in a folder of its own. In your application, leave o.ContentRoot out.
 var project = Directory.CreateTempSubdirectory("contoso-").FullName;
 File.WriteAllText(Path.Combine(project, "db.txt"), "ab;cd\n");
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Main", "Server=db;Password=~{file(db.txt) | conn}"),
-        new("Name", "~{env(CONTOSO_DB_NAME) ?? dev}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o =>
-    {
-        o.ContentRoot = project;
-        o.AddExtension<EnvironmentExtension>();
-    })
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Main", "Server=db;Password=~{file(db.txt) | conn}"),
+    new("Name", "~{env(CONTOSO_DB_NAME) ?? dev}"),
+]);
+builder.AddConfigurationExpressions(o =>
+{
+    o.ContentRoot = project;
+    o.AddExtension<EnvironmentExtension>();
+});
 
-Console.WriteLine(configuration["Main"]);
+Console.WriteLine(builder.Configuration["Main"]);
 // Server=db;Password="ab;cd"
-Console.WriteLine(configuration["Name"]);
+Console.WriteLine(builder.Configuration["Name"]);
 // dev
 ```
 

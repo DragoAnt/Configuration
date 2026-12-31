@@ -4,16 +4,14 @@ A test puts a plain value over the expression. The function does not run, so the
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
 var runs = 0;
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Password", "~{password}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("password", _ => $"real {++runs}"))
-    .AddInMemoryCollection([new("Password", "test")])
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Password", "~{password}")]);
+builder.AddConfigurationExpressions(o => o.AddFunc("password", _ => $"real {++runs}"));
+builder.Configuration.AddInMemoryCollection([new("Password", "test")]);
 
-Console.WriteLine(configuration["Password"]);
+Console.WriteLine(builder.Configuration["Password"]);
 // test
 Console.WriteLine(runs);
 // 0
@@ -52,21 +50,20 @@ A test adds its values last on purpose. With [`o.MustBeLast = true`](builder.md#
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-using var configuration = new ConfigurationManager();
-configuration.AddInMemoryCollection([new("Password", "~{password}")]);
-configuration.AddExpressions(ExpressionMode.Expand, o =>
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Password", "~{password}")]);
+builder.AddConfigurationExpressions(o =>
 {
     o.MustBeLast = true;
     o.AddFunc("password", _ => "real");
 });
 
-configuration.AddInMemoryCollection([new("Password", "test")]);
-configuration.AddExpressions(_ => { });
+builder.Configuration.AddInMemoryCollection([new("Password", "test")]);
+builder.Configuration.AddExpressions(_ => { });
 
-configuration.VerifyExpressions();
-Console.WriteLine(configuration["Password"]);
+builder.Configuration.VerifyExpressions();
+Console.WriteLine(builder.Configuration["Password"]);
 // test
 ```
 
@@ -94,7 +91,7 @@ A test project gets a copy of the settings files of the application, and an appl
 
 ## Test your own functions
 
-Test a function through a small configuration. The key, the expression and the error are then the same as in the application:
+Test a function through a small configuration. The key, the expression and the error are then the same as in the application. Such a test starts no application, so this example and the next two use a `ConfigurationBuilder`, see [Without a host](builder.md):
 
 ```csharp
 using DragoAnt.Configuration.Expressions;

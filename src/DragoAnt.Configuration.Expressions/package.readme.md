@@ -10,30 +10,28 @@ Write `~{...}` in a value of `appsettings.json`, `secrets.json` or `launchSettin
 dotnet add package DragoAnt.Configuration.Expressions
 ```
 
-This program runs as it is:
+This program runs as it is in a web project. It sets the environment in the code, because expressions are replaced only in `Development`:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Database", "retail-~{stand}"),
-        new("Main", "Server=db;Password=~{password | conn}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("stand", _ => "abc-50")
-        .AddFunc("password", _ => "ab;cd"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Database", "retail-~{stand}"),
+    new("Main", "Server=db;Password=~{password | conn}"),
+]);
+builder.AddConfigurationExpressions(o => o
+    .AddFunc("stand", _ => "abc-50")
+    .AddFunc("password", _ => "ab;cd"));
 
-Console.WriteLine(configuration["Database"]);
+Console.WriteLine(builder.Configuration["Database"]);
 // retail-abc-50
-Console.WriteLine(configuration["Main"]);
+Console.WriteLine(builder.Configuration["Main"]);
 // Server=db;Password="ab;cd"
 ```
 
-In a web application or a worker, call `builder.AddConfigurationExpressions(o => o.AddExtension<GitExtension>())` after the last configuration source. `~{branch}` in a settings file is then the current git branch.
+In your own web application or worker, call `builder.AddConfigurationExpressions(o => o.AddExtension<GitExtension>())` after the last configuration source. `~{branch}` in a settings file is then the current git branch.
 
 ## Functions
 

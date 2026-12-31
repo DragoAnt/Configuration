@@ -36,15 +36,13 @@ The part before `:` in `~{co:stand}` is a [schema](functions.md#schemas). The co
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Schema", "~{co:stand}")])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .WithSchema("co", x => x.AddFunc("stand", _ => "abc-50")))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Schema", "~{co:stand}")]);
+builder.AddConfigurationExpressions(o => o
+    .WithSchema("co", x => x.AddFunc("stand", _ => "abc-50")));
 
-Console.WriteLine(configuration["Schema"]);
+Console.WriteLine(builder.Configuration["Schema"]);
 // abc-50
 ```
 
@@ -54,14 +52,12 @@ Put an argument in single quotes when it has a comma, a bracket, a quote, `|` or
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Text", "~{show('a, b (c) it''s')}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("show", (_, text) => $"[{text}]"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Text", "~{show('a, b (c) it''s')}")]);
+builder.AddConfigurationExpressions(o => o.AddFunc("show", (_, text) => $"[{text}]"));
 
-Console.WriteLine(configuration["Text"]);
+Console.WriteLine(builder.Configuration["Text"]);
 // [a, b (c) it's]
 ```
 
@@ -73,23 +69,21 @@ An argument or a fallback can contain an expression:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Argument", "~{show(orders-~{stand})}"),
-        new("Fallback", "~{none ?? ~{stand}}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o
-        .AddFunc("show", (_, text) => $"[{text}]")
-        .AddFunc("stand", _ => "abc-50")
-        .AddFunc("none", _ => null))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Argument", "~{show(orders-~{stand})}"),
+    new("Fallback", "~{none ?? ~{stand}}"),
+]);
+builder.AddConfigurationExpressions(o => o
+    .AddFunc("show", (_, text) => $"[{text}]")
+    .AddFunc("stand", _ => "abc-50")
+    .AddFunc("none", _ => null));
 
-Console.WriteLine(configuration["Argument"]);
+Console.WriteLine(builder.Configuration["Argument"]);
 // [orders-abc-50]
-Console.WriteLine(configuration["Fallback"]);
+Console.WriteLine(builder.Configuration["Fallback"]);
 // abc-50
 ```
 
@@ -103,21 +97,19 @@ Console.WriteLine(configuration["Fallback"]);
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection(
-    [
-        new("Shop:Domain", "~{stand}.contoso.example"),
-        new("Api", "https://api.~{config(Shop:Domain)}"),
-        new("Port", "~{config(Shop:Port) ?? 5000}"),
-    ])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => "abc-50"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection(
+[
+    new("Shop:Domain", "~{stand}.contoso.example"),
+    new("Api", "https://api.~{config(Shop:Domain)}"),
+    new("Port", "~{config(Shop:Port) ?? 5000}"),
+]);
+builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"));
 
-Console.WriteLine(configuration["Api"]);
+Console.WriteLine(builder.Configuration["Api"]);
 // https://api.abc-50.contoso.example
-Console.WriteLine(configuration["Port"]);
+Console.WriteLine(builder.Configuration["Port"]);
 // 5000
 ```
 
@@ -148,14 +140,12 @@ See [The section of the package](variables.md#the-section-of-the-package).
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Help", "write ~{{branch} for ~{stand}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => "abc-50"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Help", "write ~{{branch} for ~{stand}")]);
+builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"));
 
-Console.WriteLine(configuration["Help"]);
+Console.WriteLine(builder.Configuration["Help"]);
 // write ~{branch} for abc-50
 ```
 
@@ -167,14 +157,12 @@ For a value with many `~{`, choose another prefix at its first character:
 
 ```csharp
 using DragoAnt.Configuration.Expressions;
-using Microsoft.Extensions.Configuration;
 
-var configuration = new ConfigurationBuilder()
-    .AddInMemoryCollection([new("Template", "~{prefix($)}~{name} is on ${stand}")])
-    .AddExpressions(ExpressionMode.Expand, o => o.AddFunc("stand", _ => "abc-50"))
-    .Build();
+var builder = WebApplication.CreateBuilder(["--environment=Development"]);
+builder.Configuration.AddInMemoryCollection([new("Template", "~{prefix($)}~{name} is on ${stand}")]);
+builder.AddConfigurationExpressions(o => o.AddFunc("stand", _ => "abc-50"));
 
-Console.WriteLine(configuration["Template"]);
+Console.WriteLine(builder.Configuration["Template"]);
 // ~{name} is on abc-50
 ```
 
